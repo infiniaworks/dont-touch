@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=1.5.3" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -291,7 +291,7 @@
             <div class="perk-item">✓ One-time secure payment</div>
           </div>
           <div class="coffee-qr-wrap web-only-qr" id="coffeeQrWrap">
-            <img src="store-assets/stripe-coffee-qr.png" alt="Scan to pay with Stripe" class="coffee-qr-img" />
+            <img src="store-assets/stripe-coffee-qr.png" alt="Scan to pay with Stripe" class="coffee-qr-img" width="128" style="width:128px;max-width:128px;height:auto;display:block;border-radius:14px;" />
           </div>
           <button class="primary-btn btn-again coffee-pay-btn" id="buyCoffeeConfirmBtn" type="button">
             <span id="buyCoffeeConfirmLabel">SUPPORT · $2.99</span>
@@ -328,10 +328,10 @@
     </aside>
   </div>
 
-  <script src="src/audio.js"></script>
-  <script src="src/patterns.js"></script>
-  <script src="src/leaderboard.js"></script>
-  <script src="src/game.js"></script>
+  <script src="src/audio.js?v=1.5.3"></script>
+  <script src="src/patterns.js?v=1.5.3"></script>
+  <script src="src/leaderboard.js?v=1.5.3"></script>
+  <script src="src/game.js?v=1.5.3"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

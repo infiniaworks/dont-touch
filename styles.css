@@ -507,8 +507,10 @@ body.ads-removed .web-ad-bottom {
 
 .ad-card,
 .coffee-card {
-  gap: 14px;
+  gap: 12px;
   max-width: 320px;
+  max-height: 92%;
+  overflow-y: auto;
   text-align: center;
 }
 

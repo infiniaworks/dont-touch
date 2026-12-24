@@ -34,6 +34,7 @@
         this.ctx.suspend().catch(() => {});
       }
       this._clearMusicTimer();
+      this.stopSpeech();
     }
 
     resume() {
@@ -126,6 +127,7 @@
     stopMusic() {
       this.musicPlaying = false;
       this._clearMusicTimer();
+      this.stopSpeech();
     }
 
     _scheduleNextBeat() {
@@ -184,6 +186,37 @@
       [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
         this._tone({ freq: n, type: 'triangle', duration: 0.16, gain: 0.095, delay: i * 0.055 });
       });
+    }
+
+    speak(text, onEnd) {
+      if (this.muted || !('speechSynthesis' in window)) {
+        return false;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(String(text || ''));
+        utter.lang = 'en-US';
+        utter.rate = 0.96;
+        utter.pitch = 1.18;
+        utter.volume = 0.92;
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const preferred = voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /female|aria|samantha|zira|google/i.test(v.name));
+        if (preferred) utter.voice = preferred;
+        if (typeof onEnd === 'function') {
+          utter.onend = onEnd;
+          utter.onerror = onEnd;
+        }
+        window.speechSynthesis.speak(utter);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    stopSpeech() {
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (_) {}
     }
 
     _tone({ freq, endFreq, type = 'sine', duration = 0.12, gain = 0.12, delay = 0 }) {

@@ -108,27 +108,89 @@
     return stage;
   }
 
-  function getSmoothSpeed(elapsed) {
-    const stage = getStageForTime(elapsed);
-    const idx = STAGES.indexOf(stage);
-    if (idx < STAGES.length - 1) {
-      const next = STAGES[idx + 1];
-      const t = clamp((elapsed - stage.minTime) / (next.minTime - stage.minTime), 0, 1);
-      return stage.speed + (next.speed - stage.speed) * t * 0.72;
+  function getLevelProfile(level) {
+    const lv = Math.max(0, Math.min(999, Math.floor(level || 0)));
+    let seed = (lv * 2654435761 + 1597334677) >>> 0;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const monsterTypes = ['blob_monster', 'puffer_monster', 'bat_monster', 'cyclops_monster'];
+    const monsterNames = {
+      blob_monster: 'Blobs',
+      puffer_monster: 'Puffers',
+      bat_monster: 'Bats',
+      cyclops_monster: 'Cyclops',
+    };
+    // Pick 2 distinct featured monsters for this level
+    const m1 = monsterTypes[lv % monsterTypes.length];
+    let m2 = monsterTypes[Math.floor(rng() * monsterTypes.length)];
+    if (m2 === m1) m2 = monsterTypes[(lv + 1) % monsterTypes.length];
+
+    const shapePool = ['single_block', 'single_orb', 'single_triangle', 'spinning_diamond', 'gate', 'twin_blocks', 'swaying_pill', 'stagger_pair', 'double_gate', 'diamond_cascade', 'pendulum_pair', 'monster_duo'];
+    const pool = [m1, m1, m2];
+    const shapeCount = lv === 0 ? 3 : 4 + (lv % 3);
+    for (let i = 0; i < shapeCount; i++) {
+      const idx = Math.floor(rng() * (lv < 3 ? 6 : shapePool.length));
+      pool.push(shapePool[idx]);
     }
-    // Gentle logarithmic climb past 60s so it never hits unfair warp speed
-    return Math.min(485, stage.speed + Math.log1p((elapsed - 60) / 14) * 58);
+    if (lv >= 2) pool.push('gate');
+    if (lv >= 5) pool.push('monster_duo');
+
+    const palettes = [
+      [PASTEL_PALETTES.mint, PASTEL_PALETTES.sky, PASTEL_PALETTES.butter],
+      [PASTEL_PALETTES.coral, PASTEL_PALETTES.lilac, PASTEL_PALETTES.peach],
+      [PASTEL_PALETTES.sky, PASTEL_PALETTES.lilac, PASTEL_PALETTES.mint],
+      [PASTEL_PALETTES.peach, PASTEL_PALETTES.butter, PASTEL_PALETTES.coral],
+      [PASTEL_PALETTES.lilac, PASTEL_PALETTES.mint, PASTEL_PALETTES.sky],
+      [PASTEL_PALETTES.coral, PASTEL_PALETTES.mint, PASTEL_PALETTES.butter],
+    ];
+
+    // Gentle difficulty scaling from level (keeps Lv.0 super friendly, higher levels livelier!)
+    const speedBoost = 1 + Math.min(0.42, lv * 0.008);
+    const intervalMult = Math.max(0.76, 1 - Math.min(0.24, lv * 0.0045));
+    const gapShrink = Math.min(26, lv * 0.35);
+
+    return {
+      level: lv,
+      pool,
+      palette: palettes[lv % palettes.length],
+      featuredLabel: `${monsterNames[m1]} & ${monsterNames[m2]}`,
+      speedBoost,
+      intervalMult,
+      gapShrink,
+    };
   }
 
-  function getSmoothInterval(elapsed) {
+  function getSmoothSpeed(elapsed, level = 0) {
     const stage = getStageForTime(elapsed);
     const idx = STAGES.indexOf(stage);
+    let base;
     if (idx < STAGES.length - 1) {
       const next = STAGES[idx + 1];
       const t = clamp((elapsed - stage.minTime) / (next.minTime - stage.minTime), 0, 1);
-      return stage.interval + (next.interval - stage.interval) * t * 0.65;
+      base = stage.speed + (next.speed - stage.speed) * t * 0.72;
+    } else {
+      base = Math.min(485, stage.speed + Math.log1p((elapsed - 60) / 14) * 58);
     }
-    return Math.max(0.68, stage.interval - Math.log1p((elapsed - 60) / 25) * 0.11);
+    const profile = getLevelProfile(level);
+    return Math.min(500, base * profile.speedBoost);
+  }
+
+  function getSmoothInterval(elapsed, level = 0) {
+    const stage = getStageForTime(elapsed);
+    const idx = STAGES.indexOf(stage);
+    let base;
+    if (idx < STAGES.length - 1) {
+      const next = STAGES[idx + 1];
+      const t = clamp((elapsed - stage.minTime) / (next.minTime - stage.minTime), 0, 1);
+      base = stage.interval + (next.interval - stage.interval) * t * 0.65;
+    } else {
+      base = Math.max(0.68, stage.interval - Math.log1p((elapsed - 60) / 25) * 0.11);
+    }
+    const profile = getLevelProfile(level);
+    return Math.max(0.58, base * profile.intervalMult);
   }
 
   /*
@@ -166,9 +228,14 @@
       return gx;
     }
 
-    _makeColor(except) {
-      let c = pick(PALETTE_LIST);
-      if (except && c === except) c = pick(PALETTE_LIST);
+    _makeColor(except, paletteOverride = null) {
+      const list = paletteOverride && paletteOverride.length
+        ? paletteOverride
+        : this._activePalette && this._activePalette.length
+        ? this._activePalette
+        : PALETTE_LIST;
+      let c = pick(list);
+      if (except && c === except) c = pick(list);
       return c;
     }
 
@@ -176,17 +243,23 @@
       return this.nextGroupId++;
     }
 
-    spawn(elapsed) {
+    spawn(elapsed, level = 0) {
       const stage = getStageForTime(elapsed);
-      const speed = getSmoothSpeed(elapsed);
-      const gapW = clamp(rand(stage.gapMin, stage.gapMax), this.orbRadius * 2 * 2.15, 190);
-      const wantSpecial = Math.random() < stage.specialChance;
+      const profile = getLevelProfile(level);
+      this._activePalette = profile.palette;
+      const speed = getSmoothSpeed(elapsed, level);
+      const gapW = clamp(
+        rand(stage.gapMin - profile.gapShrink, stage.gapMax - profile.gapShrink),
+        this.orbRadius * 2 * 2.15,
+        190
+      );
+      const wantSpecial = Math.random() < Math.min(0.36, stage.specialChance + Math.min(0.08, level * 0.002));
 
-      if (wantSpecial && elapsed >= 6) {
+      if (wantSpecial && elapsed >= 5) {
         return this._spawnSpecialPattern(stage, speed, gapW);
       }
 
-      const pool = this._getPoolForStage(stage.id);
+      const pool = profile.pool;
       let kind = pick(pool);
       if (kind === this.lastKind && pool.length > 1) {
         kind = pick(pool);
@@ -841,6 +914,7 @@
   window.DT_Patterns = {
     STAGES,
     getStageForTime,
+    getLevelProfile,
     getSmoothSpeed,
     getSmoothInterval,
     PatternSpawner,

@@ -1,6 +1,6 @@
 /* Don't Touch — Cute & Simple Hyper-Casual Arcade Game */
 (function () {
-  const { STAGES, getStageForTime, getSmoothInterval, PatternSpawner } = window.DT_Patterns;
+  const { STAGES, getStageForTime, getLevelProfile, getSmoothInterval, PatternSpawner } = window.DT_Patterns;
   const audio = window.DT_Audio;
   const onlineBoard = window.DT_Leaderboard;
 
@@ -276,6 +276,15 @@
       this.storyNextBtn = document.getElementById('storyNextBtn');
       this.storyNextLabel = document.getElementById('storyNextLabel');
       this.storySkipBtn = document.getElementById('storySkipBtn');
+      this.storyAutoFill = document.getElementById('storyAutoFill');
+      this.storyVoicePill = document.getElementById('storyVoicePill');
+
+      this.startLevelBadge = document.getElementById('startLevelBadge');
+      this.levelSelectOverlay = document.getElementById('levelSelectOverlay');
+      this.closeLevelSelectBtn = document.getElementById('closeLevelSelectBtn');
+      this.levelSelectDoneBtn = document.getElementById('levelSelectDoneBtn');
+      this.levelGrid = document.getElementById('levelGrid');
+
       this.stageToast = document.getElementById('stageToast');
       this.dragHint = document.getElementById('dragHint');
 
@@ -408,10 +417,14 @@
 
       // Sky color interpolation & checkpoint-based journey level
       this.checkpointLevel = this._loadCheckpoint();
+      this.selectedStartLevel = this.checkpointLevel;
       this.currentLevel = this.checkpointLevel;
       this.storySeen = this._loadFlag(STORAGE_STORY_SEEN_KEY);
       this.endingSeen = this._loadFlag(STORAGE_ENDING_SEEN_KEY);
       this.activeStory = null;
+      this.storyPageElapsed = 0;
+      this.storyAutoDuration = 5.8;
+      this.storyAutoTimer = null;
       this.currentThemeIdx = 0;
       this.activeTheme = SKY_THEMES[0];
       this.skyTopRgb = hexToRgb(STAGES[0].skyTop);
@@ -643,8 +656,53 @@
     _syncLevelUI() {
       if (this.levelValueEl) this.levelValueEl.textContent = String(this.currentLevel);
       if (this.nextCpValueEl) this.nextCpValueEl.textContent = String(this._nextCheckpointAfter(this.currentLevel));
-      if (this.startLevelValue) this.startLevelValue.textContent = String(this.checkpointLevel);
+      if (this.startLevelValue) this.startLevelValue.textContent = String(this.selectedStartLevel);
       if (this.finalCheckpointEl) this.finalCheckpointEl.textContent = `Lv.${this.checkpointLevel}`;
+    }
+
+    openLevelSelect() {
+      if (!this.levelGrid) return;
+      const levels = [];
+      for (let lv = 0; lv <= this.checkpointLevel; lv += CHECKPOINT_INTERVAL) {
+        levels.push(lv);
+      }
+      if (this.checkpointLevel >= MAX_LEVEL && levels[levels.length - 1] !== MAX_LEVEL) {
+        levels.push(MAX_LEVEL);
+      }
+      if (!levels.length) levels.push(0);
+
+      this.levelGrid.innerHTML = levels
+        .map((lv) => {
+          const prof = getLevelProfile(lv);
+          const isSel = lv === this.selectedStartLevel;
+          return `
+            <button class="level-chip${isSel ? ' is-selected' : ''}" type="button" data-lv="${lv}">
+              <span class="level-chip-num">${lv === MAX_LEVEL ? '👑 ' : ''}Lv. ${lv}</span>
+              <span class="level-chip-sub">${prof.featuredLabel}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      this.levelGrid.querySelectorAll('.level-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = parseInt(btn.getAttribute('data-lv'), 10);
+          if (!Number.isFinite(picked)) return;
+          triggerHaptic('tap');
+          audio.playPop();
+          this.selectedStartLevel = picked;
+          this.currentLevel = picked;
+          this._syncLevelUI();
+          this.closeLevelSelect();
+          this._openStory('intro', true);
+        });
+      });
+
+      this.levelSelectOverlay.classList.remove('hidden');
+    }
+
+    closeLevelSelect() {
+      if (this.levelSelectOverlay) this.levelSelectOverlay.classList.add('hidden');
     }
 
     _renderStorySketch() {
@@ -765,48 +823,65 @@
         ctx.fill();
       };
 
+      const pT = clamp(this.storyPageElapsed / 3.6, 0, 1);
+      const easeOut = 1 - Math.pow(1 - pT, 3);
+
       if (s.mode === 'intro') {
         if (s.idx === 0) {
+          // Animated entrance: Pip glides happily in from the left across drifting sketched clouds!
+          const pipX = lerp(-26, W * 0.5, easeOut);
+          const hop = Math.abs(Math.sin(t * 5.2)) * (1 - easeOut * 0.55) * 14;
+          const cloudShift = Math.sin(t * 0.7) * 12;
           ctx.fillStyle = 'rgba(182, 224, 255, 0.36)';
           ctx.beginPath();
           ctx.ellipse(W * 0.5, H * 0.52, 108, 62, 0, 0, Math.PI * 2);
           ctx.fill();
-          sketchCircle(64, 62, 18, '#ffffff', '#b8aec7', 1.5);
-          sketchCircle(82, 62, 14, '#ffffff', '#b8aec7', 1.5);
-          sketchCircle(206, 124, 16, '#ffffff', '#b8aec7', 1.5);
-          sketchCircle(224, 126, 12, '#ffffff', '#b8aec7', 1.5);
-          drawSpark(212, 48, 8, '#ffcf5c');
-          drawSpark(58, 128, 7, '#ff9ab8');
-          sketchPip(W * 0.5, H * 0.5 + bob, 26, 'happy', false);
+          sketchCircle(64 + cloudShift, 58, 18, '#ffffff', '#b8aec7', 1.5);
+          sketchCircle(82 + cloudShift, 58, 14, '#ffffff', '#b8aec7', 1.5);
+          sketchCircle(206 - cloudShift, 126, 16, '#ffffff', '#b8aec7', 1.5);
+          sketchCircle(224 - cloudShift, 128, 12, '#ffffff', '#b8aec7', 1.5);
+          // Trailing glow dots behind Pip
+          for (let i = 1; i <= 3; i++) {
+            ctx.fillStyle = `rgba(255, 160, 195, ${0.42 - i * 0.1})`;
+            ctx.beginPath();
+            ctx.arc(pipX - i * 18, H * 0.52 + Math.sin(t * 4 - i) * 5, 5 - i * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          drawSpark(212, 48, 8 + Math.sin(t * 5) * 1.5, '#ffcf5c');
+          drawSpark(58, 128, 7 + Math.cos(t * 4) * 1.5, '#ff9ab8');
+          sketchPip(pipX, H * 0.52 - hop + bob * 0.4, 26, 'happy', false);
         } else if (s.idx === 1) {
+          // Animated dodge dance: monsters swoop in while Pip dodges inside its trembling shield!
           ctx.fillStyle = 'rgba(255, 212, 226, 0.36)';
           ctx.beginPath();
           ctx.ellipse(W * 0.5, H * 0.52, 92, 64, 0, 0, Math.PI * 2);
           ctx.fill();
+          const dodgeX = W * 0.5 + Math.sin(t * 3.8) * 12;
           ctx.save();
           ctx.setLineDash([5, 5]);
           ctx.strokeStyle = '#ff6f96';
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(W * 0.5, H * 0.5 + bob * 0.5, 42 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
+          ctx.arc(dodgeX, H * 0.5 + bob * 0.5, 42 + Math.sin(t * 8) * 3, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
-          const creep = Math.sin(t * 2.6) * 6;
-          sketchCircle(62 + creep, H * 0.54, 21, '#6ee0b2', '#28614c', 2.2);
+          const creep = lerp(0, 28, Math.min(1, pT * 1.2)) + Math.sin(t * 3.4) * 8;
+          sketchCircle(34 + creep, H * 0.54 + Math.sin(t * 4) * 6, 21, '#6ee0b2', '#28614c', 2.2);
           ctx.fillStyle = '#28614c';
-          ctx.fillRect(54 + creep, H * 0.51, 4, 4);
-          ctx.fillRect(66 + creep, H * 0.51, 4, 4);
-          sketchCircle(214 - creep, H * 0.46, 20, '#b39af8', '#4b3882', 2.2);
+          ctx.fillRect(26 + creep, H * 0.51 + Math.sin(t * 4) * 6, 4, 4);
+          ctx.fillRect(38 + creep, H * 0.51 + Math.sin(t * 4) * 6, 4, 4);
+          sketchCircle(242 - creep, H * 0.46 - Math.sin(t * 4) * 6, 20, '#b39af8', '#4b3882', 2.2);
           ctx.fillStyle = '#4b3882';
-          ctx.fillRect(206 - creep, H * 0.43, 4, 4);
-          ctx.fillRect(218 - creep, H * 0.43, 4, 4);
+          ctx.fillRect(234 - creep, H * 0.43 - Math.sin(t * 4) * 6, 4, 4);
+          ctx.fillRect(246 - creep, H * 0.43 - Math.sin(t * 4) * 6, 4, 4);
           ctx.font = '700 18px Fredoka, ui-rounded, sans-serif';
           ctx.fillStyle = '#f06084';
           ctx.textAlign = 'center';
-          ctx.fillText('!', 100, 48 + Math.sin(t * 6) * 3);
-          ctx.fillText('!', 176, 46 - Math.sin(t * 6) * 3);
-          sketchPip(W * 0.5, H * 0.5 + bob * 0.4, 23, 'scared', false);
+          ctx.fillText('!', dodgeX - 38, 46 + Math.sin(t * 7) * 3);
+          ctx.fillText('!', dodgeX + 38, 46 - Math.sin(t * 7) * 3);
+          sketchPip(dodgeX, H * 0.5 + bob * 0.4, 23, 'scared', false);
         } else {
+          // Animated journey along the full winding path from Lv.0 past Cp.5 flag to Lv.999 ★!
           ctx.strokeStyle = '#9f8fd1';
           ctx.lineWidth = 2.6;
           ctx.setLineDash([6, 6]);
@@ -823,9 +898,10 @@
           ctx.lineTo(146, 86);
           ctx.stroke();
           ctx.fillStyle = '#5dd8a8';
+          const wave = Math.sin(t * 6) * 3;
           ctx.beginPath();
           ctx.moveTo(146, 86);
-          ctx.lineTo(164, 93);
+          ctx.lineTo(165, 92 + wave);
           ctx.lineTo(146, 100);
           ctx.closePath();
           ctx.fill();
@@ -835,24 +911,52 @@
           ctx.fillText('Lv.0', 38, 152);
           ctx.fillText('Cp.5', 146, 134);
           ctx.fillText('Lv.999', 236, 102);
-          drawSpark(236, 60, 22 + Math.sin(t * 4) * 2.5, '#ffcb47');
+          drawSpark(236, 60, 22 + Math.sin(t * 4.5) * 3, '#ffcb47');
           drawSpark(236, 60, 12, '#fff9df');
-          sketchPip(40 + ((t * 18) % 100) * 0.25, 118 + bob * 0.5, 16, 'happy', false);
+          // Compute smooth point along the two quadratic Bezier curves
+          const u = clamp(this.storyPageElapsed / 4.2, 0, 1);
+          let px, py;
+          if (u < 0.5) {
+            const k = u * 2;
+            px = (1-k)*(1-k)*36 + 2*(1-k)*k*96 + k*k*146;
+            py = (1-k)*(1-k)*128 + 2*(1-k)*k*54 + k*k*114;
+          } else {
+            const k = (u - 0.5) * 2;
+            px = (1-k)*(1-k)*146 + 2*(1-k)*k*192 + k*k*236;
+            py = (1-k)*(1-k)*114 + 2*(1-k)*k*160 + k*k*64;
+          }
+          sketchPip(px, py - 6, 16, 'happy', false);
         }
       } else {
+        // Finale Lv. 999 triumphant rise & expanding rainbow watercolor rings!
+        const riseY = lerp(H * 0.72, H * 0.52, easeOut);
         ctx.fillStyle = 'rgba(255, 224, 125, 0.34)';
         ctx.beginPath();
-        ctx.arc(W * 0.5, H * 0.5, 76 + Math.sin(t * 3) * 4, 0, Math.PI * 2);
+        ctx.arc(W * 0.5, riseY, 74 + Math.sin(t * 3.5) * 6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 136, 174, 0.38)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(W * 0.5, riseY, 44 + ((t * 32) % 48), 0, Math.PI * 2);
+        ctx.stroke();
         for (let i = 0; i < 6; i++) {
-          const a = t * 0.9 + (i * Math.PI * 2) / 6;
-          drawSpark(W * 0.5 + Math.cos(a) * 86, H * 0.5 + Math.sin(a) * 52, 8, i % 2 === 0 ? '#ffcb47' : '#ff8da6');
+          const a = t * 1.1 + (i * Math.PI * 2) / 6;
+          drawSpark(W * 0.5 + Math.cos(a) * 86, riseY + Math.sin(a) * 52, 8.5, i % 2 === 0 ? '#ffcb47' : '#ff8da6');
         }
-        sketchPip(W * 0.5, H * 0.54 + bob * 0.7, 27, 'proud', true);
+        sketchPip(W * 0.5, riseY + bob * 0.6, 27, 'proud', true);
       }
     }
 
+    _clearStoryAutoTimer() {
+      if (this.storyAutoTimer) {
+        clearTimeout(this.storyAutoTimer);
+        this.storyAutoTimer = null;
+      }
+      audio.stopSpeech();
+    }
+
     _openStory(mode, startAfter = false) {
+      this._clearStoryAutoTimer();
       const pages = mode === 'ending' ? ENDING_STORY : INTRO_STORY;
       this.activeStory = { mode, pages, idx: 0, startAfter };
       this._renderStoryPage();
@@ -867,7 +971,14 @@
     _renderStoryPage() {
       const s = this.activeStory;
       if (!s) return;
+      this._clearStoryAutoTimer();
       const page = s.pages[s.idx];
+      this.storyPageElapsed = 0;
+      this.storyAutoDuration = Math.max(4.6, Math.min(8.5, page.text.length * 0.055 + 1.8));
+      if (this.storyAutoFill) this.storyAutoFill.style.width = '0%';
+      if (this.storyVoicePill) {
+        this.storyVoicePill.textContent = audio.isMuted() ? '🔇 Auto' : '🔊 Voice';
+      }
       this.storyBadge.textContent = page.badge;
       this.storyEmoji.textContent = page.emoji;
       this.storyTitle.textContent = page.title;
@@ -879,14 +990,32 @@
       this.storyNextLabel.textContent = isLast
         ? s.mode === 'ending'
           ? 'PLAY ENDLESS'
-          : 'START LV. 0'
+          : `START LV. ${this.selectedStartLevel}`
         : 'NEXT';
-      this.storySkipBtn.classList.toggle('hidden', isLast);
+
+      // Auto voiceover + auto-advance after narration ends (with fallback timer)
+      const scheduleAdvance = (delayMs) => {
+        if (this.storyAutoTimer) clearTimeout(this.storyAutoTimer);
+        this.storyAutoTimer = setTimeout(() => {
+          if (this.activeStory === s && this.activeStory.idx === s.idx) {
+            this._advanceStory();
+          }
+        }, delayMs);
+      };
+
+      const spoken = audio.speak(`${page.title}. ${page.text}`, () => {
+        if (this.activeStory === s && this.activeStory.idx === s.idx) {
+          scheduleAdvance(1050);
+        }
+      });
+      // Fallback timer guarantees autoplay advances even if TTS is unavailable/muted
+      scheduleAdvance(spoken ? Math.round((this.storyAutoDuration + 4.5) * 1000) : Math.round(this.storyAutoDuration * 1000));
     }
 
     _advanceStory() {
       const s = this.activeStory;
       if (!s) return;
+      this._clearStoryAutoTimer();
       audio.playPop();
       if (s.idx < s.pages.length - 1) {
         s.idx += 1;
@@ -898,6 +1027,7 @@
 
     _closeStory() {
       const s = this.activeStory;
+      this._clearStoryAutoTimer();
       this.activeStory = null;
       this.storyOverlay.classList.add('hidden');
       if (!s) return;
@@ -1511,6 +1641,28 @@
         });
       }
 
+      if (this.startLevelBadge) {
+        this.startLevelBadge.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          this.openLevelSelect();
+        });
+      }
+
+      if (this.closeLevelSelectBtn) {
+        this.closeLevelSelectBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this.closeLevelSelect();
+        });
+      }
+
+      if (this.levelSelectDoneBtn) {
+        this.levelSelectDoneBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this.closeLevelSelect();
+        });
+      }
+
       this.restartBtn.addEventListener('click', () => {
         triggerHaptic('tap');
         audio.playStart();
@@ -1826,8 +1978,8 @@
       this.orb.trail = [];
       this.orb.auraFlash = 0;
 
-      // Every run starts from your last unlocked Checkpoint (NOT mid-checkpoint level!)
-      this.currentLevel = this.checkpointLevel;
+      // Start at the user's chosen unlocked checkpoint level (defaults to highest checkpoint)
+      this.currentLevel = Math.min(this.selectedStartLevel, this.checkpointLevel);
       this._pickRandomTheme();
       this.skyTopRgb = hexToRgb(this.activeTheme.top);
       this.skyBottomRgb = hexToRgb(this.activeTheme.bottom);
@@ -1905,6 +2057,10 @@
     }
 
     handleBackPress() {
+      if (this.levelSelectOverlay && !this.levelSelectOverlay.classList.contains('hidden')) {
+        this.closeLevelSelect();
+        return true;
+      }
       if (this.storyOverlay && !this.storyOverlay.classList.contains('hidden')) {
         this._closeStory();
         return true;
@@ -1941,12 +2097,13 @@
       this.lastDisplayedScore = score;
       this.scoreEl.textContent = String(score);
 
-      // Advance run level from last Checkpoint (+1 Lv per 10 pts). Checkpoints save only every 5 levels!
-      const runLv = Math.min(MAX_LEVEL, this.checkpointLevel + Math.floor(score / POINTS_PER_LEVEL));
+      // Advance run level from chosen starting checkpoint (+1 Lv per 10 pts). Checkpoints save every 5 levels!
+      const runLv = Math.min(MAX_LEVEL, this.selectedStartLevel + Math.floor(score / POINTS_PER_LEVEL));
       if (runLv > this.currentLevel) {
         this.currentLevel = runLv;
         this._pickRandomTheme();
         audio.setMusicLevel(runLv);
+        const prof = getLevelProfile(runLv);
 
         const reachedCp =
           runLv >= MAX_LEVEL
@@ -1954,6 +2111,7 @@
             : Math.floor(runLv / CHECKPOINT_INTERVAL) * CHECKPOINT_INTERVAL;
         if (reachedCp > this.checkpointLevel) {
           this.checkpointLevel = reachedCp;
+          this.selectedStartLevel = reachedCp;
           this._saveCheckpoint(this.checkpointLevel);
           audio.playCheckpoint();
           this._spawnBurst(this.orb.x, this.orb.y, ['#5dd8a8', '#ffcb57', '#ffffff'], 16, 55, 180, 'star');
@@ -1963,10 +2121,10 @@
           this.toastTimer = 2.4;
         } else {
           const milestone = MILESTONE_LINES[runLv];
-          this.stageToast.textContent = milestone || `Lv. ${runLv} · ${this.activeTheme.name}`;
+          this.stageToast.textContent = milestone || `Lv. ${runLv} · ${prof.featuredLabel}`;
           this.stageToast.style.color = '#7c67c9';
           this.stageToast.classList.add('show');
-          this.toastTimer = milestone ? 2.4 : 1.2;
+          this.toastTimer = milestone ? 2.4 : 1.45;
         }
 
         this._syncLevelUI();
@@ -2119,7 +2277,13 @@
         this._render();
       }
       if (this.activeStory) {
-        this.globalTime += Math.min(Math.max(rawDt, 0), 0.05) * (this.state === 'paused' ? 1 : 0);
+        const sdt = Math.min(Math.max(rawDt, 0), 0.05);
+        this.globalTime += sdt * (this.state === 'paused' ? 1 : 0);
+        this.storyPageElapsed += sdt;
+        if (this.storyAutoFill) {
+          const pct = clamp((this.storyPageElapsed / this.storyAutoDuration) * 100, 0, 100);
+          this.storyAutoFill.style.width = `${pct}%`;
+        }
         this._renderStorySketch();
       }
 
@@ -2337,17 +2501,17 @@
         this._markDragged();
       }
 
-      // Spawn obstacles
+      // Spawn obstacles (unique difficulty, patterns & featured monsters per level!)
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        const pattern = this.spawner.spawn(this.elapsed);
+        const pattern = this.spawner.spawn(this.elapsed, this.currentLevel);
         for (const ob of pattern.obstacles) {
           this.obstacles.push(ob);
         }
         if (pattern.gate) {
           this.bonusGates.push(pattern.gate);
         }
-        this.spawnTimer = getSmoothInterval(this.elapsed) * (pattern.cooldownMult || 1);
+        this.spawnTimer = getSmoothInterval(this.elapsed, this.currentLevel) * (pattern.cooldownMult || 1);
       }
 
       // Update obstacles & check collisions

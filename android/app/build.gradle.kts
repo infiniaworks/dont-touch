@@ -33,8 +33,8 @@ android {
         applicationId = "com.donttouch.game"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.4.1"
 
         // AdMob App ID is in AndroidManifest.xml (ca-app-pub-9045780182822407~5204943683).
         // Replace these two with your live Ad Unit IDs (with "/" not "~") before Google Play release:

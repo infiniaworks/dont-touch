@@ -1,26 +1,26 @@
-/* Don't Touch — Online Global Leaderboard Client (Supabase REST, zero dependencies)
- * To connect your free live database, paste your Supabase Project URL and anon public key below.
- * Full 2-minute setup instructions (including SQL table + Row-Level Security): SUPABASE_SETUP.md
+/* Don't Touch — Online Global Leaderboard Client (Google Firebase Firestore REST, zero dependencies)
+ * To connect your free Google Firebase database, paste your Firebase projectId (and web apiKey) below.
+ * Full 2-minute setup instructions + Firestore Security Rules: FIREBASE_SETUP.md
  */
 (function () {
   const DEFAULT_CONFIG = {
-    supabaseUrl: '', // e.g. "https://abcdefghijkl.supabase.co"
-    supabaseAnonKey: '', // e.g. "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-    table: 'leaderboard',
+    projectId: '', // e.g. "dont-touch-game"
+    apiKey: '', // optional Web API key from Firebase Project Settings (safe for public web apps)
+    collection: 'leaderboard',
   };
 
   function getConfig() {
     const override = window.DT_LEADERBOARD_CONFIG || {};
     return {
-      supabaseUrl: String(override.supabaseUrl || DEFAULT_CONFIG.supabaseUrl).replace(/\/+$/, ''),
-      supabaseAnonKey: String(override.supabaseAnonKey || DEFAULT_CONFIG.supabaseAnonKey).trim(),
-      table: String(override.table || DEFAULT_CONFIG.table).trim(),
+      projectId: String(override.projectId || DEFAULT_CONFIG.projectId).trim(),
+      apiKey: String(override.apiKey || DEFAULT_CONFIG.apiKey).trim(),
+      collection: String(override.collection || DEFAULT_CONFIG.collection).trim(),
     };
   }
 
   function isConfigured() {
     const cfg = getConfig();
-    return Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey && /^https:\/\//.test(cfg.supabaseUrl));
+    return Boolean(cfg.projectId && /^[a-z0-9-]+$/i.test(cfg.projectId));
   }
 
   function sanitizeName(raw) {
@@ -31,20 +31,42 @@
       .slice(0, 18);
   }
 
+  function keyQuery(cfg) {
+    return cfg.apiKey ? `?key=${encodeURIComponent(cfg.apiKey)}` : '';
+  }
+
+  function readField(fields, name, fallback) {
+    if (!fields || !fields[name]) return fallback;
+    const f = fields[name];
+    if ('stringValue' in f) return f.stringValue;
+    if ('integerValue' in f) return Number(f.integerValue);
+    if ('doubleValue' in f) return Number(f.doubleValue);
+    if ('timestampValue' in f) return f.timestampValue;
+    return fallback;
+  }
+
   async function fetchGlobalTop(limit = 25) {
     if (!isConfigured()) {
       return { configured: false, rows: [], error: null };
     }
     const cfg = getConfig();
-    const url = `${cfg.supabaseUrl}/rest/v1/${encodeURIComponent(cfg.table)}?select=id,nickname,score,time_sec,bonus,stage_label,stage_color,created_at&order=score.desc,created_at.asc&limit=${Math.min(50, Math.max(1, limit))}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents:runQuery${keyQuery(cfg)}`;
+
+    const body = {
+      structuredQuery: {
+        from: [{ collectionId: cfg.collection }],
+        orderBy: [
+          { field: { fieldPath: 'score' }, direction: 'DESCENDING' },
+          { field: { fieldPath: 'createdAt' }, direction: 'ASCENDING' },
+        ],
+        limit: Math.min(50, Math.max(1, limit)),
+      },
+    };
 
     const res = await fetch(url, {
-      method: 'GET',
-      headers: {
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-        Accept: 'application/json',
-      },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
     });
 
     if (!res.ok) {
@@ -52,16 +74,24 @@
     }
     const data = await res.json();
     const rows = Array.isArray(data)
-      ? data.map((r) => ({
-          id: r.id,
-          nickname: sanitizeName(r.nickname) || 'Player',
-          score: Number(r.score) || 0,
-          time: Number(r.time_sec) || 0,
-          bonus: Number(r.bonus) || 0,
-          stageLabel: String(r.stage_label || 'Easy'),
-          stageColor: String(r.stage_color || '#5dd8a8'),
-          ts: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
-        }))
+      ? data
+          .filter((item) => item && item.document && item.document.fields)
+          .map((item) => {
+            const doc = item.document;
+            const f = doc.fields;
+            const parts = String(doc.name || '').split('/');
+            const createdRaw = readField(f, 'createdAt', null);
+            return {
+              id: parts[parts.length - 1] || '',
+              nickname: sanitizeName(readField(f, 'nickname', 'Player')) || 'Player',
+              score: Number(readField(f, 'score', 0)) || 0,
+              time: Number(readField(f, 'timeSec', 0)) || 0,
+              bonus: Number(readField(f, 'bonus', 0)) || 0,
+              stageLabel: String(readField(f, 'stageLabel', 'Easy')),
+              stageColor: String(readField(f, 'stageColor', '#5dd8a8')),
+              ts: createdRaw ? new Date(createdRaw).getTime() : Date.now(),
+            };
+          })
       : [];
     return { configured: true, rows, error: null };
   }
@@ -75,38 +105,37 @@
       return { configured: false, savedOnline: false, nickname: cleanName };
     }
     const cfg = getConfig();
-    const url = `${cfg.supabaseUrl}/rest/v1/${encodeURIComponent(cfg.table)}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/${encodeURIComponent(cfg.collection)}${keyQuery(cfg)}`;
 
+    const safeColor = /^#[0-9a-fA-F]{6}$/.test(String(stageColor || '')) ? stageColor : '#5dd8a8';
     const payload = {
-      nickname: cleanName,
-      score: Math.max(0, Math.min(100000, Math.floor(Number(score) || 0))),
-      time_sec: Math.max(0, Math.min(36000, Math.floor(Number(time) || 0))),
-      bonus: Math.max(0, Math.min(100000, Math.floor(Number(bonus) || 0))),
-      stage_label: String(stageLabel || 'Easy').slice(0, 16),
-      stage_color: /^#[0-9a-fA-F]{6}$/.test(String(stageColor || '')) ? stageColor : '#5dd8a8',
+      fields: {
+        nickname: { stringValue: cleanName },
+        score: { integerValue: String(Math.max(0, Math.min(100000, Math.floor(Number(score) || 0)))) },
+        timeSec: { integerValue: String(Math.max(0, Math.min(36000, Math.floor(Number(time) || 0)))) },
+        bonus: { integerValue: String(Math.max(0, Math.min(100000, Math.floor(Number(bonus) || 0)))) },
+        stageLabel: { stringValue: String(stageLabel || 'Easy').slice(0, 16) },
+        stageColor: { stringValue: safeColor },
+        createdAt: { timestampValue: new Date().toISOString() },
+      },
     };
 
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        apikey: cfg.supabaseAnonKey,
-        Authorization: `Bearer ${cfg.supabaseAnonKey}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=representation',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const data = await res.json();
-    const inserted = Array.isArray(data) ? data[0] : data;
+    const doc = await res.json();
+    const parts = String(doc.name || '').split('/');
     return {
       configured: true,
       savedOnline: true,
       nickname: cleanName,
-      id: inserted && inserted.id ? inserted.id : null,
+      id: parts[parts.length - 1] || null,
     };
   }
 

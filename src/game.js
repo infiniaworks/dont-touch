@@ -459,7 +459,7 @@
       if (!onlineBoard.isConfigured()) {
         if (targetContainer) {
           targetContainer.innerHTML =
-            '<div class="lb-empty">Global database not linked yet — connect Supabase in <code>src/leaderboard.js</code> (see <code>SUPABASE_SETUP.md</code>).</div>';
+            '<div class="lb-empty">Global database not linked yet — connect Google Firebase in <code>src/leaderboard.js</code> (see <code>FIREBASE_SETUP.md</code>).</div>';
         }
         return;
       }
@@ -485,7 +485,7 @@
       if (!container) return;
       if (!onlineBoard || !onlineBoard.isConfigured()) {
         container.innerHTML =
-          '<div class="lb-empty">Global database not linked yet — connect Supabase in <code>src/leaderboard.js</code>!</div>';
+          '<div class="lb-empty">Global database not linked yet — connect Google Firebase in <code>src/leaderboard.js</code>!</div>';
         return;
       }
       if (this.globalError) {
@@ -546,7 +546,7 @@
       }
 
       if (!onlineBoard.isConfigured()) {
-        this._setNicknameStatus(`Saved locally as ${cleanName}! (Link Supabase for global board)`, 'info');
+        this._setNicknameStatus(`Saved locally as ${cleanName}! (Link Firebase for global board)`, 'info');
         if (this.activeLbTab !== 'global') {
           this._renderLeaderboard(this.gameOverLeaderboardList, this.activeLbTab, 6);
         }

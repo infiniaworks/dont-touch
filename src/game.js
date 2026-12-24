@@ -198,6 +198,36 @@
     return MAP_TOWNS[0];
   }
 
+  const WEATHER_META = {
+    sunny: { label: 'Sunny', icon: '☀️', topTint: '#fff7e0', botTint: '#e6f6ff', alpha: 0.14 },
+    cloudy: { label: 'Cloudy', icon: '☁️', topTint: '#e4eaf5', botTint: '#eef2f9', alpha: 0.22 },
+    windy: { label: 'Windy', icon: '🍃', topTint: '#eaf8f3', botTint: '#e4f2ff', alpha: 0.12 },
+    rainy: { label: 'Rainy', icon: '🌧️', topTint: '#cfdcef', botTint: '#dfe8f5', alpha: 0.26 },
+    snowy: { label: 'Snowy', icon: '❄️', topTint: '#dce8ff', botTint: '#f2f7ff', alpha: 0.24 },
+    petals: { label: 'Petals', icon: '🌸', topTint: '#ffe8f1', botTint: '#f7ecff', alpha: 0.12 },
+    sea_breeze: { label: 'Sea Breeze', icon: '🌊', topTint: '#d6f5f2', botTint: '#dff0ff', alpha: 0.14 },
+    starfall: { label: 'Starlight', icon: '✨', topTint: '#e4e0ff', botTint: '#ffeef8', alpha: 0.18 },
+  };
+
+  const TOWN_WEATHER_POOLS = {
+    peach: ['sunny', 'windy', 'cloudy', 'rainy', 'sunny', 'windy'],
+    sakura: ['petals', 'petals', 'windy', 'cloudy', 'rainy', 'sunny'],
+    mint: ['sea_breeze', 'sea_breeze', 'cloudy', 'rainy', 'windy', 'sunny'],
+    candy: ['sunny', 'cloudy', 'starfall', 'windy', 'rainy', 'petals'],
+    honey: ['sunny', 'windy', 'sunny', 'cloudy', 'starfall', 'rainy'],
+    aurora: ['snowy', 'snowy', 'windy', 'starfall', 'cloudy', 'snowy'],
+    heartlight: ['starfall', 'sunny', 'starfall', 'petals', 'snowy', 'windy'],
+  };
+
+  function getLevelWeather(lv, town) {
+    const t = town || getTownForLevel(lv);
+    const pool = TOWN_WEATHER_POOLS[t.id] || ['sunny', 'cloudy', 'windy'];
+    // Deterministic per-level mix so each level feels like a distinct place every visit
+    const hash = Math.abs((lv * 31 + t.min * 7 + (lv >> 1) * 13) % pool.length);
+    const type = pool[hash];
+    return { type, ...WEATHER_META[type] };
+  }
+
   function lerpColorRgb(c1, c2, t) {
     return {
       r: lerp(c1.r, c2.r, t),
@@ -557,9 +587,18 @@
       this.storyAutoDuration = 5.8;
       this.storyAutoTimer = null;
       this.currentThemeIdx = 0;
-      this.activeTheme = SKY_THEMES[0];
-      this.skyTopRgb = hexToRgb(STAGES[0].skyTop);
-      this.skyBottomRgb = hexToRgb(STAGES[0].skyBottom);
+      this.activeTown = getTownForLevel(this.selectedStartLevel);
+      this.activeWeather = getLevelWeather(this.selectedStartLevel, this.activeTown);
+      this.activeTheme = {
+        name: `${this.activeTown.name} · ${this.activeWeather.label}`,
+        top: this.activeTown.skyTop,
+        bottom: this.activeTown.skyBot,
+      };
+      this.skyTopRgb = hexToRgb(this.activeTheme.top);
+      this.skyBottomRgb = hexToRgb(this.activeTheme.bottom);
+      this.weatherParticles = this._createWeatherParticles();
+      this.windLines = this._createWindLines();
+      this.envScroll = 0;
 
       // Shake & feedback
       this.shakeMag = 0;
@@ -840,13 +879,53 @@
     }
 
     _pickRandomTheme() {
-      if (SKY_THEMES.length <= 1) return;
-      let idx = Math.floor(Math.random() * SKY_THEMES.length);
-      if (idx === this.currentThemeIdx) {
-        idx = (idx + 1 + Math.floor(Math.random() * (SKY_THEMES.length - 1))) % SKY_THEMES.length;
-      }
-      this.currentThemeIdx = idx;
-      this.activeTheme = SKY_THEMES[idx];
+      this._applyLevelEnvironment(this.currentLevel);
+    }
+
+    _applyLevelEnvironment(lv) {
+      const town = getTownForLevel(lv);
+      const weather = getLevelWeather(lv, town);
+      this.activeTown = town;
+      this.activeWeather = weather;
+      // Blend town's signature sky slightly with the active weather tint for cold/hot/rainy feel
+      const tTop = lerpColorRgb(hexToRgb(town.skyTop), hexToRgb(weather.topTint), weather.alpha);
+      const tBot = lerpColorRgb(hexToRgb(town.skyBot), hexToRgb(weather.botTint), weather.alpha);
+      const toHex = (c) =>
+        '#' +
+        [c.r, c.g, c.b]
+          .map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0'))
+          .join('');
+      this.activeTheme = {
+        name: `${town.name} · ${weather.label}`,
+        top: toHex(tTop),
+        bottom: toHex(tBot),
+      };
+    }
+
+    _createWeatherParticles() {
+      return Array.from({ length: 42 }, () => ({
+        x: Math.random() * LOGICAL_W,
+        y: Math.random() * 820,
+        size: 3 + Math.random() * 5,
+        speedY: 28 + Math.random() * 44,
+        speedX: (Math.random() - 0.5) * 18,
+        phase: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 2.4,
+        alpha: 0.35 + Math.random() * 0.45,
+      }));
+    }
+
+    _createWindLines() {
+      return Array.from({ length: 8 }, () => ({
+        x: -60 - Math.random() * LOGICAL_W,
+        y: 60 + Math.random() * 640,
+        len: 52 + Math.random() * 74,
+        speed: 170 + Math.random() * 140,
+        amp: 4 + Math.random() * 7,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.16 + Math.random() * 0.22,
+      }));
     }
 
     _syncLevelUI() {
@@ -865,6 +944,7 @@
       const clamped = clamp(Math.floor(Number(lv) || 0), 0, this.maxReachedLevel);
       this.selectedStartLevel = clamped;
       this.currentLevel = clamped;
+      this._applyLevelEnvironment(clamped);
       this._saveInt(STORAGE_SELECTED_LEVEL_KEY, clamped);
       this._syncLevelUI();
       this.closeLevelSelect();
@@ -3030,7 +3110,7 @@
       // Strictly respect user's chosen start level (any exact level from 0 up to maxReachedLevel!)
       this.selectedStartLevel = clamp(this.selectedStartLevel, 0, this.maxReachedLevel);
       this.currentLevel = this.selectedStartLevel;
-      this._pickRandomTheme();
+      this._applyLevelEnvironment(this.currentLevel);
       this.skyTopRgb = hexToRgb(this.activeTheme.top);
       this.skyBottomRgb = hexToRgb(this.activeTheme.bottom);
       this._syncLevelUI();
@@ -3047,7 +3127,15 @@
       this.gameOverOverlay.classList.add('hidden');
       this.hud.classList.remove('hidden');
       this.dragHint.classList.remove('hidden', 'fade-out');
-      this.stageToast.classList.remove('show');
+      // Show subtle town + weather arrival banner so players notice the environment immediately!
+      if (this.activeTown && this.activeWeather) {
+        this.stageToast.textContent = `${this.activeTown.icon} ${this.activeTown.name} · ${this.activeWeather.icon} ${this.activeWeather.label}`;
+        this.stageToast.style.color = '#6e57a8';
+        this.stageToast.classList.add('show');
+        this.toastTimer = 2.0;
+      } else {
+        this.stageToast.classList.remove('show');
+      }
     }
 
     pauseGame() {
@@ -3160,10 +3248,12 @@
         this._saveInt(STORAGE_MAX_LEVEL_KEY, runLv);
       }
       if (runLv > this.currentLevel) {
+        const prevTownId = this.activeTown ? this.activeTown.id : '';
         this.currentLevel = runLv;
-        this._pickRandomTheme();
+        this._applyLevelEnvironment(runLv);
         audio.setMusicLevel(runLv);
         const prof = getLevelProfile(runLv);
+        const enteredNewTown = this.activeTown && this.activeTown.id !== prevTownId;
 
         const reachedCp =
           runLv >= MAX_LEVEL
@@ -3176,16 +3266,20 @@
           this._saveInt(STORAGE_SELECTED_LEVEL_KEY, reachedCp);
           audio.playCheckpoint();
           this._spawnBurst(this.orb.x, this.orb.y, ['#5dd8a8', '#ffcb57', '#ffffff'], 16, 55, 180, 'star');
-          this.stageToast.textContent = `🚩 Checkpoint Lv. ${reachedCp} Saved!`;
+          this.stageToast.textContent = `🚩 Checkpoint Lv. ${reachedCp} · ${this.activeTown.icon} ${this.activeTown.name}`;
           this.stageToast.style.color = '#1f8a60';
           this.stageToast.classList.add('show');
-          this.toastTimer = 2.4;
+          this.toastTimer = 2.6;
         } else {
           const milestone = MILESTONE_LINES[runLv];
-          this.stageToast.textContent = milestone || `Lv. ${runLv} · ${prof.featuredLabel}`;
+          this.stageToast.textContent = milestone
+            ? milestone
+            : enteredNewTown
+              ? `${this.activeTown.icon} ${this.activeTown.name} · ${this.activeWeather.icon} ${this.activeWeather.label}`
+              : `Lv. ${runLv} · ${this.activeWeather.icon} ${this.activeWeather.label} · ${prof.featuredLabel}`;
           this.stageToast.style.color = '#7c67c9';
           this.stageToast.classList.add('show');
-          this.toastTimer = milestone ? 2.4 : 1.45;
+          this.toastTimer = milestone || enteredNewTown ? 2.5 : 1.7;
         }
 
         this._syncLevelUI();
@@ -3360,12 +3454,19 @@
     _update(dt) {
       this.globalTime += dt;
 
-      // Ambient clouds & sparkles
+      // Ambient clouds & sparkles (speed reacts to windy weather!)
       const stage = getStageForTime(this.state === 'playing' ? this.elapsed : 0);
-      const skySpeedMult = this.state === 'playing' ? 1 + (STAGES.indexOf(stage) * 0.25) : 0.7;
+      const wType = this.activeWeather ? this.activeWeather.type : 'sunny';
+      const windyBoost = wType === 'windy' ? 1.85 : wType === 'sea_breeze' ? 1.3 : 1.0;
+      const skySpeedMult = (this.state === 'playing' ? 1 + (STAGES.indexOf(stage) * 0.25) : 0.7) * windyBoost;
+      this.envScroll += dt * (this.state === 'playing' ? 32 : 12);
 
       for (const c of this.clouds) {
         c.y += c.speed * skySpeedMult * dt;
+        if (wType === 'windy') {
+          c.x += 26 * dt;
+          if (c.x > LOGICAL_W + 70) c.x = -70;
+        }
         if (c.y > this.logicalH + 60) {
           c.y = -50;
           c.x = Math.random() * LOGICAL_W;
@@ -3377,6 +3478,59 @@
         if (tw.y > this.logicalH + 30) {
           tw.y = -20;
           tw.x = 18 + Math.random() * (LOGICAL_W - 36);
+        }
+      }
+
+      // Update dynamic weather particles (rain / snow / sakura petals / wind / sea spray / starlight)
+      const H = this.logicalH || 740;
+      for (let i = 0; i < this.weatherParticles.length; i++) {
+        const p = this.weatherParticles[i];
+        p.phase += dt * 2.2;
+        p.rot += p.rotSpeed * dt;
+        if (wType === 'rainy') {
+          p.x -= 64 * dt;
+          p.y += (340 + p.speedY * 3.2) * dt;
+        } else if (wType === 'snowy') {
+          p.x += (Math.sin(p.phase) * 20 - 8) * dt;
+          p.y += (42 + p.speedY * 0.65) * dt;
+        } else if (wType === 'petals') {
+          p.x += (Math.sin(p.phase * 0.9) * 34 + 26) * dt;
+          p.y += (46 + p.speedY * 0.72) * dt;
+        } else if (wType === 'windy') {
+          p.x += (135 + p.speedY * 1.4) * dt;
+          p.y += (Math.sin(p.phase * 1.4) * 26 + 22) * dt;
+        } else if (wType === 'sea_breeze') {
+          p.x += Math.sin(p.phase) * 22 * dt;
+          p.y -= (18 + p.speedY * 0.45) * dt; // Rising shimmering sea spray bubbles
+        } else if (wType === 'starfall') {
+          p.x -= 28 * dt;
+          p.y += (26 + p.speedY * 0.5) * dt;
+        } else {
+          // sunny & cloudy gentle floating warm motes
+          p.x += Math.sin(p.phase * 0.7) * 14 * dt;
+          p.y += (14 + p.speedY * 0.35) * dt;
+        }
+
+        if (p.y > H + 28) {
+          p.y = -24;
+          p.x = Math.random() * LOGICAL_W;
+        } else if (p.y < -32) {
+          p.y = H + 20;
+          p.x = Math.random() * LOGICAL_W;
+        }
+        if (p.x > LOGICAL_W + 30) p.x = -24;
+        else if (p.x < -30) p.x = LOGICAL_W + 24;
+      }
+
+      if (wType === 'windy' || wType === 'sea_breeze') {
+        for (let i = 0; i < this.windLines.length; i++) {
+          const wl = this.windLines[i];
+          wl.phase += dt * 3;
+          wl.x += wl.speed * (wType === 'windy' ? 1.25 : 0.75) * dt;
+          if (wl.x > LOGICAL_W + wl.len + 20) {
+            wl.x = -wl.len - 20 - Math.random() * 80;
+            wl.y = 60 + Math.random() * (H - 120);
+          }
         }
       }
 
@@ -4140,9 +4294,11 @@
         ctx.fillRect(0, 0, LOGICAL_W, this.logicalH);
       }
 
-      // Ambient cute puffy clouds
+      // Ambient cute puffy clouds + town realm scenery & ornaments
       this._renderClouds(ctx);
+      this._renderTownEnvironment(ctx);
       this._renderTwinkles(ctx);
+      this._renderWeather(ctx);
 
       // Subtle play boundary glow rails (very soft & cute)
       this._renderArenaRails(ctx);
@@ -4171,6 +4327,526 @@
 
       // Floating "+5" score pops
       this._renderFloatingTexts(ctx);
+
+      ctx.restore();
+    }
+
+    _renderTownEnvironment(ctx) {
+      const town = this.activeTown || getTownForLevel(this.currentLevel);
+      const H = this.logicalH || 740;
+      const t = this.globalTime;
+      const weather = this.activeWeather ? this.activeWeather.type : 'sunny';
+
+      ctx.save();
+
+      // ---- TOP ATMOSPHERE ACCENT ----
+      if (weather === 'sunny' || town.id === 'honey' || town.id === 'heartlight') {
+        // Soft warm sun glow & diagonal sunbeams
+        const sx = town.id === 'heartlight' ? LOGICAL_W * 0.5 : LOGICAL_W * 0.84;
+        const sy = town.id === 'heartlight' ? 76 : 62;
+        const sg = ctx.createRadialGradient(sx, sy, 8, sx, sy, 140);
+        sg.addColorStop(0, town.id === 'heartlight' ? 'rgba(255, 240, 175, 0.55)' : 'rgba(255, 232, 160, 0.42)');
+        sg.addColorStop(1, 'rgba(255, 232, 160, 0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, LOGICAL_W, 240);
+
+        ctx.save();
+        ctx.globalAlpha = 0.08 + Math.sin(t * 1.1) * 0.025;
+        ctx.fillStyle = '#fff5cf';
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          const rx = sx - 20 + i * 24;
+          ctx.moveTo(rx, sy);
+          ctx.lineTo(rx - 140 - i * 20, H * 0.72);
+          ctx.lineTo(rx - 80 - i * 20, H * 0.72);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      if (town.id === 'aurora') {
+        // Shimmering cold Aurora Borealis ribbons across the top sky
+        const ribbonColors = ['rgba(95, 242, 212, 0.24)', 'rgba(138, 152, 255, 0.22)', 'rgba(196, 138, 255, 0.16)'];
+        for (let r = 0; r < 3; r++) {
+          ctx.save();
+          ctx.strokeStyle = ribbonColors[r];
+          ctx.lineWidth = 22 - r * 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (let x = -20; x <= LOGICAL_W + 20; x += 24) {
+            const y = 78 + r * 30 + Math.sin(x * 0.015 + t * (0.9 + r * 0.25) + r * 1.7) * 20;
+            if (x === -20) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (town.id === 'heartlight') {
+        // Pulsing distant Heartlight Star crest at top center
+        ctx.save();
+        ctx.globalAlpha = 0.22 + Math.sin(t * 2.2) * 0.06;
+        ctx.fillStyle = '#ffcb47';
+        drawStar(ctx, LOGICAL_W * 0.5, 92, 5, 36 + Math.sin(t * 2.4) * 3, 15, t * 0.12);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // ---- TOWN-SPECIFIC HORIZON GEOGRAPHY & SIDE ORNAMENTS ----
+      if (town.id === 'peach') {
+        // Warm rolling green meadow hills at the bottom + tiny cottage & trees
+        ctx.fillStyle = 'rgba(154, 219, 154, 0.34)';
+        ctx.beginPath();
+        ctx.moveTo(-20, H);
+        ctx.quadraticCurveTo(95, H - 115, 225, H - 62);
+        ctx.quadraticCurveTo(325, H - 22, LOGICAL_W + 20, H - 90);
+        ctx.lineTo(LOGICAL_W + 20, H + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(126, 200, 134, 0.34)';
+        ctx.beginPath();
+        ctx.moveTo(-20, H);
+        ctx.quadraticCurveTo(130, H - 55, 270, H - 102);
+        ctx.quadraticCurveTo(360, H - 128, LOGICAL_W + 20, H - 58);
+        ctx.lineTo(LOGICAL_W + 20, H + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cozy little peach cottage silhouette on left hill
+        ctx.save();
+        ctx.globalAlpha = 0.48;
+        ctx.fillStyle = '#fff5e9';
+        drawRoundedRect(ctx, 26, H - 100, 32, 24, 4);
+        ctx.fill();
+        ctx.fillStyle = '#ff98ad';
+        ctx.beginPath();
+        ctx.moveTo(20, H - 98);
+        ctx.lineTo(42, H - 118);
+        ctx.lineTo(64, H - 98);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffe188';
+        ctx.fillRect(38, H - 91, 8, 8);
+        // Cute round meadow trees on right hill
+        ctx.fillStyle = '#b98967';
+        ctx.fillRect(334, H - 88, 6, 18);
+        ctx.fillRect(358, H - 78, 5, 14);
+        ctx.fillStyle = '#7ed18b';
+        ctx.beginPath();
+        ctx.arc(337, H - 96, 15, 0, Math.PI * 2);
+        ctx.arc(360.5, H - 84, 11, 0, Math.PI * 2);
+        ctx.fill();
+        // Tiny wildflowers along the grass
+        const fCols = ['#ff8da6', '#ffd166', '#ffffff'];
+        for (let i = 0; i < 6; i++) {
+          ctx.fillStyle = fCols[i % fCols.length];
+          ctx.beginPath();
+          ctx.arc(82 + i * 44, H - 24 - Math.sin(i * 1.4) * 14, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (town.id === 'sakura') {
+        // Misty rose mountain silhouettes behind Sakura Village
+        ctx.fillStyle = 'rgba(241, 179, 206, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(-10, H);
+        ctx.lineTo(60, H - 145);
+        ctx.lineTo(155, H - 62);
+        ctx.lineTo(255, H - 158);
+        ctx.lineTo(340, H - 78);
+        ctx.lineTo(LOGICAL_W + 10, H - 128);
+        ctx.lineTo(LOGICAL_W + 10, H + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cute wooden torii gate silhouette on right horizon
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = '#ea6c91';
+        ctx.fillRect(318, H - 86, 6, 46);
+        ctx.fillRect(352, H - 86, 6, 46);
+        drawRoundedRect(ctx, 308, H - 94, 60, 8, 3);
+        ctx.fill();
+        drawRoundedRect(ctx, 314, H - 79, 48, 5, 2);
+        ctx.fill();
+        // Soft round pink bushes at base
+        ctx.fillStyle = '#ffadc8';
+        ctx.beginPath();
+        ctx.arc(46, H - 22, 34, Math.PI, 0);
+        ctx.arc(106, H - 18, 28, Math.PI, 0);
+        ctx.arc(348, H - 18, 38, Math.PI, 0);
+        ctx.fill();
+        ctx.restore();
+
+        // Iconic Sakura blossom branches framing the left & right sky!
+        const drawSakuraBranch = (side) => {
+          ctx.save();
+          ctx.globalAlpha = 0.56;
+          const sway = Math.sin(t * 1.4 + side) * 3.5;
+          const ox = side === -1 ? -6 : LOGICAL_W + 6;
+          const oy = side === -1 ? 128 : 196;
+          ctx.strokeStyle = '#99646b';
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.quadraticCurveTo(ox - side * 44, oy + 12 + sway * 0.4, ox - side * 86, oy + 32 + sway);
+          ctx.stroke();
+
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(ox - side * 38, oy + 12);
+          ctx.lineTo(ox - side * 60, oy - 12 + sway * 0.7);
+          ctx.stroke();
+
+          // Fluffy sakura flower clusters
+          const pts = [
+            [ox - side * 24, oy + 4, 15],
+            [ox - side * 52, oy + 16 + sway * 0.5, 17],
+            [ox - side * 60, oy - 12 + sway * 0.7, 13],
+            [ox - side * 84, oy + 30 + sway, 14],
+          ];
+          for (const [bx, by, br] of pts) {
+            ctx.fillStyle = '#ffa6c6';
+            ctx.beginPath();
+            ctx.arc(bx, by, br, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffd6e6';
+            ctx.beginPath();
+            ctx.arc(bx - 3, by - 3, br * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Hanging cute paper lantern on branch!
+          const lx = ox - side * 54;
+          const ly = oy + 34 + sway * 0.6;
+          ctx.strokeStyle = '#7e535c';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(lx, oy + 18 + sway * 0.5);
+          ctx.lineTo(lx, ly - 9);
+          ctx.stroke();
+          ctx.fillStyle = '#ff98b1';
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, 7.5, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffe59c';
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, 4, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawSakuraBranch(-1);
+        drawSakuraBranch(1);
+      } else if (town.id === 'mint') {
+        // Sea & harbor: layered rolling pastel ocean waves + striped lighthouse + bobbing sailboat!
+        const drawWave = (baseY, amp, freq, spd, fill) => {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.moveTo(-10, H + 10);
+          for (let x = -10; x <= LOGICAL_W + 20; x += 20) {
+            const wy = baseY + Math.sin(x * freq + t * spd) * amp;
+            ctx.lineTo(x, wy);
+          }
+          ctx.lineTo(LOGICAL_W + 20, H + 10);
+          ctx.closePath();
+          ctx.fill();
+        };
+        drawWave(H - 86, 7, 0.02, 1.3, 'rgba(92, 206, 200, 0.25)');
+        // Tiny bobbing sailboat on the back wave
+        const boatX = ((this.envScroll * 0.55) % (LOGICAL_W + 80)) - 40;
+        const boatY = H - 88 + Math.sin(boatX * 0.02 + t * 1.3) * 6;
+        ctx.save();
+        ctx.globalAlpha = 0.52;
+        ctx.translate(boatX, boatY);
+        ctx.rotate(Math.cos(boatX * 0.02 + t * 1.3) * 0.06);
+        ctx.fillStyle = '#cf9773';
+        ctx.beginPath();
+        ctx.arc(0, 0, 12, 0, Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(0, -24);
+        ctx.lineTo(14, -2);
+        ctx.lineTo(0, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Striped lighthouse standing on rocky left point
+        ctx.save();
+        ctx.globalAlpha = 0.48;
+        ctx.fillStyle = '#7ecdc3';
+        ctx.beginPath();
+        ctx.ellipse(38, H - 56, 36, 22, 0, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(24, H - 58);
+        ctx.lineTo(31, H - 122);
+        ctx.lineTo(45, H - 122);
+        ctx.lineTo(52, H - 58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#48c3b8';
+        ctx.fillRect(28.5, H - 104, 19, 10);
+        ctx.fillRect(26, H - 82, 24, 10);
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(38, H - 126, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        drawWave(H - 54, 9, 0.024, -1.8, 'rgba(66, 186, 198, 0.3)');
+        drawWave(H - 26, 6, 0.032, 2.2, 'rgba(255, 255, 255, 0.34)');
+      } else if (town.id === 'candy') {
+        // Candy Citadel spires & pastel striped towers
+        ctx.save();
+        ctx.globalAlpha = 0.36;
+        // Rolling lavender hills
+        ctx.fillStyle = '#c9b3ff';
+        ctx.beginPath();
+        ctx.ellipse(110, H, 165, 92, 0, Math.PI, 0);
+        ctx.ellipse(310, H, 175, 108, 0, Math.PI, 0);
+        ctx.fill();
+        // Left & right candy castle spires
+        const drawSpire = (x, w, h, bodyCol, roofCol) => {
+          ctx.fillStyle = bodyCol;
+          drawRoundedRect(ctx, x - w * 0.5, H - h, w, h, 6);
+          ctx.fill();
+          ctx.fillStyle = roofCol;
+          ctx.beginPath();
+          ctx.moveTo(x - w * 0.65, H - h + 4);
+          ctx.lineTo(x, H - h - 38);
+          ctx.lineTo(x + w * 0.65, H - h + 4);
+          ctx.closePath();
+          ctx.fill();
+          // Tiny pennant flag
+          ctx.fillStyle = '#ffe066';
+          ctx.beginPath();
+          ctx.moveTo(x, H - h - 38);
+          ctx.lineTo(x + 14, H - h - 32 + Math.sin(t * 4) * 2);
+          ctx.lineTo(x, H - h - 26);
+          ctx.closePath();
+          ctx.fill();
+        };
+        drawSpire(36, 30, 128, '#ffd4ee', '#ff73be');
+        drawSpire(72, 22, 88, '#ebe0ff', '#9c82ff');
+        drawSpire(362, 32, 138, '#e3f9ff', '#5fd4ef');
+        drawSpire(326, 24, 96, '#ffe6f2', '#ff8ad4');
+        ctx.restore();
+      } else if (town.id === 'honey') {
+        // Warm amber mountain ridges + drifting hot-air balloons
+        ctx.fillStyle = 'rgba(247, 198, 122, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(-10, H);
+        ctx.lineTo(70, H - 122);
+        ctx.lineTo(165, H - 64);
+        ctx.lineTo(255, H - 138);
+        ctx.lineTo(350, H - 72);
+        ctx.lineTo(LOGICAL_W + 10, H - 115);
+        ctx.lineTo(LOGICAL_W + 10, H + 10);
+        ctx.closePath();
+        ctx.fill();
+
+        const drawBalloon = (bx, by, r, c1, c2) => {
+          ctx.save();
+          ctx.globalAlpha = 0.48;
+          ctx.translate(bx, by);
+          ctx.strokeStyle = '#c88c4e';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.28, r * 0.85);
+          ctx.lineTo(-4, r * 1.45);
+          ctx.moveTo(r * 0.28, r * 0.85);
+          ctx.lineTo(4, r * 1.45);
+          ctx.stroke();
+          ctx.fillStyle = '#c88c4e';
+          drawRoundedRect(ctx, -6, r * 1.42, 12, 8, 2);
+          ctx.fill();
+          ctx.fillStyle = c1;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = c2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 0.48, r, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawBalloon(56 + Math.sin(t * 0.45) * 10, 215 + Math.cos(t * 0.7) * 12, 18, '#ffab4c', '#ffe28a');
+        drawBalloon(342 + Math.cos(t * 0.5) * 9, 152 + Math.sin(t * 0.8) * 10, 14, '#ff9494', '#ffd8a8');
+        drawBalloon(312 + Math.sin(t * 0.35 + 1) * 12, H - 180 + Math.cos(t * 0.6) * 10, 16, '#ffb85c', '#fff0b3');
+      } else if (town.id === 'aurora') {
+        // Cold snow-capped mountain peaks + crystalline ice spires!
+        const drawPeak = (cx, baseW, h, bodyCol) => {
+          ctx.fillStyle = bodyCol;
+          ctx.beginPath();
+          ctx.moveTo(cx - baseW * 0.5, H);
+          ctx.lineTo(cx, H - h);
+          ctx.lineTo(cx + baseW * 0.5, H);
+          ctx.closePath();
+          ctx.fill();
+          // Bright crisp snow cap
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+          const capH = h * 0.32;
+          const capW = baseW * 0.32;
+          ctx.beginPath();
+          ctx.moveTo(cx, H - h);
+          ctx.lineTo(cx - capW * 0.5, H - h + capH);
+          ctx.lineTo(cx - capW * 0.16, H - h + capH * 0.78);
+          ctx.lineTo(cx, H - h + capH * 1.04);
+          ctx.lineTo(cx + capW * 0.18, H - h + capH * 0.76);
+          ctx.lineTo(cx + capW * 0.5, H - h + capH);
+          ctx.closePath();
+          ctx.fill();
+        };
+        drawPeak(68, 190, 165, 'rgba(130, 146, 224, 0.32)');
+        drawPeak(210, 210, 132, 'rgba(150, 166, 235, 0.28)');
+        drawPeak(340, 185, 178, 'rgba(116, 132, 214, 0.34)');
+        // Frosted crystalline dome silhouette
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = '#e8f4ff';
+        drawRoundedRect(ctx, 182, H - 56, 36, 28, 6);
+        ctx.fill();
+        ctx.fillStyle = '#7bf5e2';
+        ctx.beginPath();
+        ctx.arc(200, H - 56, 18, Math.PI, 0);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Heartlight Castle: radiant pastel palace silhouette + golden horizon clouds
+        ctx.save();
+        ctx.globalAlpha = 0.36;
+        ctx.fillStyle = '#fff5cf';
+        drawRoundedRect(ctx, 138, H - 96, 124, 96, 10);
+        ctx.fill();
+        const turrets = [138, 178, 222, 262];
+        turrets.forEach((tx, idx) => {
+          const th = idx === 1 || idx === 2 ? 142 : 118;
+          ctx.fillStyle = '#ffe9a6';
+          ctx.fillRect(tx - 12, H - th, 24, th);
+          ctx.fillStyle = idx === 1 || idx === 2 ? '#ff8fb8' : '#ffd258';
+          ctx.beginPath();
+          ctx.moveTo(tx - 16, H - th);
+          ctx.lineTo(tx, H - th - 30);
+          ctx.lineTo(tx + 16, H - th);
+          ctx.closePath();
+          ctx.fill();
+        });
+        ctx.restore();
+        // Plush golden bottom cloud bank
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        for (let x = 18; x < LOGICAL_W + 40; x += 58) {
+          ctx.beginPath();
+          ctx.arc(x, H - 10, 38, Math.PI, 0);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    _renderWeather(ctx) {
+      const wType = this.activeWeather ? this.activeWeather.type : 'sunny';
+      ctx.save();
+
+      // Sweeping curved breeze streaks for windy & sea_breeze weather
+      if (wType === 'windy' || wType === 'sea_breeze') {
+        ctx.strokeStyle = wType === 'sea_breeze' ? 'rgba(255, 255, 255, 0.58)' : 'rgba(255, 255, 255, 0.65)';
+        ctx.lineCap = 'round';
+        for (let i = 0; i < this.windLines.length; i++) {
+          const wl = this.windLines[i];
+          ctx.globalAlpha = wl.alpha;
+          ctx.lineWidth = wType === 'windy' ? 2.4 : 1.8;
+          ctx.beginPath();
+          ctx.moveTo(wl.x, wl.y);
+          ctx.quadraticCurveTo(
+            wl.x + wl.len * 0.5,
+            wl.y + Math.sin(wl.phase) * wl.amp,
+            wl.x + wl.len,
+            wl.y - Math.cos(wl.phase) * wl.amp * 0.6
+          );
+          ctx.stroke();
+        }
+      }
+
+      // Dynamic particle layer: rain, snow, sakura petals, leaves, sea spray, starlight
+      for (let i = 0; i < this.weatherParticles.length; i++) {
+        const p = this.weatherParticles[i];
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        if (wType === 'rainy') {
+          ctx.strokeStyle = 'rgba(128, 168, 224, 0.55)';
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-4.5, 16 + p.size * 1.4);
+          ctx.stroke();
+        } else if (wType === 'snowy') {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.58, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (wType === 'petals') {
+          ctx.rotate(p.rot);
+          ctx.fillStyle = i % 3 === 0 ? '#ffc7dc' : '#ff94bd';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 0.92, p.size * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (wType === 'windy') {
+          ctx.rotate(p.rot);
+          ctx.fillStyle = i % 2 === 0 ? '#9de3aa' : '#ffd8a8';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.size * 0.85, p.size * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (wType === 'sea_breeze') {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.fillStyle = 'rgba(210, 255, 250, 0.32)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (wType === 'starfall') {
+          ctx.fillStyle = i % 2 === 0 ? '#fff2a6' : '#ffd1f2';
+          drawStar(ctx, 0, 0, 4, p.size * 0.85, p.size * 0.3, p.rot * 0.4);
+          ctx.fill();
+        } else {
+          // Sunny / cloudy soft floating warm dust motes
+          ctx.fillStyle = wType === 'cloudy' ? 'rgba(255,255,255,0.62)' : 'rgba(255,244,196,0.72)';
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.46, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Soft bottom cold frost rim on snowy weather
+      if (wType === 'snowy') {
+        const fg = ctx.createLinearGradient(0, 0, 0, 68);
+        fg.addColorStop(0, 'rgba(225, 240, 255, 0.35)');
+        fg.addColorStop(1, 'rgba(225, 240, 255, 0)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(0, 0, LOGICAL_W, 68);
+      }
+
+      // Cozy translucent overcast cloud puffs on cloudy weather
+      if (wType === 'cloudy') {
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = '#dde6f2';
+        ctx.beginPath();
+        ctx.ellipse(65, 24, 96, 36, 0, 0, Math.PI * 2);
+        ctx.ellipse(210, 12, 118, 40, 0, 0, Math.PI * 2);
+        ctx.ellipse(348, 28, 96, 36, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.restore();
     }

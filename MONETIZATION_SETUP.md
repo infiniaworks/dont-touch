@@ -7,26 +7,20 @@
 
 ---
 
-## 1. Enable Google AdMob (Interstitial Ads)
-1. Create an **AdMob** account and register **Don't Touch** (Android).
-2. Copy your **App ID** (`ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy`) and create an **Interstitial** Ad Unit (`ca-app-pub-xxxxxxxxxxxxxxxx/zzzzzzzzzz`).
-3. Add the dependency to `android/app/build.gradle.kts`:
-   ```kotlin
-   implementation("com.google.android.gms:play-services-ads:23.6.0")
-   ```
-4. Add permissions and App ID to `android/app/src/main/AndroidManifest.xml`:
-   ```xml
-   <uses-permission android:name="android.permission.INTERNET" />
-   <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+- **App ID (already wired in `AndroidManifest.xml`)**: `ca-app-pub-9045780182822407~5204943683` *(note the `~` — this is the App ID, not an Ad Unit ID!)*
+- **SDK (already wired in `android/app/build.gradle.kts` & `MainActivity.kt`)**: `com.google.android.gms:play-services-ads:23.6.0`
+- **Debug builds** automatically use Google's official **test Ad Unit IDs** so you can see real test ads right away without risking invalid traffic!
 
-   <application ...>
-       <meta-data
-           android:name="com.google.android.gms.ads.APPLICATION_ID"
-           android:value="ca-app-pub-3940256099942544~3347511713" /> <!-- Replace with live App ID -->
-   </application>
-   ```
-   *(Google's official test interstitial unit during development is `ca-app-pub-3940256099942544/1033173712`.)*
-5. Initialize `MobileAds.initialize(this)` in `MainActivity.onCreate()`, preload an `InterstitialAd`, and trigger it inside `AndroidBridge.showInterstitialAd()`.
+### Replace With Your Two Live Ad Unit IDs (with `/` instead of `~`)
+In **AdMob → Apps → Don't Touch → Ad units**, create:
+1. An **Interstitial** ad unit → `ca-app-pub-9045780182822407/XXXXXXXXXX`
+2. A **Rewarded** ad unit (for *Watch Ad to Continue*) → `ca-app-pub-9045780182822407/YYYYYYYYYY`
+
+Then pass them when building your release `.aab` (or add them to `android/gradle.properties`):
+```properties
+ADMOB_INTERSTITIAL_ID=ca-app-pub-9045780182822407/XXXXXXXXXX
+ADMOB_REWARDED_ID=ca-app-pub-9045780182822407/YYYYYYYYYY
+```
 
 ## 2. Enable Google Play Billing (`remove_ads_coffee`)
 1. In **Google Play Console → Monetize → Products → In-app products**, create a one-time non-consumable product:

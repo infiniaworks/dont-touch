@@ -33,8 +33,18 @@ android {
         applicationId = "com.donttouch.game"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
+
+        // AdMob App ID is in AndroidManifest.xml (ca-app-pub-9045780182822407~5204943683).
+        // Replace these two with your live Ad Unit IDs (with "/" not "~") before Google Play release:
+        val releaseInterstitialId = project.findProperty("ADMOB_INTERSTITIAL_ID") as String?
+            ?: "ca-app-pub-3940256099942544/1033173712" // Google official test interstitial
+        val releaseRewardedId = project.findProperty("ADMOB_REWARDED_ID") as String?
+            ?: "ca-app-pub-3940256099942544/5224354917" // Google official test rewarded
+
+        buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$releaseInterstitialId\"")
+        buildConfigField("String", "ADMOB_REWARDED_ID", "\"$releaseRewardedId\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -55,6 +65,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // Always use Google's official test Ad Unit IDs in debug builds
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+            buildConfigField("String", "ADMOB_REWARDED_ID", "\"ca-app-pub-3940256099942544/5224354917\"")
         }
         release {
             isMinifyEnabled = true
@@ -79,7 +92,7 @@ android {
     }
 
     buildFeatures {
-        buildConfig = false
+        buildConfig = true
     }
 
     bundle {
@@ -104,4 +117,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.11.0")
     implementation("androidx.webkit:webkit:1.14.0")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 }

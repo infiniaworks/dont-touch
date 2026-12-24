@@ -18,7 +18,7 @@ val webAssetsDest = layout.projectDirectory.dir("src/main/assets/www")
 
 val syncWebAssets by tasks.registering(Sync::class) {
     from(webSourceDir) {
-        include("play.html", "styles.css", "src/**")
+        include("play.html", "styles.css", "src/**", "assets/audio/**")
         rename("play.html", "index.html")
     }
     into(webAssetsDest)
@@ -33,8 +33,8 @@ android {
         applicationId = "id.infiniaworks.donttouch"
         minSdk = 24
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.9.0"
+        versionCode = 16
+        versionName = "2.0.0"
 
         // AdMob App ID is in AndroidManifest.xml (ca-app-pub-9045780182822407~5204943683).
         // Replace these two with your live Ad Unit IDs (with "/" not "~") before Google Play release:

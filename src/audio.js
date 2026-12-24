@@ -188,25 +188,27 @@
       });
     }
 
-    speak(text, onEnd) {
-      if (this.muted || !('speechSynthesis' in window)) {
-        return false;
-      }
+    playVoiceFile(src, onEnd) {
+      this.stopSpeech();
+      if (this.muted || !src) return false;
       try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(String(text || ''));
-        utter.lang = 'en-US';
-        utter.rate = 0.96;
-        utter.pitch = 1.18;
-        utter.volume = 0.92;
-        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        const preferred = voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /female|aria|samantha|zira|google/i.test(v.name));
-        if (preferred) utter.voice = preferred;
-        if (typeof onEnd === 'function') {
-          utter.onend = onEnd;
-          utter.onerror = onEnd;
+        const el = new Audio(src);
+        el.preload = 'auto';
+        el.volume = 0.96;
+        this.voiceEl = el;
+        let finished = false;
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          if (this.voiceEl === el) this.voiceEl = null;
+          if (typeof onEnd === 'function') onEnd();
+        };
+        el.addEventListener('ended', done);
+        el.addEventListener('error', done);
+        const promise = el.play();
+        if (promise && typeof promise.catch === 'function') {
+          promise.catch(() => done());
         }
-        window.speechSynthesis.speak(utter);
         return true;
       } catch (_) {
         return false;
@@ -215,6 +217,11 @@
 
     stopSpeech() {
       try {
+        if (this.voiceEl) {
+          this.voiceEl.pause();
+          this.voiceEl.currentTime = 0;
+          this.voiceEl = null;
+        }
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       } catch (_) {}
     }

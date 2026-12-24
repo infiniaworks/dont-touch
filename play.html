@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=1.9.0" />
+  <link rel="stylesheet" href="styles.css?v=2.0.0" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -50,7 +50,11 @@
             <span class="stage-dot" id="stageDot"></span>
             <span id="stageLabel">Easy</span>
           </div>
-          <div class="level-pill" id="levelPill">Lv. <span id="levelValue">0</span> · 🚩 <span id="nextCpValue">5</span></div>
+          <div class="level-pill" id="levelPill">
+            <span>Lv. <span id="levelValue">0</span></span>
+            <span class="lv-bar"><span class="lv-bar-fill" id="levelProgressFill"></span></span>
+            <span>🚩 <span id="nextCpValue">5</span></span>
+          </div>
         </div>
 
         <div class="score-wrap">
@@ -126,7 +130,7 @@
               <span>BEST <strong id="startBestValue">0</strong></span>
             </div>
             <button class="journey-badge journey-btn" id="startLevelBadge" type="button" title="Choose a passed level">
-              <span>🚩 Cp. Lv. <strong id="startLevelValue">0</strong> / 999</span>
+              <span>🎮 Start Lv. <strong id="startLevelValue">0</strong> · Max <strong id="startMaxLevelValue">0</strong></span>
             </button>
           </div>
 
@@ -154,7 +158,20 @@
               </svg>
             </button>
           </div>
-          <p class="level-select-hint">Replay any unlocked checkpoint (each level has its own sky, music &amp; monsters!).</p>
+          <p class="level-select-hint">Pick any exact level you've reached (0 to <strong id="levelMaxHint">0</strong>) to start from!</p>
+          <div class="level-picker-box">
+            <div class="level-picker-row">
+              <label for="levelPickInput" class="level-pick-label">Lv.</label>
+              <input type="number" id="levelPickInput" class="level-pick-input" min="0" max="999" value="0" inputmode="numeric" />
+              <button type="button" id="levelPickGoBtn" class="nickname-save-btn">Start</button>
+            </div>
+            <input type="range" id="levelPickSlider" class="level-slider" min="0" max="0" value="0" aria-label="Choose starting level" />
+            <div class="level-presets">
+              <button type="button" class="preset-btn" id="presetStart0">Lv. 0</button>
+              <button type="button" class="preset-btn" id="presetStartCp">Cp. 0</button>
+              <button type="button" class="preset-btn" id="presetStartMax">Max Lv. 0</button>
+            </div>
+          </div>
           <div class="level-grid" id="levelGrid"></div>
           <button class="secondary-btn" id="levelSelectDoneBtn" type="button">
             <span>CLOSE</span>
@@ -388,10 +405,10 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=1.9.0"></script>
-  <script src="src/patterns.js?v=1.9.0"></script>
-  <script src="src/leaderboard.js?v=1.9.0"></script>
-  <script src="src/game.js?v=1.9.0"></script>
+  <script src="src/audio.js?v=2.0.0"></script>
+  <script src="src/patterns.js?v=2.0.0"></script>
+  <script src="src/leaderboard.js?v=2.0.0"></script>
+  <script src="src/game.js?v=2.0.0"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

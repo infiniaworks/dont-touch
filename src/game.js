@@ -20,10 +20,12 @@
   const STORAGE_ADS_REMOVED_KEY = 'dont_touch_ads_removed_v1';
   const STORAGE_LEVEL_KEY = 'dont_touch_level_v1';
   const STORAGE_CHECKPOINT_KEY = 'dont_touch_checkpoint_v1';
+  const STORAGE_MAX_LEVEL_KEY = 'dont_touch_max_level_v1';
+  const STORAGE_SELECTED_LEVEL_KEY = 'dont_touch_selected_level_v1';
   const STORAGE_STORY_SEEN_KEY = 'dont_touch_story_seen_v1';
   const STORAGE_ENDING_SEEN_KEY = 'dont_touch_ending_seen_v1';
   const MAX_LEVEL = 999;
-  const POINTS_PER_LEVEL = 10; // Every 10 total points earned advances +1 Level in the current run
+  const POINTS_PER_LEVEL = 40; // Longer, richer levels (~25-40s each, 4x slower than before!)
   const CHECKPOINT_INTERVAL = 5; // Checkpoints save every 5 levels (Lv. 0, 5, 10, 15, ..., 995, 999)
 
   const SKY_THEMES = [
@@ -261,8 +263,10 @@
       this.stageDot = document.getElementById('stageDot');
       this.stageLabel = document.getElementById('stageLabel');
       this.levelValueEl = document.getElementById('levelValue');
+      this.levelProgressFill = document.getElementById('levelProgressFill');
       this.nextCpValueEl = document.getElementById('nextCpValue');
       this.startLevelValue = document.getElementById('startLevelValue');
+      this.startMaxLevelValue = document.getElementById('startMaxLevelValue');
       this.finalCheckpointEl = document.getElementById('finalCheckpoint');
       this.storyBtnStart = document.getElementById('storyBtnStart');
       this.storyOverlay = document.getElementById('storyOverlay');
@@ -283,6 +287,13 @@
       this.levelSelectOverlay = document.getElementById('levelSelectOverlay');
       this.closeLevelSelectBtn = document.getElementById('closeLevelSelectBtn');
       this.levelSelectDoneBtn = document.getElementById('levelSelectDoneBtn');
+      this.levelMaxHint = document.getElementById('levelMaxHint');
+      this.levelPickInput = document.getElementById('levelPickInput');
+      this.levelPickGoBtn = document.getElementById('levelPickGoBtn');
+      this.levelPickSlider = document.getElementById('levelPickSlider');
+      this.presetStart0 = document.getElementById('presetStart0');
+      this.presetStartCp = document.getElementById('presetStartCp');
+      this.presetStartMax = document.getElementById('presetStartMax');
       this.levelGrid = document.getElementById('levelGrid');
 
       this.stageToast = document.getElementById('stageToast');
@@ -415,10 +426,15 @@
       this.hasDragged = false;
       this.newBestAchieved = false;
 
-      // Sky color interpolation & checkpoint-based journey level
+      // Sky color interpolation & checkpoint/max-level journey progression
       this.checkpointLevel = this._loadCheckpoint();
-      this.selectedStartLevel = this.checkpointLevel;
-      this.currentLevel = this.checkpointLevel;
+      this.maxReachedLevel = Math.max(this.checkpointLevel, this._loadInt(STORAGE_MAX_LEVEL_KEY, 0));
+      this.selectedStartLevel = clamp(
+        this._loadInt(STORAGE_SELECTED_LEVEL_KEY, this.checkpointLevel),
+        0,
+        this.maxReachedLevel
+      );
+      this.currentLevel = this.selectedStartLevel;
       this.storySeen = this._loadFlag(STORAGE_STORY_SEEN_KEY);
       this.endingSeen = this._loadFlag(STORAGE_ENDING_SEEN_KEY);
       this.activeStory = null;
@@ -619,6 +635,21 @@
       } catch (_) {}
     }
 
+    _loadInt(key, fallback = 0) {
+      try {
+        const val = parseInt(localStorage.getItem(key), 10);
+        return Number.isFinite(val) && val >= 0 ? Math.min(MAX_LEVEL, val) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    _saveInt(key, val) {
+      try {
+        localStorage.setItem(key, String(Math.max(0, Math.min(MAX_LEVEL, Math.floor(val)))));
+      } catch (_) {}
+    }
+
     _nextCheckpointAfter(lv) {
       if (lv >= MAX_LEVEL) return MAX_LEVEL;
       const next = (Math.floor(lv / CHECKPOINT_INTERVAL) + 1) * CHECKPOINT_INTERVAL;
@@ -657,17 +688,46 @@
       if (this.levelValueEl) this.levelValueEl.textContent = String(this.currentLevel);
       if (this.nextCpValueEl) this.nextCpValueEl.textContent = String(this._nextCheckpointAfter(this.currentLevel));
       if (this.startLevelValue) this.startLevelValue.textContent = String(this.selectedStartLevel);
+      if (this.startMaxLevelValue) this.startMaxLevelValue.textContent = String(this.maxReachedLevel);
       if (this.finalCheckpointEl) this.finalCheckpointEl.textContent = `Lv.${this.checkpointLevel}`;
+      if (this.levelProgressFill) {
+        const pct = this.currentLevel >= MAX_LEVEL ? 100 : ((this.totalScore % POINTS_PER_LEVEL) / POINTS_PER_LEVEL) * 100;
+        this.levelProgressFill.style.width = `${clamp(pct, 0, 100)}%`;
+      }
+    }
+
+    _chooseAndStartLevel(lv) {
+      const clamped = clamp(Math.floor(Number(lv) || 0), 0, this.maxReachedLevel);
+      this.selectedStartLevel = clamped;
+      this.currentLevel = clamped;
+      this._saveInt(STORAGE_SELECTED_LEVEL_KEY, clamped);
+      this._syncLevelUI();
+      this.closeLevelSelect();
+      this._openStory('intro', true);
     }
 
     openLevelSelect() {
       if (!this.levelGrid) return;
+      const maxLv = Math.max(0, this.maxReachedLevel);
+      if (this.levelMaxHint) this.levelMaxHint.textContent = String(maxLv);
+      if (this.levelPickInput) {
+        this.levelPickInput.max = String(maxLv);
+        this.levelPickInput.value = String(clamp(this.selectedStartLevel, 0, maxLv));
+      }
+      if (this.levelPickSlider) {
+        this.levelPickSlider.max = String(maxLv);
+        this.levelPickSlider.value = String(clamp(this.selectedStartLevel, 0, maxLv));
+        this.levelPickSlider.disabled = maxLv === 0;
+      }
+      if (this.presetStartCp) this.presetStartCp.textContent = `Cp. ${this.checkpointLevel}`;
+      if (this.presetStartMax) this.presetStartMax.textContent = `Max Lv. ${maxLv}`;
+
       const levels = [];
       for (let lv = 0; lv <= this.checkpointLevel; lv += CHECKPOINT_INTERVAL) {
         levels.push(lv);
       }
-      if (this.checkpointLevel >= MAX_LEVEL && levels[levels.length - 1] !== MAX_LEVEL) {
-        levels.push(MAX_LEVEL);
+      if (maxLv > 0 && levels[levels.length - 1] !== maxLv) {
+        levels.push(maxLv);
       }
       if (!levels.length) levels.push(0);
 
@@ -690,11 +750,7 @@
           if (!Number.isFinite(picked)) return;
           triggerHaptic('tap');
           audio.playPop();
-          this.selectedStartLevel = picked;
-          this.currentLevel = picked;
-          this._syncLevelUI();
-          this.closeLevelSelect();
-          this._openStory('intro', true);
+          this._chooseAndStartLevel(picked);
         });
       });
 
@@ -1003,13 +1059,15 @@
         }, delayMs);
       };
 
-      const spoken = audio.speak(`${page.title}. ${page.text}`, () => {
+      // Real neural AI voiceover MP3 (en-US-AriaNeural, bundled offline!) + smooth auto-advance
+      const voiceFile = `assets/audio/${s.mode}-${s.idx}.mp3`;
+      const spoken = audio.playVoiceFile(voiceFile, () => {
         if (this.activeStory === s && this.activeStory.idx === s.idx) {
-          scheduleAdvance(1050);
+          scheduleAdvance(900);
         }
       });
-      // Fallback timer guarantees autoplay advances even if TTS is unavailable/muted
-      scheduleAdvance(spoken ? Math.round((this.storyAutoDuration + 4.5) * 1000) : Math.round(this.storyAutoDuration * 1000));
+      // Fallback timer guarantees autoplay advances cleanly if muted or blocked
+      scheduleAdvance(spoken ? 14000 : Math.round(this.storyAutoDuration * 1000));
     }
 
     _advanceStory() {
@@ -1663,6 +1721,46 @@
         });
       }
 
+      if (this.levelPickSlider && this.levelPickInput) {
+        this.levelPickSlider.addEventListener('input', () => {
+          this.levelPickInput.value = this.levelPickSlider.value;
+        });
+        this.levelPickInput.addEventListener('input', () => {
+          const v = clamp(parseInt(this.levelPickInput.value, 10) || 0, 0, this.maxReachedLevel);
+          this.levelPickSlider.value = String(v);
+        });
+      }
+
+      if (this.levelPickGoBtn && this.levelPickInput) {
+        this.levelPickGoBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          this._chooseAndStartLevel(this.levelPickInput.value);
+        });
+      }
+
+      if (this.presetStart0) {
+        this.presetStart0.addEventListener('click', () => {
+          triggerHaptic('tap');
+          if (this.levelPickInput) this.levelPickInput.value = '0';
+          if (this.levelPickSlider) this.levelPickSlider.value = '0';
+        });
+      }
+      if (this.presetStartCp) {
+        this.presetStartCp.addEventListener('click', () => {
+          triggerHaptic('tap');
+          if (this.levelPickInput) this.levelPickInput.value = String(this.checkpointLevel);
+          if (this.levelPickSlider) this.levelPickSlider.value = String(this.checkpointLevel);
+        });
+      }
+      if (this.presetStartMax) {
+        this.presetStartMax.addEventListener('click', () => {
+          triggerHaptic('tap');
+          if (this.levelPickInput) this.levelPickInput.value = String(this.maxReachedLevel);
+          if (this.levelPickSlider) this.levelPickSlider.value = String(this.maxReachedLevel);
+        });
+      }
+
       this.restartBtn.addEventListener('click', () => {
         triggerHaptic('tap');
         audio.playStart();
@@ -1978,8 +2076,9 @@
       this.orb.trail = [];
       this.orb.auraFlash = 0;
 
-      // Start at the user's chosen unlocked checkpoint level (defaults to highest checkpoint)
-      this.currentLevel = Math.min(this.selectedStartLevel, this.checkpointLevel);
+      // Strictly respect user's chosen start level (any exact level from 0 up to maxReachedLevel!)
+      this.selectedStartLevel = clamp(this.selectedStartLevel, 0, this.maxReachedLevel);
+      this.currentLevel = this.selectedStartLevel;
       this._pickRandomTheme();
       this.skyTopRgb = hexToRgb(this.activeTheme.top);
       this.skyBottomRgb = hexToRgb(this.activeTheme.bottom);
@@ -2097,8 +2196,18 @@
       this.lastDisplayedScore = score;
       this.scoreEl.textContent = String(score);
 
-      // Advance run level from chosen starting checkpoint (+1 Lv per 10 pts). Checkpoints save every 5 levels!
+      // Update live level progress bar on every point earned
+      if (this.levelProgressFill) {
+        const pct = this.currentLevel >= MAX_LEVEL ? 100 : ((score % POINTS_PER_LEVEL) / POINTS_PER_LEVEL) * 100;
+        this.levelProgressFill.style.width = `${clamp(pct, 0, 100)}%`;
+      }
+
+      // Advance run level from chosen starting level (+1 Lv per 40 pts). Checkpoints save every 5 levels!
       const runLv = Math.min(MAX_LEVEL, this.selectedStartLevel + Math.floor(score / POINTS_PER_LEVEL));
+      if (runLv > this.maxReachedLevel) {
+        this.maxReachedLevel = runLv;
+        this._saveInt(STORAGE_MAX_LEVEL_KEY, runLv);
+      }
       if (runLv > this.currentLevel) {
         this.currentLevel = runLv;
         this._pickRandomTheme();
@@ -2113,6 +2222,7 @@
           this.checkpointLevel = reachedCp;
           this.selectedStartLevel = reachedCp;
           this._saveCheckpoint(this.checkpointLevel);
+          this._saveInt(STORAGE_SELECTED_LEVEL_KEY, reachedCp);
           audio.playCheckpoint();
           this._spawnBurst(this.orb.x, this.orb.y, ['#5dd8a8', '#ffcb57', '#ffffff'], 16, 55, 180, 'star');
           this.stageToast.textContent = `🚩 Checkpoint Lv. ${reachedCp} Saved!`;

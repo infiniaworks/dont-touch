@@ -30,7 +30,7 @@ android {
 
     defaultConfig {
         // Change this to your own reverse-domain ID before uploading to Google Play!
-        applicationId = "com.donttouch.game"
+        applicationId = "id.infiniaworks.donttouch"
         minSdk = 24
         targetSdk = 36
         versionCode = 8

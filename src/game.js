@@ -2,6 +2,7 @@
 (function () {
   const { STAGES, getStageForTime, getSmoothInterval, PatternSpawner } = window.DT_Patterns;
   const audio = window.DT_Audio;
+  const onlineBoard = window.DT_Leaderboard;
 
   function triggerHaptic(type) {
     try {
@@ -15,6 +16,7 @@
 
   const STORAGE_BEST_KEY = 'dont_touch_best_v1';
   const STORAGE_HISTORY_KEY = 'dont_touch_history_v1';
+  const STORAGE_NICKNAME_KEY = 'dont_touch_nickname_v1';
   const STORAGE_ADS_REMOVED_KEY = 'dont_touch_ads_removed_v1';
   const MAX_HISTORY_ENTRIES = 20;
   const LOGICAL_W = 400;
@@ -200,8 +202,15 @@
       this.boardDoneBtn = document.getElementById('boardDoneBtn');
       this.startLeaderboardList = document.getElementById('startLeaderboardList');
       this.gameOverLeaderboardList = document.getElementById('gameOverLeaderboardList');
+      this.lbTabGlobal = document.getElementById('lbTabGlobal');
       this.lbTabTop = document.getElementById('lbTabTop');
       this.lbTabRecent = document.getElementById('lbTabRecent');
+      this.modalTabGlobal = document.getElementById('modalTabGlobal');
+      this.modalTabTop = document.getElementById('modalTabTop');
+
+      this.nicknameInput = document.getElementById('nicknameInput');
+      this.saveScoreBtn = document.getElementById('saveScoreBtn');
+      this.nicknameStatus = document.getElementById('nicknameStatus');
 
       this.powerPill = document.getElementById('powerPill');
       this.powerIcon = document.getElementById('powerIcon');
@@ -249,8 +258,15 @@
       this.isSuspended = false;
       this.bestScore = this._loadBest();
       this.history = this._loadHistory();
+      this.savedNickname = this._loadNickname();
       this.currentRunId = null;
+      this.currentRunSubmittedScore = -1;
+      this.currentGlobalEntryId = null;
+      this.globalRows = [];
+      this.globalLoading = false;
+      this.globalError = null;
       this.activeLbTab = 'top';
+      this.activeModalTab = 'global';
       this.adsRemoved = this._loadAdsRemoved();
       this.runsSinceAd = 0;
       this.adCountdownTimer = null;
@@ -280,7 +296,10 @@
       this.lastDisplayedScore = -1;
       this.currentStageId = 'easy';
       this.currentRunId = null;
+      this.currentRunSubmittedScore = -1;
+      this.currentGlobalEntryId = null;
       this.continueUsed = false;
+      this._setNicknameStatus('');
       this.hitTimer = 0;
       this.globalTime = 0;
       this.hasDragged = false;
@@ -396,6 +415,172 @@
       try {
         localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(this.history.slice(0, MAX_HISTORY_ENTRIES)));
       } catch (_) {}
+    }
+
+    _loadNickname() {
+      try {
+        return onlineBoard ? onlineBoard.sanitizeName(localStorage.getItem(STORAGE_NICKNAME_KEY) || '') : '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    _saveNickname(name) {
+      try {
+        localStorage.setItem(STORAGE_NICKNAME_KEY, name);
+      } catch (_) {}
+    }
+
+    _escapeHtml(str) {
+      return String(str || '').replace(/[<>&"']/g, (ch) => ({
+        '<': '&lt;',
+        '>': '&gt;',
+        '&': '&amp;',
+        '"': '&quot;',
+        "'": '&#39;',
+      }[ch]));
+    }
+
+    _setNicknameStatus(msg, kind = 'ok') {
+      if (!this.nicknameStatus) return;
+      if (!msg) {
+        this.nicknameStatus.classList.add('hidden');
+        this.nicknameStatus.textContent = '';
+        return;
+      }
+      this.nicknameStatus.classList.remove('hidden', 'is-error', 'is-info');
+      if (kind === 'error') this.nicknameStatus.classList.add('is-error');
+      if (kind === 'info') this.nicknameStatus.classList.add('is-info');
+      this.nicknameStatus.textContent = msg;
+    }
+
+    async refreshGlobalLeaderboard(targetContainer, limit = 15) {
+      if (!onlineBoard) return;
+      if (!onlineBoard.isConfigured()) {
+        if (targetContainer) {
+          targetContainer.innerHTML =
+            '<div class="lb-empty">Global database not linked yet — connect Supabase in <code>src/leaderboard.js</code> (see <code>SUPABASE_SETUP.md</code>).</div>';
+        }
+        return;
+      }
+      this.globalLoading = true;
+      this.globalError = null;
+      if (targetContainer) {
+        targetContainer.innerHTML = '<div class="lb-empty">Loading global scores…</div>';
+      }
+      try {
+        const res = await onlineBoard.fetchGlobalTop(limit);
+        this.globalRows = res.rows || [];
+      } catch (err) {
+        this.globalError = 'Could not load online scores right now.';
+      } finally {
+        this.globalLoading = false;
+      }
+      if (targetContainer) {
+        this._renderGlobalRows(targetContainer, limit);
+      }
+    }
+
+    _renderGlobalRows(container, limit = 15) {
+      if (!container) return;
+      if (!onlineBoard || !onlineBoard.isConfigured()) {
+        container.innerHTML =
+          '<div class="lb-empty">Global database not linked yet — connect Supabase in <code>src/leaderboard.js</code>!</div>';
+        return;
+      }
+      if (this.globalError) {
+        container.innerHTML = `<div class="lb-empty">${this._escapeHtml(this.globalError)}</div>`;
+        return;
+      }
+      if (!this.globalRows.length) {
+        container.innerHTML = '<div class="lb-empty">No global scores yet — be the first!</div>';
+        return;
+      }
+      container.innerHTML = this.globalRows
+        .slice(0, limit)
+        .map((entry, idx) => {
+          const rank = idx + 1;
+          const rankClass = rank <= 3 ? `rank-${rank}` : '';
+          const isCurrent = entry.id && entry.id === this.currentGlobalEntryId;
+          const safeName = this._escapeHtml(entry.nickname || 'Player');
+          const safeStage = this._escapeHtml(entry.stageLabel || 'Easy');
+          const safeColor = String(entry.stageColor || '#5dd8a8').replace(/[^#a-fA-F0-9]/g, '');
+          const bonusText = entry.bonus > 0 ? ` · +${entry.bonus}` : '';
+          return `
+            <div class="lb-row${isCurrent ? ' is-current' : ''}">
+              <div class="lb-rank ${rankClass}">${rank}</div>
+              <div class="lb-meta">
+                <div class="lb-primary">
+                  <span class="lb-stage-dot" style="background:${safeColor}"></span>
+                  <span class="lb-player-name">${safeName}</span>
+                  ${isCurrent ? '<span class="lb-now-tag">YOU</span>' : ''}
+                </div>
+                <div class="lb-sub">${safeStage} · ${entry.time}s${bonusText}</div>
+              </div>
+              <div class="lb-score">${entry.score}</div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async submitCurrentScore() {
+      if (!this.nicknameInput || !onlineBoard) return;
+      const cleanName = onlineBoard.sanitizeName(this.nicknameInput.value);
+      if (!cleanName) {
+        this._setNicknameStatus('Please enter a nickname first.', 'error');
+        this.nicknameInput.focus();
+        return;
+      }
+      this.nicknameInput.value = cleanName;
+      this.savedNickname = cleanName;
+      this._saveNickname(cleanName);
+
+      // Attach nickname to local history entry immediately
+      const localEntry = this.currentRunId
+        ? this.history.find((h) => h.id === this.currentRunId)
+        : null;
+      if (localEntry) {
+        localEntry.nickname = cleanName;
+        this._saveHistory();
+      }
+
+      if (!onlineBoard.isConfigured()) {
+        this._setNicknameStatus(`Saved locally as ${cleanName}! (Link Supabase for global board)`, 'info');
+        if (this.activeLbTab !== 'global') {
+          this._renderLeaderboard(this.gameOverLeaderboardList, this.activeLbTab, 6);
+        }
+        return;
+      }
+
+      if (this.currentRunSubmittedScore === this.totalScore) {
+        this._setNicknameStatus(`Already submitted as ${cleanName}!`, 'info');
+        return;
+      }
+
+      this.saveScoreBtn.disabled = true;
+      this.saveScoreBtn.textContent = 'Saving…';
+      this._setNicknameStatus('', 'info');
+      try {
+        const stage = getStageForTime(this.elapsed);
+        const res = await onlineBoard.submitScore({
+          nickname: cleanName,
+          score: this.totalScore,
+          time: this.timeScore,
+          bonus: this.bonusScore,
+          stageLabel: stage.label,
+          stageColor: stage.dotColor,
+        });
+        this.currentRunSubmittedScore = this.totalScore;
+        this.currentGlobalEntryId = res.id || null;
+        this._setNicknameStatus(`Posted globally as ${cleanName}! 🎉`, 'ok');
+        this.setLeaderboardTab('global');
+      } catch (err) {
+        this._setNicknameStatus('Could not post online — saved locally.', 'error');
+      } finally {
+        this.saveScoreBtn.disabled = false;
+        this.saveScoreBtn.textContent = 'Save';
+      }
     }
 
     _loadAdsRemoved() {
@@ -676,7 +861,8 @@
           const rank = idx + 1;
           const rankClass = mode === 'top' && rank <= 3 ? `rank-${rank}` : '';
           const isCurrent = entry.id && entry.id === this.currentRunId;
-          const safeStage = String(entry.stageLabel || 'Easy').replace(/[<>&"']/g, '');
+          const safeName = entry.nickname ? this._escapeHtml(entry.nickname) : '';
+          const safeStage = this._escapeHtml(entry.stageLabel || 'Easy');
           const safeColor = String(entry.stageColor || '#5dd8a8').replace(/[^#a-fA-F0-9]/g, '');
           const bonusText = entry.bonus > 0 ? ` · +${entry.bonus}` : '';
           const whenText = isCurrent ? 'this run' : this._formatRelativeTime(entry.ts);
@@ -686,10 +872,10 @@
               <div class="lb-meta">
                 <div class="lb-primary">
                   <span class="lb-stage-dot" style="background:${safeColor}"></span>
-                  <span>${safeStage}</span>
+                  <span class="lb-player-name">${safeName || safeStage}</span>
                   ${isCurrent ? '<span class="lb-now-tag">NOW</span>' : ''}
                 </div>
-                <div class="lb-sub">${entry.time}s${bonusText} · ${whenText}</div>
+                <div class="lb-sub">${safeName ? `${safeStage} · ` : ''}${entry.time}s${bonusText} · ${whenText}</div>
               </div>
               <div class="lb-score">${entry.score}</div>
             </div>
@@ -699,8 +885,25 @@
     }
 
     openBoardModal() {
-      this._renderLeaderboard(this.startLeaderboardList, 'top', 10);
       this.boardOverlay.classList.remove('hidden');
+      this.setModalTab(onlineBoard && onlineBoard.isConfigured() ? 'global' : 'top');
+    }
+
+    setModalTab(mode) {
+      this.activeModalTab = mode === 'global' ? 'global' : 'top';
+      if (this.modalTabGlobal) {
+        this.modalTabGlobal.classList.toggle('active', this.activeModalTab === 'global');
+        this.modalTabGlobal.setAttribute('aria-selected', String(this.activeModalTab === 'global'));
+      }
+      if (this.modalTabTop) {
+        this.modalTabTop.classList.toggle('active', this.activeModalTab === 'top');
+        this.modalTabTop.setAttribute('aria-selected', String(this.activeModalTab === 'top'));
+      }
+      if (this.activeModalTab === 'global') {
+        this.refreshGlobalLeaderboard(this.startLeaderboardList, 25);
+      } else {
+        this._renderLeaderboard(this.startLeaderboardList, 'top', 10);
+      }
     }
 
     closeBoardModal() {
@@ -708,12 +911,20 @@
     }
 
     setLeaderboardTab(mode) {
-      this.activeLbTab = mode === 'recent' ? 'recent' : 'top';
+      this.activeLbTab = mode === 'recent' ? 'recent' : mode === 'global' ? 'global' : 'top';
+      if (this.lbTabGlobal) {
+        this.lbTabGlobal.classList.toggle('active', this.activeLbTab === 'global');
+        this.lbTabGlobal.setAttribute('aria-selected', String(this.activeLbTab === 'global'));
+      }
       this.lbTabTop.classList.toggle('active', this.activeLbTab === 'top');
       this.lbTabTop.setAttribute('aria-selected', String(this.activeLbTab === 'top'));
       this.lbTabRecent.classList.toggle('active', this.activeLbTab === 'recent');
       this.lbTabRecent.setAttribute('aria-selected', String(this.activeLbTab === 'recent'));
-      this._renderLeaderboard(this.gameOverLeaderboardList, this.activeLbTab, 6);
+      if (this.activeLbTab === 'global') {
+        this.refreshGlobalLeaderboard(this.gameOverLeaderboardList, 15);
+      } else {
+        this._renderLeaderboard(this.gameOverLeaderboardList, this.activeLbTab, 6);
+      }
     }
 
     _createClouds() {
@@ -791,6 +1002,11 @@
         this.closeBoardModal();
       });
 
+      this.lbTabGlobal.addEventListener('click', () => {
+        triggerHaptic('tap');
+        this.setLeaderboardTab('global');
+      });
+
       this.lbTabTop.addEventListener('click', () => {
         triggerHaptic('tap');
         this.setLeaderboardTab('top');
@@ -799,6 +1015,28 @@
       this.lbTabRecent.addEventListener('click', () => {
         triggerHaptic('tap');
         this.setLeaderboardTab('recent');
+      });
+
+      this.modalTabGlobal.addEventListener('click', () => {
+        triggerHaptic('tap');
+        this.setModalTab('global');
+      });
+
+      this.modalTabTop.addEventListener('click', () => {
+        triggerHaptic('tap');
+        this.setModalTab('top');
+      });
+
+      this.saveScoreBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
+        this.submitCurrentScore();
+      });
+
+      this.nicknameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.submitCurrentScore();
+        }
       });
 
       [this.coffeeBtnStart, this.coffeeBtnGameOver, this.coffeeBtnAd].forEach((btn) => {
@@ -917,6 +1155,7 @@
           this.keys.right = true;
           if (this.state === 'playing') this._markDragged();
         } else if (e.key === ' ' || e.key === 'Enter') {
+          if (document.activeElement === this.nicknameInput) return;
           if (this.state === 'start' || this.state === 'gameover') {
             e.preventDefault();
             audio.playStart();
@@ -988,7 +1227,10 @@
       this.lastDisplayedScore = -1;
       this.currentStageId = 'easy';
       this.currentRunId = null;
+      this.currentRunSubmittedScore = -1;
+      this.currentGlobalEntryId = null;
       this.continueUsed = false;
+      this._setNicknameStatus('');
       this.hitTimer = 0;
       this.shakeMag = 0;
       this.bonusGlow = 0;
@@ -1228,7 +1470,14 @@
       this.finalBonusEl.textContent = `+${this.bonusScore}`;
       this.newBestRibbon.classList.toggle('hidden', !this.newBestAchieved);
 
-      this.setLeaderboardTab('top');
+      if (this.nicknameInput) {
+        this.nicknameInput.value = this.savedNickname || '';
+      }
+      this.saveScoreBtn.disabled = false;
+      this.saveScoreBtn.textContent = 'Save';
+      this._setNicknameStatus('');
+
+      this.setLeaderboardTab(onlineBoard && onlineBoard.isConfigured() ? 'global' : 'top');
       this.powerPill.classList.add('hidden');
       this.continueBtn.classList.toggle('hidden', this.continueUsed);
       if (!this.continueUsed) {

@@ -1234,6 +1234,102 @@ body.ads-removed .web-ad-bottom {
   padding: 18px 8px;
 }
 
+/* ---- Nickname Submission Bar ---- */
+.nickname-bar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.nickname-input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 2px solid #e7def3;
+  background: #ffffff;
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nickname-input::placeholder {
+  color: #a99bb9;
+  font-weight: 500;
+}
+
+.nickname-input:focus {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 3px rgba(255, 127, 156, 0.18);
+}
+
+.nickname-save-btn {
+  appearance: none;
+  border: none;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #9886f8 0%, #7d66e8 100%);
+  color: #ffffff;
+  font-family: var(--font-cute);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #624cc7;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.nickname-save-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.nickname-save-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #624cc7;
+}
+
+.nickname-save-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.nickname-status {
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2ea176;
+  margin-top: -6px;
+}
+
+.nickname-status.is-error {
+  color: #d94c72;
+}
+
+.nickname-status.is-info {
+  color: var(--ink-soft);
+}
+
+.lb-tabs-modal {
+  padding: 3px;
+  background: #f1ebf8;
+}
+
+.lb-player-name {
+  font-weight: 700;
+  color: var(--ink-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 120px;
+}
+
 /* Reduced motion friendliness */
 @media (prefers-reduced-motion: reduce) {
   .title-block,

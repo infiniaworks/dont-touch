@@ -147,12 +147,16 @@
       <section class="overlay overlay-pause hidden" id="boardOverlay" aria-label="Leaderboard history">
         <div class="result-card board-card">
           <div class="board-header">
-            <div class="gameover-title">Best Runs</div>
+            <div class="gameover-title">Leaderboard</div>
             <button class="icon-btn close-mini" id="closeBoardBtn" type="button" aria-label="Close leaderboard">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
               </svg>
             </button>
+          </div>
+          <div class="lb-tabs lb-tabs-modal" role="tablist" aria-label="Leaderboard view">
+            <button class="lb-tab active" id="modalTabGlobal" type="button" role="tab" aria-selected="true">Global</button>
+            <button class="lb-tab" id="modalTabTop" type="button" role="tab" aria-selected="false">My Best</button>
           </div>
           <div class="leaderboard-list" id="startLeaderboardList"></div>
           <button class="secondary-btn" id="boardDoneBtn" type="button">
@@ -189,10 +193,26 @@
             </div>
           </div>
 
+          <div class="nickname-bar" id="nicknameBar">
+            <input
+              type="text"
+              class="nickname-input"
+              id="nicknameInput"
+              maxlength="18"
+              placeholder="Nickname for leaderboard"
+              autocomplete="nickname"
+              enterkeyhint="send"
+              aria-label="Your leaderboard nickname"
+            />
+            <button class="nickname-save-btn" id="saveScoreBtn" type="button">Save</button>
+          </div>
+          <div class="nickname-status hidden" id="nicknameStatus" aria-live="polite"></div>
+
           <div class="leaderboard-section" id="leaderboardSection">
             <div class="leaderboard-head">
               <span class="leaderboard-title">Leaderboard</span>
               <div class="lb-tabs" role="tablist" aria-label="History view">
+                <button class="lb-tab" id="lbTabGlobal" type="button" role="tab" aria-selected="false">Global</button>
                 <button class="lb-tab active" id="lbTabTop" type="button" role="tab" aria-selected="true">Top</button>
                 <button class="lb-tab" id="lbTabRecent" type="button" role="tab" aria-selected="false">Recent</button>
               </div>
@@ -307,6 +327,7 @@
 
   <script src="src/audio.js"></script>
   <script src="src/patterns.js"></script>
+  <script src="src/leaderboard.js"></script>
   <script src="src/game.js"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)

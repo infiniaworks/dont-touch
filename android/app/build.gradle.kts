@@ -33,8 +33,8 @@ android {
         applicationId = "id.infiniaworks.donttouch"
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.5.3"
+        versionCode = 12
+        versionName = "1.6.0"
 
         // AdMob App ID is in AndroidManifest.xml (ca-app-pub-9045780182822407~5204943683).
         // Replace these two with your live Ad Unit IDs (with "/" not "~") before Google Play release:

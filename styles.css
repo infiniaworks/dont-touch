@@ -778,6 +778,17 @@ body.ads-removed .web-only-qr {
   z-index: 20;
 }
 
+.overlay-start {
+  pointer-events: none;
+}
+
+.overlay-start .icon-btn,
+.overlay-start .primary-btn,
+.overlay-start .coffee-btn,
+.overlay-start .best-badge {
+  pointer-events: auto;
+}
+
 .overlay-mute {
   position: absolute;
   top: 18px;

@@ -116,6 +116,30 @@
       this._tone({ freq: 920, endFreq: 340, type: 'sine', duration: 0.09, gain: 0.085 });
     }
 
+    playPetBoop() {
+      this.unlock();
+      this._tone({ freq: 420, endFreq: 690, type: 'sine', duration: 0.09, gain: 0.095 });
+      this._tone({ freq: 690, endFreq: 560, type: 'triangle', duration: 0.07, gain: 0.055, delay: 0.05 });
+    }
+
+    playPetHappy() {
+      this.unlock();
+      this._tone({ freq: 587.33, type: 'sine', duration: 0.09, gain: 0.09, delay: 0 });
+      this._tone({ freq: 880, type: 'sine', duration: 0.14, gain: 0.095, delay: 0.055 });
+    }
+
+    playPetGiggle() {
+      this.unlock();
+      this._tone({ freq: 540, endFreq: 660, type: 'sine', duration: 0.06, gain: 0.075, delay: 0 });
+      this._tone({ freq: 620, endFreq: 760, type: 'sine', duration: 0.06, gain: 0.075, delay: 0.065 });
+      this._tone({ freq: 700, endFreq: 860, type: 'sine', duration: 0.08, gain: 0.07, delay: 0.13 });
+    }
+
+    playPetWake() {
+      this.unlock();
+      this._tone({ freq: 340, endFreq: 780, type: 'triangle', duration: 0.13, gain: 0.095 });
+    }
+
     playStageUp() {
       this.unlock();
       this._tone({ freq: 523.25, type: 'triangle', duration: 0.11, gain: 0.08, delay: 0 });

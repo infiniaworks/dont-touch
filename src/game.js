@@ -354,6 +354,28 @@
       this.floatingTexts = [];
       this.spawnTimer = 0.55;
 
+      // Live Tamagotchi pet state for the Start screen orb!
+      this.pet = {
+        activity: 'idle', // 'idle'|'hop'|'nap'|'sing'|'wander'|'spin'|'snack'|'love'|'tickle'|'boop'|'wink'|'dizzy'|'pet'|'surprised'
+        timer: 2.6,
+        elapsed: 0,
+        homeX: LOGICAL_W * 0.5,
+        targetX: LOGICAL_W * 0.5,
+        jumpOffsetY: 0,
+        jumpVy: 0,
+        spinAngle: 0,
+        squishX: 1,
+        squishY: 1,
+        bubbleTimer: 0,
+        bubbles: [], // { x, y, vx, vy, text, color, life, maxLife, size }
+        snack: null, // { x, y, color, eaten }
+        pokeCount: 0,
+        pokeResetTimer: 0,
+        isPetting: false,
+        lastPetX: 0,
+        lastPetBubbleTimer: 0,
+      };
+
       // Ambient cute sky decor (soft clouds & gentle twinkling dots)
       this.clouds = this._createClouds();
       this.twinkles = this._createTwinkles();
@@ -1188,6 +1210,15 @@
       // Touch & mouse drag via Pointer Events anywhere inside the arena canvas
       this.canvas.addEventListener('pointerdown', (e) => {
         audio.unlock();
+        if (this.state === 'start') {
+          const rect = this.canvas.getBoundingClientRect();
+          const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+          const ly = ((e.clientY - rect.top) / rect.height) * this.logicalH;
+          this._handlePetPointerDown(lx, ly);
+          this.pointerActive = true;
+          this.pointerId = e.pointerId;
+          return;
+        }
         if (this.state !== 'playing') return;
         e.preventDefault();
         this.pointerActive = true;
@@ -1202,6 +1233,13 @@
       });
 
       this.canvas.addEventListener('pointermove', (e) => {
+        if (this.state === 'start' && this.pointerActive && (this.pointerId === null || e.pointerId === this.pointerId)) {
+          const rect = this.canvas.getBoundingClientRect();
+          const lx = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+          const ly = ((e.clientY - rect.top) / rect.height) * this.logicalH;
+          this._handlePetPointerMove(lx, ly);
+          return;
+        }
         if (this.state !== 'playing') return;
         if (!this.pointerActive || (this.pointerId !== null && e.pointerId !== this.pointerId)) return;
         e.preventDefault();
@@ -1212,6 +1250,7 @@
         if (this.pointerId !== null && e.pointerId !== this.pointerId) return;
         this.pointerActive = false;
         this.pointerId = null;
+        if (this.pet) this.pet.isPetting = false;
       };
 
       this.canvas.addEventListener('pointerup', endPointer);
@@ -1636,10 +1675,7 @@
       this._updateParticles(dt);
 
       if (this.state === 'start') {
-        // Gentle idle bob & cozy showcase motion centered cleanly between title & BEST pill
-        this.orb.x = LOGICAL_W * 0.5 + Math.sin(this.globalTime * 1.15) * 34;
-        this.orb.y = this.logicalH * 0.47 + Math.sin(this.globalTime * 2.3) * 8;
-        this.orb.lookX = Math.cos(this.globalTime * 1.15) * 3;
+        this._updatePet(dt);
         return;
       }
 
@@ -2028,6 +2064,318 @@
       });
     }
 
+    // ---- Live Tamagotchi Pet Logic (Start Screen) ----
+
+    _spawnPetBubble(text, color = '#ff6b91', offsetX = 0, offsetY = -28, size = 16) {
+      if (!this.pet) return;
+      this.pet.bubbles.push({
+        x: this.orb.x + offsetX + (Math.random() - 0.5) * 14,
+        y: this.orb.y + offsetY,
+        vx: (Math.random() - 0.5) * 20,
+        vy: -36 - Math.random() * 18,
+        text,
+        color,
+        life: 1.05 + Math.random() * 0.35,
+        maxLife: 1.05 + Math.random() * 0.35,
+        size,
+      });
+    }
+
+    _handlePetPointerDown(lx, ly) {
+      const p = this.pet;
+      if (!p) return;
+      const dist = Math.hypot(lx - this.orb.x, ly - this.orb.y);
+      p.lastPetX = lx;
+
+      if (dist < ORB_RADIUS * 2.9) {
+        // Direct touch/poke on the cute pink ball!
+        triggerHaptic('tap');
+
+        // Waking up from a nap!
+        if (p.activity === 'nap') {
+          p.activity = 'surprised';
+          p.elapsed = 0;
+          p.timer = 1.25;
+          p.jumpVy = -210;
+          p.squishX = 0.82;
+          p.squishY = 1.24;
+          p.pokeCount = 1;
+          p.pokeResetTimer = 2.0;
+          this._spawnPetBubble('!', '#ff6f96', 14, -26, 20);
+          audio.playPetWake();
+          return;
+        }
+
+        // Rapid poking combo -> playful dizzy twirl!
+        p.pokeCount += 1;
+        p.pokeResetTimer = 2.1;
+
+        if (p.pokeCount >= 5) {
+          p.activity = 'dizzy';
+          p.elapsed = 0;
+          p.timer = 2.3;
+          p.pokeCount = 0;
+          p.jumpVy = -140;
+          this._spawnPetBubble('@', '#9b7cf5', 14, -28, 17);
+          this._spawnBurst(this.orb.x, this.orb.y, ['#ffd166', '#b39af8', '#ff8da6', '#ffffff'], 10, 45, 130, 'star');
+          audio.playPetGiggle();
+          return;
+        }
+
+        // Pick a cute random reaction expression
+        const reactions = ['love', 'tickle', 'boop', 'wink'];
+        const chosen = reactions[Math.floor(Math.random() * reactions.length)];
+        p.activity = chosen;
+        p.elapsed = 0;
+        p.timer = chosen === 'love' ? 1.9 : 1.5;
+        p.jumpVy = chosen === 'boop' ? -200 : -155;
+        p.squishX = 1.28;
+        p.squishY = 0.76;
+        this.orb.auraFlash = chosen === 'love' ? 0.85 : 0.45;
+
+        if (chosen === 'love') {
+          this._spawnPetBubble('♥', '#ff5e8a', 0, -30, 19);
+          this._spawnPetBubble('♥', '#ff9ab8', 16, -22, 13);
+          this._spawnBurst(this.orb.x, this.orb.y, ['#ff9ab8', '#ffd6e4', '#ffffff'], 8, 35, 110, 'circle');
+          audio.playPetHappy();
+        } else if (chosen === 'tickle') {
+          this._spawnPetBubble('~', '#ff8da6', -18, -22, 16);
+          this._spawnPetBubble('♪', '#7c67c9', 16, -24, 15);
+          audio.playPetGiggle();
+        } else if (chosen === 'wink') {
+          this._spawnPetBubble('★', '#ffbe3d', 15, -26, 16);
+          this._spawnBurst(this.orb.x, this.orb.y, ['#ffe07d', '#ffffff', '#ffb3cb'], 8, 35, 105, 'star');
+          audio.playPetHappy();
+        } else {
+          this._spawnPetBubble('!', '#ff6f96', 12, -26, 18);
+          audio.playPetBoop();
+        }
+      } else {
+        // Tap elsewhere in the empty sky -> orb curiously looks & hops toward you!
+        p.targetX = clamp(lx, 62, LOGICAL_W - 62);
+        if (p.activity !== 'nap') {
+          p.activity = 'wander';
+          p.elapsed = 0;
+          p.timer = 2.0;
+          p.jumpVy = -110;
+          this._spawnPetBubble('?', '#8f79d9', 0, -28, 15);
+          audio.playPop();
+        }
+      }
+    }
+
+    _handlePetPointerMove(lx, ly) {
+      const p = this.pet;
+      if (!p) return;
+      const dist = Math.hypot(lx - this.orb.x, ly - this.orb.y);
+      if (dist < ORB_RADIUS * 3.1 && Math.abs(lx - p.lastPetX) > 4) {
+        p.isPetting = true;
+        p.activity = 'pet';
+        p.elapsed = 0;
+        p.timer = 0.7;
+        p.lastPetX = lx;
+        this.orb.auraFlash = Math.min(0.65, this.orb.auraFlash + 0.08);
+        p.lastPetBubbleTimer -= 0.05;
+        if (p.lastPetBubbleTimer <= 0) {
+          p.lastPetBubbleTimer = 0.28;
+          this._spawnPetBubble('♥', '#ff7da4', (Math.random() - 0.5) * 20, -28, 15);
+        }
+      }
+    }
+
+    _pickNextPetActivity() {
+      const p = this.pet;
+      const pool = ['hop', 'nap', 'sing', 'wander', 'spin', 'snack', 'idle'];
+      let next = pool[Math.floor(Math.random() * pool.length)];
+      if (next === p.activity) {
+        next = pool[(pool.indexOf(next) + 1) % pool.length];
+      }
+      p.activity = next;
+      p.elapsed = 0;
+      p.spinAngle = 0;
+      p.snack = null;
+
+      if (next === 'idle') {
+        p.timer = 2.4 + Math.random() * 2.0;
+        p.targetX = LOGICAL_W * 0.5 + (Math.random() - 0.5) * 56;
+      } else if (next === 'hop') {
+        p.timer = 2.2;
+        p.jumpVy = -190;
+      } else if (next === 'nap') {
+        p.timer = 4.6 + Math.random() * 2.0;
+        p.bubbleTimer = 0.2;
+      } else if (next === 'sing') {
+        p.timer = 3.4;
+        p.bubbleTimer = 0.15;
+      } else if (next === 'wander') {
+        p.timer = 3.2;
+        p.targetX = 86 + Math.random() * (LOGICAL_W - 172);
+      } else if (next === 'spin') {
+        p.timer = 1.65;
+        p.jumpVy = -160;
+        this._spawnBurst(this.orb.x, this.orb.y, ['#ff9ab8', '#ffd166', '#7bc6ff', '#ffffff'], 10, 40, 120, 'star');
+      } else if (next === 'snack') {
+        p.timer = 3.4;
+        const fromLeft = Math.random() < 0.5;
+        const sx = clamp(this.orb.x + (fromLeft ? -74 : 74), 76, LOGICAL_W - 76);
+        p.targetX = sx;
+        p.snack = {
+          x: sx,
+          y: this.logicalH * 0.47 - 4,
+          color: ['#ff8da6', '#ffd166', '#6ee0b2'][Math.floor(Math.random() * 3)],
+          eaten: false,
+        };
+      }
+    }
+
+    _updatePet(dt) {
+      const p = this.pet;
+      if (!p) return;
+      p.elapsed += dt;
+      p.timer -= dt;
+      if (p.pokeResetTimer > 0) {
+        p.pokeResetTimer -= dt;
+        if (p.pokeResetTimer <= 0) p.pokeCount = 0;
+      }
+
+      const baseY = this.logicalH * 0.47;
+
+      // Simple spring gravity for cute pet hops!
+      if (p.jumpOffsetY < 0 || p.jumpVy < 0) {
+        p.jumpVy += 680 * dt;
+        p.jumpOffsetY += p.jumpVy * dt;
+        if (p.jumpOffsetY >= 0) {
+          p.jumpOffsetY = 0;
+          p.jumpVy = 0;
+          p.squishX = 1.2;
+          p.squishY = 0.82;
+          // Auto second little hop during 'hop' activity
+          if (p.activity === 'hop' && p.timer > 0.65) {
+            p.jumpVy = -165;
+            this._spawnBurst(this.orb.x, this.orb.y + 16, ['#ffffff', '#ffd6e4'], 4, 22, 65, 'circle');
+          }
+        }
+      }
+
+      // Smooth squish recovery
+      const sqRate = 1 - Math.exp(-11 * dt);
+      p.squishX = lerp(p.squishX, 1, sqRate);
+      p.squishY = lerp(p.squishY, 1, sqRate);
+
+      // Horizontal movement & activity animations
+      const prevX = this.orb.x;
+      if (p.activity === 'wander' || p.activity === 'snack' || p.activity === 'idle') {
+        const moveRate = 1 - Math.exp(-(p.activity === 'snack' ? 4.2 : 2.6) * dt);
+        this.orb.x += (p.targetX - this.orb.x) * moveRate;
+        this.orb.lookX = clamp((p.targetX - this.orb.x) * 0.08, -3.8, 3.8);
+      } else if (p.activity === 'sing') {
+        this.orb.x += Math.sin(p.elapsed * 5.2) * 18 * dt;
+        this.orb.lookX = Math.sin(p.elapsed * 5.2) * 2.5;
+        p.bubbleTimer -= dt;
+        if (p.bubbleTimer <= 0) {
+          p.bubbleTimer = 0.62;
+          this._spawnPetBubble(Math.random() < 0.5 ? '♪' : '♫', '#7d66e8', 0, -28, 17);
+        }
+      } else if (p.activity === 'nap') {
+        this.orb.lookX = 0;
+        p.bubbleTimer -= dt;
+        if (p.bubbleTimer <= 0) {
+          p.bubbleTimer = 1.05;
+          this._spawnPetBubble('z', '#9b8ec4', 10, -24, 15);
+        }
+      } else if (p.activity === 'spin') {
+        p.spinAngle = Math.min(Math.PI * 2, p.elapsed * Math.PI * 2.2);
+      } else if (p.activity === 'tickle') {
+        this.orb.x += Math.sin(p.elapsed * 42) * 32 * dt;
+      } else {
+        this.orb.lookX = lerp(this.orb.lookX, 0, 1 - Math.exp(-8 * dt));
+      }
+
+      this.orb.x = clamp(this.orb.x, 62, LOGICAL_W - 62);
+      this.orb.vx = dt > 0 ? (this.orb.x - prevX) / dt : 0;
+
+      // Snack munching moment!
+      if (p.activity === 'snack' && p.snack && !p.snack.eaten && Math.abs(this.orb.x - p.snack.x) < 18) {
+        p.snack.eaten = true;
+        p.jumpVy = -120;
+        p.squishX = 1.24;
+        p.squishY = 0.8;
+        this._spawnPetBubble('♥', '#ff5e8a', 0, -28, 17);
+        this._spawnBurst(p.snack.x, p.snack.y, [p.snack.color, '#ffffff'], 8, 30, 95, 'circle');
+        audio.playPetHappy();
+      }
+
+      const idleBob = p.activity === 'nap' ? Math.sin(this.globalTime * 1.8) * 3 + 4 : Math.sin(this.globalTime * 2.6) * 7;
+      this.orb.y = baseY + idleBob + p.jumpOffsetY;
+
+      // Floating pet bubbles
+      for (let i = p.bubbles.length - 1; i >= 0; i--) {
+        const b = p.bubbles[i];
+        b.life -= dt;
+        b.x += b.vx * dt + Math.sin(this.globalTime * 5 + i) * 10 * dt;
+        b.y += b.vy * dt;
+        if (b.life <= 0) p.bubbles.splice(i, 1);
+      }
+
+      if (p.timer <= 0 && !p.isPetting) {
+        this._pickNextPetActivity();
+      }
+    }
+
+    _renderPetExtras(ctx) {
+      const p = this.pet;
+      if (this.state !== 'start' || !p) return;
+
+      // Floating mini candy snack!
+      if (p.snack && !p.snack.eaten) {
+        ctx.save();
+        ctx.translate(p.snack.x, p.snack.y + Math.sin(this.globalTime * 6) * 3);
+        ctx.fillStyle = p.snack.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Cute leaf sprout
+        ctx.fillStyle = '#5dd8a8';
+        ctx.beginPath();
+        ctx.ellipse(3, -9, 4.5, 2.5, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Orbiting dizzy stars when poked rapidly!
+      if (p.activity === 'dizzy') {
+        for (let i = 0; i < 3; i++) {
+          const a = this.globalTime * 6 + (i * Math.PI * 2) / 3;
+          const sx = this.orb.x + Math.cos(a) * 28;
+          const sy = this.orb.y - 24 + Math.sin(a) * 8;
+          ctx.save();
+          ctx.fillStyle = '#ffcb47';
+          drawStar(ctx, sx, sy, 4, 6.5, 2.8, a);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Floating z / ♪ / ♥ / ! / ? bubbles
+      for (const b of p.bubbles) {
+        const t = clamp(b.life / b.maxLife, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, t * 1.45);
+        ctx.font = `700 ${Math.round(b.size * (0.85 + (1 - t) * 0.35))}px Fredoka, ui-rounded, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(b.text, b.x, b.y);
+        ctx.fillStyle = b.color;
+        ctx.fillText(b.text, b.x, b.y);
+        ctx.restore();
+      }
+    }
+
     _render() {
       const ctx = this.ctx;
       ctx.save();
@@ -2077,6 +2425,7 @@
       // Orb trail & player orb
       this._renderTrail(ctx);
       this._renderOrb(ctx);
+      this._renderPetExtras(ctx);
 
       // Confetti & sparkle particles
       this._renderParticles(ctx);
@@ -2873,11 +3222,17 @@
       const isLaser = this.activePower && this.activePower.type === 'laser';
       const pulse = 1 + Math.sin(this.globalTime * (isRainbow ? 10 : 4.5)) * (isRainbow ? 0.09 : 0.055);
       const speedRatio = clamp(Math.abs(o.vx) / 620, 0, 0.14);
-      const scaleX = (1 + speedRatio) * this.orbScale;
-      const scaleY = (1 - speedRatio * 0.55) * this.orbScale;
+      const petObj = this.state === 'start' && this.pet ? this.pet : null;
+      const scaleX = (1 + speedRatio) * this.orbScale * (petObj ? petObj.squishX : 1);
+      const scaleY = (1 - speedRatio * 0.55) * this.orbScale * (petObj ? petObj.squishY : 1);
 
       ctx.save();
       ctx.translate(o.x, o.y);
+      if (petObj && petObj.activity === 'spin') {
+        ctx.rotate(petObj.spinAngle);
+      } else if (petObj && petObj.activity === 'pet') {
+        ctx.rotate(Math.sin(this.globalTime * 10) * 0.08);
+      }
 
       // Soft translucent ghost flicker during giant phase or post-power grace blink
       if (this.powerGraceTimer > 0) {
@@ -2970,6 +3325,8 @@
       ctx.lineCap = 'round';
       ctx.lineWidth = 2.1;
 
+      const petAct = this.state === 'start' && this.pet ? this.pet.activity : null;
+
       if (o.shocked) {
         const drawX = (ex, ey) => {
           ctx.beginPath();
@@ -2983,6 +3340,116 @@
         drawX(5.5, -1);
         ctx.beginPath();
         ctx.arc(0, 5.5, 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (petAct === 'love') {
+        // Cute tiny pink heart eyes!
+        const drawMiniHeart = (hx, hy) => {
+          ctx.save();
+          ctx.translate(hx + fx * 0.6, hy);
+          ctx.fillStyle = '#ff3b7a';
+          ctx.beginPath();
+          ctx.moveTo(0, 2.4);
+          ctx.bezierCurveTo(-4, -0.5, -4, -3.8, -1.8, -3.8);
+          ctx.bezierCurveTo(-0.5, -3.8, 0, -2.5, 0, -2.5);
+          ctx.bezierCurveTo(0, -2.5, 0.5, -3.8, 1.8, -3.8);
+          ctx.bezierCurveTo(4, -3.8, 4, -0.5, 0, 2.4);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawMiniHeart(-5.8, -0.2);
+        drawMiniHeart(5.8, -0.2);
+        ctx.fillStyle = 'rgba(255, 110, 148, 0.65)';
+        ctx.beginPath();
+        ctx.ellipse(-9.5 + fx * 0.5, 3.6, 3.2, 1.9, 0, 0, Math.PI * 2);
+        ctx.ellipse(9.5 + fx * 0.5, 3.6, 3.2, 1.9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(fx * 0.5, 2.8, 3.2, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+      } else if (petAct === 'nap') {
+        // Sleepy closed curved eyes + tiny gentle breathing O mouth
+        ctx.beginPath();
+        ctx.arc(-5.6, 0.4, 2.6, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(5.6, 0.4, 2.6, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 4.8, 1.3 + Math.sin(this.globalTime * 2) * 0.4, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (petAct === 'sing' || petAct === 'pet') {
+        // Blissful happy ^ ^ eyes!
+        ctx.beginPath();
+        ctx.arc(-5.6 + fx * 0.5, 0.8, 2.7, Math.PI + 0.25, Math.PI * 2 - 0.25);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(5.6 + fx * 0.5, 0.8, 2.7, Math.PI + 0.25, Math.PI * 2 - 0.25);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 110, 148, 0.58)';
+        ctx.beginPath();
+        ctx.ellipse(-9.5 + fx * 0.5, 3.2, 3.1, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(9.5 + fx * 0.5, 3.2, 3.1, 1.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        if (petAct === 'sing') {
+          ctx.arc(fx * 0.5, 4.5, 2.2, 0, Math.PI * 2);
+        } else {
+          ctx.arc(fx * 0.5, 2.4, 3.1, 0.2, Math.PI - 0.2);
+        }
+        ctx.stroke();
+      } else if (petAct === 'tickle') {
+        // Giggling > < eyes!
+        ctx.beginPath();
+        ctx.moveTo(-8, -2.5); ctx.lineTo(-3.8, 0); ctx.lineTo(-8, 2.5);
+        ctx.moveTo(8, -2.5); ctx.lineTo(3.8, 0); ctx.lineTo(8, 2.5);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 3.2, 3.2, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      } else if (petAct === 'boop' || petAct === 'surprised') {
+        // Surprised wide sparkly eyes & cute tiny "o"!
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-5.6, -0.8, 3.6, 0, Math.PI * 2);
+        ctx.arc(5.6, -0.8, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#602e4b';
+        ctx.beginPath();
+        ctx.arc(-5.6, -0.8, 2.1, 0, Math.PI * 2);
+        ctx.arc(5.6, -0.8, 2.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 5.2, 2.2, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (petAct === 'wink') {
+        ctx.beginPath();
+        ctx.arc(-5.6, -0.5, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-6.4, -1.4, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(5.6, 0.5, 2.6, Math.PI + 0.25, Math.PI * 2 - 0.25);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 2.5, 3.3, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+      } else if (petAct === 'dizzy') {
+        // Playful dizzy spiral-dots & wavy mouth
+        ctx.beginPath();
+        ctx.arc(-5.6, -0.5, 3.1, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(5.6, -0.5, 3.1, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#602e4b';
+        ctx.beginPath();
+        ctx.arc(-5.6 + Math.cos(this.globalTime * 12) * 1.4, -0.5 + Math.sin(this.globalTime * 12) * 1.4, 1.3, 0, Math.PI * 2);
+        ctx.arc(5.6 - Math.cos(this.globalTime * 12) * 1.4, -0.5 - Math.sin(this.globalTime * 12) * 1.4, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, 5.2, 2.4, Math.PI + 0.2, Math.PI * 2 - 0.2);
         ctx.stroke();
       } else if (o.isBlinking && !isRainbow) {
         ctx.beginPath();

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft warm glowing halo -->
+    <path
+        android:fillColor="#44FF96B5"
+        android:pathData="M54,54 m-31,0 a31,31 0 1,0 62,0 a31,31 0 1,0 -62,0" />
+    <path
+        android:fillColor="#66FFB2C8"
+        android:pathData="M54,54 m-25,0 a25,25 0 1,0 50,0 a25,25 0 1,0 -50,0" />
+
+    <!-- Cute glowing coral orb body -->
+    <path
+        android:pathData="M54,54 m-21,0 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFF">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="47"
+                android:centerY="46"
+                android:gradientRadius="26"
+                android:type="radial">
+                <item android:color="#FFF8FC" android:offset="0" />
+                <item android:color="#FFB3C9" android:offset="0.52" />
+                <item android:color="#FF749A" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glossy oval shine -->
+    <path
+        android:fillColor="#DDFFFFFF"
+        android:pathData="M43,43 C45,40 49,39 51,41 C53,43 50,46 47,47 C44,48 41,46 43,43 Z" />
+
+    <!-- Adorable eyes -->
+    <path
+        android:fillColor="#5B2C47"
+        android:pathData="M47,54 m-2.8,0 a2.8,2.8 0 1,0 5.6,0 a2.8,2.8 0 1,0 -5.6,0" />
+    <path
+        android:fillColor="#5B2C47"
+        android:pathData="M61,54 m-2.8,0 a2.8,2.8 0 1,0 5.6,0 a2.8,2.8 0 1,0 -5.6,0" />
+    <!-- Eye sparkles -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46,52.8 m-1,0 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,52.8 m-1,0 a1,1 0 1,0 2,0 a1,1 0 1,0 -2,0" />
+
+    <!-- Rosy cheeks -->
+    <path
+        android:fillColor="#77FF5E8A"
+        android:pathData="M41.5,58.5 m-3.2,0 a3.2,1.9 0 1,0 6.4,0 a3.2,1.9 0 1,0 -6.4,0" />
+    <path
+        android:fillColor="#77FF5E8A"
+        android:pathData="M66.5,58.5 m-3.2,0 a3.2,1.9 0 1,0 6.4,0 a3.2,1.9 0 1,0 -6.4,0" />
+
+    <!-- Tiny cute smile -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#5B2C47"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:pathData="M50.5,58.5 Q54,62.2 57.5,58.5" />
+
+    <!-- Little white sparkle stars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M31,34 L32.2,37.8 L36,39 L32.2,40.2 L31,44 L29.8,40.2 L26,39 L29.8,37.8 Z" />
+    <path
+        android:fillColor="#EEFFFFFF"
+        android:pathData="M77,31 L77.9,33.6 L80.5,34.5 L77.9,35.4 L77,38 L76.1,35.4 L73.5,34.5 L76.1,33.6 Z" />
+</vector>

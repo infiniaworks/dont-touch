@@ -1,0 +1,17 @@
+# Android / Gradle build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/www/
+
+# Secrets / Signing keys — NEVER commit!
+*.jks
+*.keystore
+android/keystore.properties
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+android/.idea/
+android/*.iml

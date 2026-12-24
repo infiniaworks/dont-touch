@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft pastel peach-to-sky-blue-to-lavender background -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
+                android:type="linear">
+                <item android:color="#FFF0E5" android:offset="0" />
+                <item android:color="#FDE9F5" android:offset="0.52" />
+                <item android:color="#E0EEFF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle peeking pastel geometric obstacles -->
+    <path
+        android:fillColor="#6EE0B2"
+        android:pathData="M-8,18 C-8,12 -3,8 3,8 L27,8 C33,8 38,12 38,18 C38,24 33,28 27,28 L3,28 C-3,28 -8,24 -8,18 Z" />
+    <path
+        android:fillColor="#FFD166"
+        android:pathData="M90,10 L102,22 L90,34 L78,22 Z" />
+    <path
+        android:fillColor="#B39AF8"
+        android:pathData="M14,88 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0" />
+    <path
+        android:fillColor="#7BC6FF"
+        android:pathData="M78,88 C78,82 83,78 89,78 L112,78 C118,78 122,82 122,88 C122,94 118,98 112,98 L89,98 C83,98 78,94 78,88 Z" />
+</vector>

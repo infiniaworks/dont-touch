@@ -703,7 +703,8 @@
       this._saveInt(STORAGE_SELECTED_LEVEL_KEY, clamped);
       this._syncLevelUI();
       this.closeLevelSelect();
-      this._openStory('intro', true);
+      audio.playStart();
+      this.startGame();
     }
 
     openLevelSelect() {
@@ -731,20 +732,48 @@
       }
       if (!levels.length) levels.push(0);
 
-      this.levelGrid.innerHTML = levels
-        .map((lv) => {
+      // Show next locked checkpoint ahead so the map feels like a living journey
+      const nextLocked = maxLv < MAX_LEVEL ? this._nextCheckpointAfter(maxLv) : null;
+      const pattern = [0, 1, 2, 1];
+
+      let html = levels
+        .map((lv, idx) => {
           const prof = getLevelProfile(lv);
           const isSel = lv === this.selectedStartLevel;
+          const pos = pattern[idx % pattern.length];
+          const badge = lv === MAX_LEVEL ? '👑' : lv % CHECKPOINT_INTERVAL === 0 ? '🚩' : '⭐';
           return `
-            <button class="level-chip${isSel ? ' is-selected' : ''}" type="button" data-lv="${lv}">
-              <span class="level-chip-num">${lv === MAX_LEVEL ? '👑 ' : ''}Lv. ${lv}</span>
-              <span class="level-chip-sub">${prof.featuredLabel}</span>
-            </button>
+            <div class="map-node-row pos-${pos}">
+              <button class="map-node${isSel ? ' is-selected' : ''}" type="button" data-lv="${lv}">
+                <span class="map-node-badge">${badge}</span>
+                <span class="map-node-text">
+                  <span class="map-node-num">Lv. ${lv}</span>
+                  <span class="map-node-sub">${prof.featuredLabel}</span>
+                </span>
+              </button>
+            </div>
           `;
         })
         .join('');
 
-      this.levelGrid.querySelectorAll('.level-chip').forEach((btn) => {
+      if (nextLocked !== null) {
+        const pos = pattern[levels.length % pattern.length];
+        html += `
+          <div class="map-node-row pos-${pos}">
+            <button class="map-node is-locked" type="button" disabled>
+              <span class="map-node-badge">🔒</span>
+              <span class="map-node-text">
+                <span class="map-node-num">Lv. ${nextLocked}</span>
+                <span class="map-node-sub">Next Checkpoint</span>
+              </span>
+            </button>
+          </div>
+        `;
+      }
+
+      this.levelGrid.innerHTML = html;
+
+      this.levelGrid.querySelectorAll('.map-node[data-lv]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const picked = parseInt(btn.getAttribute('data-lv'), 10);
           if (!Number.isFinite(picked)) return;
@@ -755,6 +784,11 @@
       });
 
       this.levelSelectOverlay.classList.remove('hidden');
+      // Auto-scroll to show the currently selected / latest unlocked node
+      requestAnimationFrame(() => {
+        const sel = this.levelGrid.querySelector('.map-node.is-selected');
+        if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
     }
 
     closeLevelSelect() {
@@ -1045,8 +1079,8 @@
       const isLast = s.idx >= s.pages.length - 1;
       this.storyNextLabel.textContent = isLast
         ? s.mode === 'ending'
-          ? 'PLAY ENDLESS'
-          : `START LV. ${this.selectedStartLevel}`
+          ? 'PLAY'
+          : 'START'
         : 'NEXT';
 
       // Auto voiceover + auto-advance after narration ends (with fallback timer)
@@ -1093,8 +1127,8 @@
         this.storySeen = true;
         this._saveFlag(STORAGE_STORY_SEEN_KEY, true);
         if (s.startAfter) {
-          audio.playStart();
-          this.startGame();
+          // Open the Level Map so the player chooses where to start (never auto-launch into last level!)
+          this.openLevelSelect();
         }
       } else if (s.mode === 'ending') {
         this.endingSeen = true;

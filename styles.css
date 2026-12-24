@@ -503,16 +503,110 @@ body.ads-removed .web-ad-bottom {
   align-items: center;
 }
 
+.story-next-btn {
+  width: 100%;
+  padding: 14px 20px;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
 .story-skip-btn {
   width: auto;
   padding: 13px 18px;
   font-size: 15px;
+  white-space: nowrap;
 }
 
-.story-next-btn {
+/* Winding Pastel Level Map */
+.level-map-card {
+  max-width: 344px;
+  gap: 11px;
+  padding: 20px 18px;
+}
+
+.level-map-scroll {
   width: 100%;
-  padding: 14px 20px;
-  font-size: 17px;
+  max-height: 225px;
+  overflow-y: auto;
+  padding: 10px 8px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fff5eb 0%, #f4eeff 52%, #e9f6ff 100%);
+  border: 2px dashed rgba(167, 146, 242, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 146, 242, 0.28) transparent;
+}
+
+.map-node-row {
+  display: flex;
+  width: 100%;
+  position: relative;
+}
+
+.map-node-row.pos-0 { justify-content: flex-start; padding-left: 10px; }
+.map-node-row.pos-1 { justify-content: center; }
+.map-node-row.pos-2 { justify-content: flex-end; padding-right: 10px; }
+
+.map-node {
+  appearance: none;
+  border: 2.5px solid #ffffff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: #ffffff;
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(167, 146, 242, 0.35), 0 8px 16px rgba(105, 81, 138, 0.12);
+  transition: transform 0.12s ease, border-color 0.16s ease;
+}
+
+.map-node:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.03);
+}
+
+.map-node.is-selected {
+  background: linear-gradient(180deg, #ff96b0 0%, #ff779d 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 0 #d64f74, 0 8px 18px rgba(240, 96, 132, 0.3);
+}
+
+.map-node.is-selected .map-node-sub {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.map-node.is-locked {
+  opacity: 0.56;
+  background: #f0ecf5;
+  cursor: default;
+  box-shadow: none;
+}
+
+.map-node-badge {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.map-node-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+
+.map-node-num {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.map-node-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-soft);
 }
 
 /* ---- Story Card (Prologue Lv.0 & Finale Lv.999) ---- */

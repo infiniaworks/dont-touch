@@ -17,15 +17,19 @@
   <aside class="home-ad-rail home-ad-left" aria-label="Advertisement">
     <span class="home-ad-label">AD</span>
     <div class="home-ad-box">
-      <!-- Drop Google AdSense <ins class="adsbygoogle"> 160x600 unit here -->
-      <span>Ad Space<br />160 × 600</span>
+      <ins class="adsbygoogle"
+           style="display:block;width:144px;height:520px"
+           data-ad-client="ca-pub-9045780182822407"
+           data-ad-slot="9249643247"></ins>
     </div>
   </aside>
   <aside class="home-ad-rail home-ad-right" aria-label="Advertisement">
     <span class="home-ad-label">AD</span>
     <div class="home-ad-box">
-      <!-- Drop Google AdSense <ins class="adsbygoogle"> 160x600 unit here -->
-      <span>Ad Space<br />160 × 600</span>
+      <ins class="adsbygoogle"
+           style="display:block;width:144px;height:520px"
+           data-ad-client="ca-pub-9045780182822407"
+           data-ad-slot="9249643247"></ins>
     </div>
   </aside>
 
@@ -124,7 +128,7 @@
           <div class="step-num">1</div>
           <div>
             <strong>Download the APK</strong>
-            <p>Tap <em>Download APK (Android)</em> above on your phone (or transfer <code>dont-touch-v1.1.0.apk</code> to it).</p>
+            <p>Tap <em>Download APK (Android)</em> above on your phone (or transfer <code>dont-touch-v1.3.0.apk</code> to it).</p>
           </div>
         </div>
         <div class="step">
@@ -158,9 +162,24 @@
   <!-- Mobile web bottom banner ad slot -->
   <aside class="home-ad-bottom" aria-label="Advertisement">
     <div class="home-ad-bottom-inner">
-      <span class="home-ad-tag">AD</span>
-      <span>Mobile Banner Space (320 × 50)</span>
+      <ins class="adsbygoogle"
+           style="display:block;width:100%;height:46px"
+           data-ad-client="ca-pub-9045780182822407"
+           data-ad-slot="9249643247"
+           data-ad-format="auto"
+           data-full-width-responsive="true"></ins>
     </div>
   </aside>
+  <script>
+    window.addEventListener('load', function () {
+      var slots = document.querySelectorAll('ins.adsbygoogle');
+      window.adsbygoogle = window.adsbygoogle || [];
+      slots.forEach(function (el) {
+        if (el.offsetParent !== null && !el.getAttribute('data-adsbygoogle-status')) {
+          try { window.adsbygoogle.push({}); } catch (_) {}
+        }
+      });
+    });
+  </script>
 </body>
 </html>

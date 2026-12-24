@@ -33,12 +33,10 @@
     <aside class="web-ad-rail web-ad-left" aria-label="Advertisement">
       <div class="web-ad-label">AD</div>
       <div class="web-ad-box" id="adSlotLeft" data-ad-slot="desktop-left">
-        <!-- Drop Google AdSense <ins class="adsbygoogle"> unit here -->
-        <div class="web-ad-placeholder">
-          <span class="ad-ph-icon">✨</span>
-          <span class="ad-ph-title">Ad Space</span>
-          <span class="ad-ph-size">160 × 600</span>
-        </div>
+        <ins class="adsbygoogle"
+             style="display:block;width:144px;height:560px"
+             data-ad-client="ca-pub-9045780182822407"
+             data-ad-slot="9249643247"></ins>
       </div>
     </aside>
 
@@ -287,21 +285,22 @@
     <aside class="web-ad-rail web-ad-right" aria-label="Advertisement">
       <div class="web-ad-label">AD</div>
       <div class="web-ad-box" id="adSlotRight" data-ad-slot="desktop-right">
-        <!-- Drop Google AdSense <ins class="adsbygoogle"> unit here -->
-        <div class="web-ad-placeholder">
-          <span class="ad-ph-icon">☁️</span>
-          <span class="ad-ph-title">Ad Space</span>
-          <span class="ad-ph-size">160 × 600</span>
-        </div>
+        <ins class="adsbygoogle"
+             style="display:block;width:144px;height:560px"
+             data-ad-client="ca-pub-9045780182822407"
+             data-ad-slot="9249643247"></ins>
       </div>
     </aside>
 
     <!-- Mobile Web Bottom Banner Ad (hidden on desktop, inside Android app, & when ad-free) -->
     <aside class="web-ad-bottom" aria-label="Advertisement">
       <div class="web-ad-bottom-inner" id="adSlotBottom" data-ad-slot="mobile-bottom">
-        <!-- Drop Google AdSense responsive banner <ins class="adsbygoogle"> unit here -->
-        <span class="ad-bottom-tag">AD</span>
-        <span class="ad-bottom-text">Mobile Banner Space (320 × 50)</span>
+        <ins class="adsbygoogle"
+             style="display:block;width:100%;height:46px"
+             data-ad-client="ca-pub-9045780182822407"
+             data-ad-slot="9249643247"
+             data-ad-format="auto"
+             data-full-width-responsive="true"></ins>
       </div>
     </aside>
   </div>
@@ -309,5 +308,21 @@
   <script src="src/audio.js"></script>
   <script src="src/patterns.js"></script>
   <script src="src/game.js"></script>
+  <script>
+    // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
+    window.addEventListener('load', function () {
+      if (window.AndroidBridge) return;
+      try {
+        if (localStorage.getItem('dont_touch_ads_removed_v1') === '1') return;
+      } catch (_) {}
+      var slots = document.querySelectorAll('ins.adsbygoogle');
+      window.adsbygoogle = window.adsbygoogle || [];
+      slots.forEach(function (el) {
+        if (el.offsetParent !== null && !el.getAttribute('data-adsbygoogle-status')) {
+          try { window.adsbygoogle.push({}); } catch (_) {}
+        }
+      });
+    });
+  </script>
 </body>
 </html>

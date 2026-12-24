@@ -10,7 +10,20 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="page-shell">
+  <div class="page-shell" id="pageShell">
+    <!-- Desktop Left Ad Rail (web only, hidden inside Android app & when ad-free) -->
+    <aside class="web-ad-rail web-ad-left" aria-label="Advertisement">
+      <div class="web-ad-label">AD</div>
+      <div class="web-ad-box" id="adSlotLeft" data-ad-slot="desktop-left">
+        <!-- Drop Google AdSense <ins class="adsbygoogle"> unit here -->
+        <div class="web-ad-placeholder">
+          <span class="ad-ph-icon">✨</span>
+          <span class="ad-ph-title">Ad Space</span>
+          <span class="ad-ph-size">160 × 600</span>
+        </div>
+      </div>
+    </aside>
+
     <main class="arena-frame" id="arenaFrame" aria-label="Don't Touch game arena">
       <canvas id="gameCanvas" aria-label="Game canvas"></canvas>
 
@@ -171,6 +184,11 @@
             <div class="leaderboard-list compact" id="gameOverLeaderboardList"></div>
           </div>
 
+          <button class="continue-btn hidden" id="continueBtn" type="button">
+            <span class="continue-icon" id="continueIcon" aria-hidden="true">▶</span>
+            <span id="continueLabel">Watch Ad to Continue</span>
+          </button>
+
           <button class="primary-btn btn-again" id="restartBtn" type="button">
             <span>PLAY AGAIN</span>
           </button>
@@ -201,6 +219,22 @@
         </div>
       </section>
 
+      <!-- Rewarded Ad Revive Modal (continue current run; ZERO bonus points awarded) -->
+      <section class="overlay overlay-ad hidden" id="rewardAdOverlay" aria-label="Continue advertisement">
+        <div class="result-card ad-card">
+          <div class="ad-tag">REWARDED AD · REVIVE ONLY · +0 PTS</div>
+          <div class="ad-preview-box">
+            <div class="ad-orb-icon" aria-hidden="true">💖</div>
+            <div class="ad-title">Reviving Your Run…</div>
+            <p class="ad-desc">Resume with your exact score &amp; 2.4s safe shield! No bonus points added for watching ads.</p>
+          </div>
+          <button class="primary-btn btn-again" id="claimContinueBtn" type="button" disabled>
+            <span id="claimContinueLabel">Revive in 4s</span>
+          </button>
+          <button class="text-link-btn" id="cancelRewardAdBtn" type="button">Cancel</button>
+        </div>
+      </section>
+
       <!-- Buy Me a Coffee / Remove Ads Modal -->
       <section class="overlay overlay-pause hidden" id="coffeeOverlay" aria-label="Buy coffee to remove ads">
         <div class="result-card coffee-card">
@@ -224,6 +258,28 @@
         </div>
       </section>
     </main>
+
+    <!-- Desktop Right Ad Rail (web only, hidden inside Android app & when ad-free) -->
+    <aside class="web-ad-rail web-ad-right" aria-label="Advertisement">
+      <div class="web-ad-label">AD</div>
+      <div class="web-ad-box" id="adSlotRight" data-ad-slot="desktop-right">
+        <!-- Drop Google AdSense <ins class="adsbygoogle"> unit here -->
+        <div class="web-ad-placeholder">
+          <span class="ad-ph-icon">☁️</span>
+          <span class="ad-ph-title">Ad Space</span>
+          <span class="ad-ph-size">160 × 600</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Web Bottom Banner Ad (hidden on desktop, inside Android app, & when ad-free) -->
+    <aside class="web-ad-bottom" aria-label="Advertisement">
+      <div class="web-ad-bottom-inner" id="adSlotBottom" data-ad-slot="mobile-bottom">
+        <!-- Drop Google AdSense responsive banner <ins class="adsbygoogle"> unit here -->
+        <span class="ad-bottom-tag">AD</span>
+        <span class="ad-bottom-text">Mobile Banner Space (320 × 50)</span>
+      </div>
+    </aside>
   </div>
 
   <script src="src/audio.js"></script>

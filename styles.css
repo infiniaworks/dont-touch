@@ -47,8 +47,10 @@ body {
   width: 100%;
   height: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
@@ -56,7 +58,8 @@ body {
 .arena-frame {
   position: relative;
   width: 100%;
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   max-width: 480px;
   max-height: 920px;
   overflow: hidden;
@@ -64,16 +67,145 @@ body {
   touch-action: none;
 }
 
+/* ---- Web Ad Slots (Desktop left/right rails + Mobile web bottom banner) ---- */
+.web-ad-rail,
+.web-ad-bottom {
+  display: none;
+}
+
+body.is-android-app .web-ad-rail,
+body.is-android-app .web-ad-bottom,
+body.ads-removed .web-ad-rail,
+body.ads-removed .web-ad-bottom {
+  display: none !important;
+}
+
+/* Mobile web bottom ad banner (< 900px) */
+@media (max-width: 899px) {
+  body:not(.is-android-app):not(.ads-removed) .web-ad-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 60px;
+    flex: 0 0 60px;
+    padding: 6px 12px;
+    background: rgba(255, 252, 249, 0.88);
+    border-top: 2px solid rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+.web-ad-bottom-inner {
+  width: 100%;
+  max-width: 340px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(247, 242, 252, 0.95);
+  border: 1.5px dashed rgba(167, 146, 242, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.ad-bottom-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink-soft);
+}
+
+/* Desktop framed arena + left & right ad rails (>= 900px) */
 @media (min-width: 520px) and (min-height: 600px) {
   .arena-frame {
     height: min(94vh, 880px);
     width: min(92vw, calc(min(94vh, 880px) * 0.5625));
+    flex: 0 0 auto;
     border-radius: 34px;
     border: 6px solid rgba(255, 255, 255, 0.88);
     box-shadow:
       var(--shadow-soft),
       inset 0 0 0 1px rgba(255, 255, 255, 0.6);
   }
+}
+
+@media (min-width: 900px) and (min-height: 600px) {
+  .page-shell {
+    flex-direction: row;
+    gap: 28px;
+    padding: 18px 24px;
+  }
+
+  body:not(.is-android-app):not(.ads-removed) .web-ad-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 176px;
+    flex: 0 0 176px;
+  }
+}
+
+.web-ad-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-soft);
+  opacity: 0.72;
+}
+
+.web-ad-box {
+  width: 168px;
+  height: min(600px, 78vh);
+  border-radius: 24px;
+  padding: 12px;
+  background: rgba(255, 252, 249, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 36px rgba(105, 81, 138, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.web-ad-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  border: 1.5px dashed rgba(167, 146, 242, 0.42);
+  background: linear-gradient(180deg, rgba(255, 244, 236, 0.65), rgba(235, 242, 255, 0.65));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.ad-ph-icon {
+  font-size: 26px;
+}
+
+.ad-ph-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-dark);
+}
+
+.ad-ph-size {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
 }
 
 #gameCanvas {
@@ -271,6 +403,43 @@ body {
   background: #e9fbf2;
   color: #1f704e;
   border-color: #c5f2db;
+}
+
+/* Watch Ad to Continue / Revive button */
+.continue-btn {
+  appearance: none;
+  border: 2px solid rgba(255, 255, 255, 0.96);
+  outline: none;
+  width: 100%;
+  padding: 13px 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #7be6bc 0%, #45c795 100%);
+  color: #ffffff;
+  font-family: var(--font-cute);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #2ea176, 0 10px 22px rgba(69, 199, 149, 0.3);
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+}
+
+.continue-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+}
+
+.continue-btn:active {
+  transform: translateY(4px) scale(0.98);
+  box-shadow: 0 2px 0 #2ea176;
+}
+
+.continue-icon {
+  font-size: 14px;
+  line-height: 1;
 }
 
 .coffee-compact {

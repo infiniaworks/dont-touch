@@ -218,5 +218,12 @@ class MainActivity : AppCompatActivity() {
             // In production, display loaded AdMob InterstitialAd and return true.
             return false
         }
+
+        @JavascriptInterface
+        fun showRewardedAd(): Boolean {
+            // Return false in offline/dev build so UI shows the non-scoring revive preview modal.
+            // In production, display loaded AdMob RewardedAd and call window.__dontTouchOnRewardedComplete() on reward earned.
+            return false
+        }
     }
 }

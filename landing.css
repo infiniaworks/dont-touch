@@ -327,6 +327,95 @@ body {
   font-weight: 600;
 }
 
+/* ---- Responsive homepage ad rails (desktop sides + mobile bottom) ---- */
+.home-ad-rail,
+.home-ad-bottom {
+  display: none;
+}
+
+@media (min-width: 1380px) {
+  .home-ad-rail {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 168px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 5;
+  }
+  .home-ad-left { left: 16px; }
+  .home-ad-right { right: 16px; }
+  .home-ad-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--ink-soft);
+    opacity: 0.7;
+  }
+  .home-ad-box {
+    width: 160px;
+    height: 540px;
+    border-radius: 22px;
+    border: 1.5px dashed rgba(167, 146, 242, 0.45);
+    background: rgba(255, 252, 249, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    box-shadow: 0 12px 30px rgba(105, 81, 138, 0.08);
+  }
+}
+
+@media (max-width: 860px) {
+  body {
+    padding-bottom: 66px;
+  }
+  .home-ad-bottom {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    background: rgba(255, 252, 249, 0.92);
+    border-top: 2px solid #ffffff;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 20;
+  }
+  .home-ad-bottom-inner {
+    width: 100%;
+    max-width: 340px;
+    height: 46px;
+    border-radius: 12px;
+    background: rgba(247, 242, 252, 0.96);
+    border: 1.5px dashed rgba(167, 146, 242, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+  }
+  .home-ad-tag {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: #ffffff;
+  }
+}
+
 .footer a {
   color: var(--coral-deep);
   text-decoration: none;

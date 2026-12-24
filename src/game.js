@@ -225,6 +225,14 @@
       this.closeAdBtn = document.getElementById('closeAdBtn');
       this.closeAdLabel = document.getElementById('closeAdLabel');
 
+      this.continueBtn = document.getElementById('continueBtn');
+      this.continueIcon = document.getElementById('continueIcon');
+      this.continueLabel = document.getElementById('continueLabel');
+      this.rewardAdOverlay = document.getElementById('rewardAdOverlay');
+      this.claimContinueBtn = document.getElementById('claimContinueBtn');
+      this.claimContinueLabel = document.getElementById('claimContinueLabel');
+      this.cancelRewardAdBtn = document.getElementById('cancelRewardAdBtn');
+
       this.muteButtons = [
         document.getElementById('muteBtnStart'),
         document.getElementById('muteBtnHud'),
@@ -245,6 +253,14 @@
       this.adsRemoved = this._loadAdsRemoved();
       this.runsSinceAd = 0;
       this.adCountdownTimer = null;
+      this.rewardCountdownTimer = null;
+      this.continueUsed = false;
+
+      // Mark native Android WebView so web-only ad rails/bottom banner stay hidden inside the app
+      this.isAndroidApp = Boolean(window.AndroidBridge);
+      if (this.isAndroidApp) {
+        document.body.classList.add('is-android-app');
+      }
 
       // Active power-up state
       this.activePower = null; // null | { type, timer, duration }
@@ -262,6 +278,8 @@
       this.totalScore = 0;
       this.lastDisplayedScore = -1;
       this.currentStageId = 'easy';
+      this.currentRunId = null;
+      this.continueUsed = false;
       this.hitTimer = 0;
       this.globalTime = 0;
       this.hasDragged = false;
@@ -324,6 +342,11 @@
         if (this.adsRemoved && !this.adOverlay.classList.contains('hidden')) {
           this._closeAdOverlay();
         }
+      };
+
+      // Bridge callback when native AdMob Rewarded Ad finishes watching
+      window.__dontTouchOnRewardedComplete = () => {
+        this.reviveRun();
       };
 
       // Sync purchase state from Android Billing if running inside app
@@ -389,6 +412,9 @@
     }
 
     _syncAdsRemovedUI() {
+      document.body.classList.toggle('ads-removed', this.adsRemoved);
+      // Re-measure arena canvas since hiding mobile web bottom banner expands vertical play height!
+      requestAnimationFrame(() => this._handleResize());
       if (this.coffeeBtnStart) {
         this.coffeeBtnStart.classList.toggle('is-owned', this.adsRemoved);
         this.coffeeLabelStart.textContent = this.adsRemoved ? 'Ad-Free Supporter ♥' : 'Buy Coffee · Remove Ads';
@@ -399,6 +425,10 @@
       }
       if (this.coffeeBtnAd) {
         this.coffeeBtnAd.classList.toggle('hidden', this.adsRemoved);
+      }
+      if (this.continueBtn && !this.continueUsed) {
+        this.continueIcon.textContent = this.adsRemoved ? '♥' : '▶';
+        this.continueLabel.textContent = this.adsRemoved ? 'Free Continue' : 'Watch Ad to Continue';
       }
     }
 
@@ -487,8 +517,119 @@
       this.adOverlay.classList.add('hidden');
     }
 
+    _closeRewardAdOverlay() {
+      if (this.rewardCountdownTimer) {
+        clearInterval(this.rewardCountdownTimer);
+        this.rewardCountdownTimer = null;
+      }
+      this.rewardAdOverlay.classList.add('hidden');
+    }
+
+    requestContinueRun() {
+      if (this.continueUsed || this.state !== 'gameover') return;
+      // Ad-free Coffee supporters get 1 instant Free Continue per run!
+      if (this.adsRemoved) {
+        this.reviveRun();
+        return;
+      }
+
+      // 1. Try native Android AdMob Rewarded Ad first
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.showRewardedAd === 'function') {
+          if (window.AndroidBridge.showRewardedAd()) return;
+        }
+      } catch (_) {}
+
+      // 2. Try Google AdSense H5 Games Ad Placement API if loaded on web
+      if (typeof window.adBreak === 'function') {
+        try {
+          let rewarded = false;
+          window.adBreak({
+            type: 'reward',
+            name: 'continue-run',
+            beforeReward: (showAdFn) => showAdFn(),
+            adViewed: () => { rewarded = true; },
+            adDismissed: () => {},
+            adBreakDone: () => {
+              if (rewarded) this.reviveRun();
+            },
+          });
+          return;
+        } catch (_) {}
+      }
+
+      // 3. Clean web/dev preview modal (revives run ONLY — strictly ZERO bonus points!)
+      this.rewardAdOverlay.classList.remove('hidden');
+      this.claimContinueBtn.disabled = true;
+      let secsLeft = 4;
+      this.claimContinueLabel.textContent = `Revive in ${secsLeft}s`;
+      if (this.rewardCountdownTimer) clearInterval(this.rewardCountdownTimer);
+      this.rewardCountdownTimer = setInterval(() => {
+        secsLeft -= 1;
+        if (secsLeft <= 0) {
+          clearInterval(this.rewardCountdownTimer);
+          this.rewardCountdownTimer = null;
+          this.claimContinueBtn.disabled = false;
+          this.claimContinueLabel.textContent = 'Continue Now!';
+        } else {
+          this.claimContinueLabel.textContent = `Revive in ${secsLeft}s`;
+        }
+      }, 1000);
+    }
+
+    reviveRun() {
+      this._closeRewardAdOverlay();
+      this._closeAdOverlay();
+      this.continueUsed = true;
+      this.state = 'playing';
+      this.lastFrameTime = performance.now();
+      this.orb.shocked = false;
+      this.orb.auraFlash = 1;
+      this.powerGraceTimer = 2.4; // Generous safe blinking shield on revive
+      this.shakeMag = 0;
+
+      // Gently clear nearby obstacles so player never dies instantly on revive!
+      for (let i = this.obstacles.length - 1; i >= 0; i--) {
+        const ob = this.obstacles[i];
+        if (Math.hypot(ob.x - this.orb.x, ob.y - this.orb.y) < 185 || ob.y > this.orb.y - 60) {
+          this._spawnBurst(ob.x, ob.y, [ob.color.fill, '#ffffff'], 6, 35, 110, 'circle');
+          this.obstacles.splice(i, 1);
+        }
+      }
+
+      // Keep exact score/time/bonus unchanged — ZERO points added for watching an ad!
+      this.gameOverOverlay.classList.add('hidden');
+      this.hud.classList.remove('hidden');
+      audio.playPowerUp();
+      triggerHaptic('bonus');
+      this._spawnBurst(this.orb.x, this.orb.y, ['#7be6bc', '#ffffff', '#ffda66'], 18, 60, 190, 'star');
+      this.floatingTexts.push({
+        x: clamp(this.orb.x, 76, LOGICAL_W - 76),
+        y: this.orb.y - 38,
+        text: '💖 Revived!',
+        life: 1.0,
+        maxLife: 1.0,
+        color: '#2ea176',
+      });
+    }
+
     _recordRun() {
       const stage = getStageForTime(this.elapsed);
+      const existing = this.currentRunId
+        ? this.history.find((h) => h.id === this.currentRunId)
+        : null;
+      if (existing) {
+        // Update same run in-place after a rewarded Continue so leaderboard never duplicates it!
+        existing.score = this.totalScore;
+        existing.time = this.timeScore;
+        existing.bonus = this.bonusScore;
+        existing.stageId = stage.id;
+        existing.stageLabel = stage.label;
+        existing.stageColor = stage.dotColor;
+        existing.ts = Date.now();
+        this._saveHistory();
+        return;
+      }
       const entry = {
         id: `${Date.now()}_${Math.floor(Math.random() * 10000)}`,
         score: this.totalScore,
@@ -689,6 +830,23 @@
         this._closeAdOverlay();
       });
 
+      this.continueBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
+        audio.playPop();
+        this.requestContinueRun();
+      });
+
+      this.claimContinueBtn.addEventListener('click', () => {
+        if (this.claimContinueBtn.disabled) return;
+        triggerHaptic('bonus');
+        this.reviveRun();
+      });
+
+      this.cancelRewardAdBtn.addEventListener('click', () => {
+        triggerHaptic('tap');
+        this._closeRewardAdOverlay();
+      });
+
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           this.onAppPause();
@@ -822,6 +980,8 @@
       this.totalScore = 0;
       this.lastDisplayedScore = -1;
       this.currentStageId = 'easy';
+      this.currentRunId = null;
+      this.continueUsed = false;
       this.hitTimer = 0;
       this.shakeMag = 0;
       this.bonusGlow = 0;
@@ -928,6 +1088,10 @@
     }
 
     handleBackPress() {
+      if (!this.rewardAdOverlay.classList.contains('hidden')) {
+        this._closeRewardAdOverlay();
+        return true;
+      }
       if (!this.coffeeOverlay.classList.contains('hidden')) {
         this.closeCoffeeModal();
         return true;
@@ -1059,9 +1223,17 @@
 
       this.setLeaderboardTab('top');
       this.powerPill.classList.add('hidden');
+      this.continueBtn.classList.toggle('hidden', this.continueUsed);
+      if (!this.continueUsed) {
+        this.continueIcon.textContent = this.adsRemoved ? '♥' : '▶';
+        this.continueLabel.textContent = this.adsRemoved ? 'Free Continue' : 'Watch Ad to Continue';
+      }
       this.gameOverOverlay.classList.remove('hidden');
       this._syncStartBestUI();
-      this._maybeShowInterstitialAd();
+      if (this.continueUsed) {
+        // Only show automatic interstitial on final end (not right before offering a Continue)
+        this._maybeShowInterstitialAd();
+      }
 
       if (this.newBestAchieved && this.totalScore > 0) {
         audio.playNewBest();

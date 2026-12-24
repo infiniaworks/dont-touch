@@ -346,12 +346,21 @@
   }
 
   function distanceToObstacle(px, py, ob) {
-    if (ob.kind === 'circle' || ob.kind === 'monster_blob' || ob.kind === 'monster_puffer' || ob.kind === 'monster_bat') {
+    if (
+      ob.kind === 'circle' ||
+      ob.kind === 'monster_blob' ||
+      ob.kind === 'monster_puffer' ||
+      ob.kind === 'monster_bat' ||
+      ob.kind === 'monster_kitsune' ||
+      ob.kind === 'monster_jelly' ||
+      ob.kind === 'monster_slime_king' ||
+      ob.kind === 'monster_yeti'
+    ) {
       const dx = px - ob.x;
       const dy = py - ob.y;
       const r = ob.renderR || ob.r;
-      // Decorative wings/horns/ears/nubs stay outside hitbox for fair dodges
-      return Math.hypot(dx, dy) - r * (ob.kind === 'monster_bat' ? 0.92 : 0.96);
+      // Decorative wings/horns/ears/nubs/tentacles stay outside hitbox for fair dodges
+      return Math.hypot(dx, dy) - r * (ob.kind === 'monster_bat' || ob.kind === 'monster_jelly' ? 0.9 : 0.96);
     }
 
     if (ob.kind === 'monster_cyclops') {
@@ -3747,7 +3756,16 @@
         if (ob.rotSpeed) {
           ob.angle = (ob.angle || 0) + ob.rotSpeed * dt;
         }
-        if (ob.kind === 'circle' || ob.kind === 'monster_blob' || ob.kind === 'monster_puffer' || ob.kind === 'monster_bat') {
+        if (
+          ob.kind === 'circle' ||
+          ob.kind === 'monster_blob' ||
+          ob.kind === 'monster_puffer' ||
+          ob.kind === 'monster_bat' ||
+          ob.kind === 'monster_kitsune' ||
+          ob.kind === 'monster_jelly' ||
+          ob.kind === 'monster_slime_king' ||
+          ob.kind === 'monster_yeti'
+        ) {
           ob.pulsePhase = (ob.pulsePhase || 0) + dt * 3.8;
           ob.monsterPhase = (ob.monsterPhase || 0) + dt * 4.6;
           ob.wingPhase = (ob.wingPhase || 0) + dt * 11.5;
@@ -5087,7 +5105,18 @@
         this._renderBatMonster(ctx, ob, pal);
       } else if (ob.kind === 'monster_cyclops') {
         this._renderCyclopsMonster(ctx, ob, pal);
+      } else if (ob.kind === 'monster_kitsune') {
+        this._renderKitsuneMonster(ctx, ob, pal);
+      } else if (ob.kind === 'monster_jelly') {
+        this._renderJellyMonster(ctx, ob, pal);
+      } else if (ob.kind === 'monster_slime_king') {
+        this._renderSlimeKingMonster(ctx, ob, pal);
+      } else if (ob.kind === 'monster_yeti') {
+        this._renderYetiMonster(ctx, ob, pal);
       }
+
+      // Cute Town-Themed Costume worn by every obstacle & monster!
+      this._renderObstacleCostume(ctx, ob, this.activeTown || getTownForLevel(this.currentLevel));
 
       // Cute floating blue sweat drop when obstacle narrowly misses the orb!
       if (ob.expr === 'missed_close') {
@@ -5107,6 +5136,330 @@
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    _renderKitsuneMonster(ctx, ob, pal) {
+      const r = ob.r;
+      const earBob = Math.sin(ob.monsterPhase || 0) * 0.08;
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+
+      // Fluffy pointed fox ears
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(side * r * 0.56, -r * 0.62);
+        ctx.rotate(side * (0.34 + earBob));
+        ctx.fillStyle = pal.fill;
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.28, r * 0.24);
+        ctx.lineTo(0, -r * 0.58);
+        ctx.lineTo(r * 0.28, r * 0.24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fff0f5';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.14, r * 0.16);
+        ctx.lineTo(0, -r * 0.34);
+        ctx.lineTo(r * 0.14, r * 0.16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Soft swishing glowing fox tail behind
+      const tailSway = Math.sin((ob.monsterPhase || 0) * 1.4) * 5;
+      ctx.fillStyle = pal.shine;
+      ctx.beginPath();
+      ctx.ellipse(tailSway, -r * 0.85, r * 0.28, r * 0.44, tailSway * 0.04, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Round fox body with white cheeks
+      ctx.fillStyle = pal.fill;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff8f9';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.36, r * 0.24, r * 0.44, r * 0.34, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.36, r * 0.24, r * 0.44, r * 0.34, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Red sakura mask forehead mark
+      ctx.fillStyle = '#f25c86';
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.52, r * 0.22, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Cute golden bell collar dot
+      ctx.fillStyle = '#ffd15c';
+      ctx.strokeStyle = '#996400';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.78, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      this._renderCuteFace(ctx, 0, 2, ob.faceStyle, pal.eye, r / 25, ob);
+      ctx.restore();
+    }
+
+    _renderJellyMonster(ctx, ob, pal) {
+      const r = ob.renderR || ob.r;
+      const ph = ob.monsterPhase || 0;
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+
+      // Wiggling translucent tentacles underneath
+      ctx.strokeStyle = pal.shade;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      for (let i = -2; i <= 2; i++) {
+        const tx = i * r * 0.32;
+        const wave = Math.sin(ph * 1.6 + i * 1.1) * 5;
+        ctx.beginPath();
+        ctx.moveTo(tx, r * 0.25);
+        ctx.quadraticCurveTo(tx + wave, r * 0.85, tx - wave * 0.6, r * 1.28);
+        ctx.stroke();
+      }
+
+      // Cute scalloped bubble dome
+      ctx.fillStyle = pal.fill;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.08, r, Math.PI, 0, false);
+      ctx.quadraticCurveTo(r * 0.65, r * 0.45, r * 0.3, r * 0.28);
+      ctx.quadraticCurveTo(0, r * 0.48, -r * 0.3, r * 0.28);
+      ctx.quadraticCurveTo(-r * 0.65, r * 0.45, -r, -r * 0.08);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Glossy aqua highlight
+      ctx.fillStyle = pal.shine;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.32, -r * 0.44, r * 0.28, r * 0.14, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.08, r, Math.PI, 0, false);
+      ctx.stroke();
+
+      this._renderCuteFace(ctx, 0, -r * 0.1, ob.faceStyle, pal.eye, r / 26, ob);
+      ctx.restore();
+    }
+
+    _renderSlimeKingMonster(ctx, ob, pal) {
+      const r = ob.renderR || ob.r;
+      const squish = Math.sin((ob.monsterPhase || 0) * 1.2) * 0.07;
+      ctx.save();
+      ctx.scale(1 + squish, 1 - squish);
+      ctx.shadowColor = 'transparent';
+
+      // Bouncy plump slime dome
+      ctx.fillStyle = pal.fill;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.shine;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.32, -r * 0.38, r * 0.3, r * 0.16, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Royal icing ruffle trim around top!
+      ctx.fillStyle = '#ffcb47';
+      ctx.strokeStyle = '#996400';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.42, -r * 0.72);
+      ctx.lineTo(-r * 0.48, -r * 1.15);
+      ctx.lineTo(-r * 0.18, -r * 0.92);
+      ctx.lineTo(0, -r * 1.26);
+      ctx.lineTo(r * 0.18, -r * 0.92);
+      ctx.lineTo(r * 0.48, -r * 1.15);
+      ctx.lineTo(r * 0.42, -r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      this._renderCuteFace(ctx, 0, 3, ob.faceStyle, pal.eye, r / 26, ob);
+      ctx.restore();
+    }
+
+    _renderYetiMonster(ctx, ob, pal) {
+      const r = ob.r;
+      const bounce = Math.sin((ob.monsterPhase || 0) * 1.3) * 0.05;
+      ctx.save();
+      ctx.scale(1 + bounce, 1 - bounce);
+      ctx.shadowColor = 'transparent';
+
+      // Fluffy frosty snow puff tufts around body
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r * 0.84, Math.sin(a) * r * 0.84, r * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Cool pastel yeti face belly
+      ctx.fillStyle = pal.fill;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+      ctx.fill();
+      // Cute icy blue tiny horns
+      ctx.fillStyle = '#c8f0ff';
+      ctx.strokeStyle = '#73b3d9';
+      ctx.lineWidth = 1.5;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(side * r * 0.38, -r * 0.72);
+        ctx.lineTo(side * r * 0.56, -r * 1.12);
+        ctx.lineTo(side * r * 0.16, -r * 0.82);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      this._renderCuteFace(ctx, 0, 2, ob.faceStyle, pal.eye, r / 25, ob);
+      ctx.restore();
+    }
+
+    _renderObstacleCostume(ctx, ob, town) {
+      if (!town || ob.isSpecial) return;
+      // Don't double-hat obstacles that already have a giant royal crown or tiny pills too narrow
+      if (ob.kind === 'monster_slime_king' && town.id === 'heartlight') return;
+      if (ob.kind === 'pill' && ob.w < 44) return;
+
+      const topY = ob.kind === 'pill' || ob.kind === 'diamond' ? -ob.h * 0.5 : ob.kind === 'triangle' ? -ob.r * 0.55 : -(ob.renderR || ob.r);
+      const scale = ob.kind === 'pill' ? Math.min(1, ob.w / 62) : clamp((ob.r || ob.h * 0.5) / 24, 0.72, 1.18);
+
+      ctx.save();
+      ctx.rotate(-(ob.angle || 0)); // Keep hats/blossoms upright even on spinning shapes!
+      ctx.shadowColor = 'transparent';
+      ctx.translate(ob.kind === 'monster_bat' ? 0 : 0, topY + 2);
+      ctx.scale(scale, scale);
+
+      if (town.id === 'peach') {
+        // Cute green leaf sprout!
+        ctx.strokeStyle = '#4e9f5d';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 2);
+        ctx.lineTo(0, -8);
+        ctx.stroke();
+        ctx.fillStyle = '#7de08b';
+        ctx.beginPath();
+        ctx.ellipse(-6, -10, 6.5, 3.6, -0.45, 0, Math.PI * 2);
+        ctx.ellipse(6, -10, 6.5, 3.6, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (town.id === 'sakura') {
+        // 5-petal pink sakura blossom hairpin perched playfully on top-right
+        ctx.translate(10, 2);
+        ctx.fillStyle = '#ff98c0';
+        for (let i = 0; i < 5; i++) {
+          const a = (i * Math.PI * 2) / 5 - Math.PI * 0.5;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 5.2, Math.sin(a) * 5.2, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ffe27a';
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (town.id === 'mint') {
+        // Cute tiny sailor cap with blue ribbon & gold anchor dot
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#4097a8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(0, -5, 13, 6.5, 0, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#3ab0c4';
+        drawRoundedRect(ctx, -13, -5, 26, 4.5, 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffda66';
+        ctx.beginPath();
+        ctx.arc(0, -7, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (town.id === 'candy') {
+        // Cute pastel bow with sprinkles
+        ctx.translate(6, 1);
+        ctx.fillStyle = '#ff72bd';
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(-10, -6); ctx.lineTo(-10, 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.lineTo(10, -6); ctx.lineTo(10, 5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff380';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (town.id === 'honey') {
+        // Cozy woven honey sunhat with amber ribbon
+        ctx.fillStyle = '#ffe394';
+        ctx.strokeStyle = '#c98830';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 17, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -1, 9.5, Math.PI, 0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f28b30';
+        ctx.fillRect(-9, -3.5, 18, 3);
+      } else if (town.id === 'aurora') {
+        // Warm knitted winter beanie with fluffy white pom-pom!
+        ctx.fillStyle = '#6e82e8';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 1, 12.5, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        drawRoundedRect(ctx, -14, -2, 28, 6, 3);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(0, -13, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (town.id === 'heartlight') {
+        // Mini golden royal star crown
+        ctx.fillStyle = '#ffcb47';
+        ctx.strokeStyle = '#855800';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-9, 1);
+        ctx.lineTo(-10, -8);
+        ctx.lineTo(-4, -3);
+        ctx.lineTo(0, -11);
+        ctx.lineTo(4, -3);
+        ctx.lineTo(10, -8);
+        ctx.lineTo(9, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
 
       ctx.restore();

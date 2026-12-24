@@ -108,6 +108,50 @@
     return stage;
   }
 
+  const TOWN_PALETTES = {
+    peach: [PASTEL_PALETTES.peach, PASTEL_PALETTES.butter, PASTEL_PALETTES.mint],
+    sakura: [
+      { fill: '#ffa6c6', shade: '#e878a1', shine: '#ffd9e8', eye: '#6b2841' },
+      { fill: '#e6b8ff', shade: '#c28de0', shine: '#f5e4ff', eye: '#4f286b' },
+      PASTEL_PALETTES.coral,
+    ],
+    mint: [
+      PASTEL_PALETTES.mint,
+      PASTEL_PALETTES.sky,
+      { fill: '#7ce2df', shade: '#48b8b8', shine: '#cbf7f6', eye: '#18595c' },
+    ],
+    candy: [
+      PASTEL_PALETTES.lilac,
+      { fill: '#ff96d5', shade: '#e565b3', shine: '#ffd4f0', eye: '#692550' },
+      PASTEL_PALETTES.sky,
+    ],
+    honey: [
+      PASTEL_PALETTES.butter,
+      { fill: '#ffb35c', shade: '#e0892f', shine: '#ffe2ba', eye: '#6e3f08' },
+      PASTEL_PALETTES.peach,
+    ],
+    aurora: [
+      { fill: '#9cb0ff', shade: '#7388e0', shine: '#d9e2ff', eye: '#2a3775' },
+      { fill: '#79e8d4', shade: '#49bda8', shine: '#ccfaf1', eye: '#16594d' },
+      { fill: '#c8b4ff', shade: '#9b83e0', shine: '#ebe2ff', eye: '#3c2a70' },
+    ],
+    heartlight: [
+      SPECIAL_GOLD,
+      { fill: '#ffa3c4', shade: '#e6739d', shine: '#ffdbe9', eye: '#6b243f' },
+      { fill: '#b8e8ff', shade: '#76c1e8', shine: '#e6f7ff', eye: '#1d4f6e' },
+    ],
+  };
+
+  function getTownIdForLevel(lv) {
+    if (lv >= 900) return 'heartlight';
+    if (lv >= 700) return 'aurora';
+    if (lv >= 500) return 'honey';
+    if (lv >= 300) return 'candy';
+    if (lv >= 150) return 'mint';
+    if (lv >= 50) return 'sakura';
+    return 'peach';
+  }
+
   function getLevelProfile(level) {
     const lv = Math.max(0, Math.min(999, Math.floor(level || 0)));
     let seed = (lv * 2654435761 + 1597334677) >>> 0;
@@ -116,20 +160,36 @@
       return seed / 4294967296;
     };
 
-    const monsterTypes = ['blob_monster', 'puffer_monster', 'bat_monster', 'cyclops_monster'];
+    const townId = getTownIdForLevel(lv);
+    const townMonsters = {
+      peach: ['blob_monster', 'puffer_monster', 'cyclops_monster', 'bat_monster'],
+      sakura: ['kitsune_monster', 'blob_monster', 'bat_monster', 'cyclops_monster'],
+      mint: ['jelly_monster', 'puffer_monster', 'bat_monster', 'blob_monster'],
+      candy: ['slime_king_monster', 'blob_monster', 'cyclops_monster', 'jelly_monster'],
+      honey: ['kitsune_monster', 'puffer_monster', 'bat_monster', 'slime_king_monster'],
+      aurora: ['yeti_monster', 'jelly_monster', 'bat_monster', 'slime_king_monster'],
+      heartlight: ['slime_king_monster', 'kitsune_monster', 'yeti_monster', 'jelly_monster', 'blob_monster', 'bat_monster'],
+    };
+
+    const monsterTypes = townMonsters[townId] || townMonsters.peach;
     const monsterNames = {
       blob_monster: 'Blobs',
       puffer_monster: 'Puffers',
       bat_monster: 'Bats',
       cyclops_monster: 'Cyclops',
+      kitsune_monster: 'Foxes',
+      jelly_monster: 'Jellies',
+      slime_king_monster: 'Royal Slimes',
+      yeti_monster: 'Frost Yetis',
     };
-    // Pick 2 distinct featured monsters for this level
-    const m1 = monsterTypes[lv % monsterTypes.length];
-    let m2 = monsterTypes[Math.floor(rng() * monsterTypes.length)];
-    if (m2 === m1) m2 = monsterTypes[(lv + 1) % monsterTypes.length];
+
+    // Always feature town-signature monster(s) + a distinct level-specific partner!
+    const m1 = monsterTypes[0];
+    const m2 = monsterTypes[1 + (lv % (monsterTypes.length - 1))];
+    const m3 = monsterTypes[(lv + 2) % monsterTypes.length];
 
     const shapePool = ['single_block', 'single_orb', 'single_triangle', 'spinning_diamond', 'gate', 'twin_blocks', 'swaying_pill', 'stagger_pair', 'double_gate', 'diamond_cascade', 'pendulum_pair', 'monster_duo'];
-    const pool = [m1, m1, m2];
+    const pool = [m1, m1, m2, m2, m3];
     const shapeCount = lv === 0 ? 3 : 4 + (lv % 3);
     for (let i = 0; i < shapeCount; i++) {
       const idx = Math.floor(rng() * (lv < 3 ? 6 : shapePool.length));
@@ -138,15 +198,6 @@
     if (lv >= 2) pool.push('gate');
     if (lv >= 5) pool.push('monster_duo');
 
-    const palettes = [
-      [PASTEL_PALETTES.mint, PASTEL_PALETTES.sky, PASTEL_PALETTES.butter],
-      [PASTEL_PALETTES.coral, PASTEL_PALETTES.lilac, PASTEL_PALETTES.peach],
-      [PASTEL_PALETTES.sky, PASTEL_PALETTES.lilac, PASTEL_PALETTES.mint],
-      [PASTEL_PALETTES.peach, PASTEL_PALETTES.butter, PASTEL_PALETTES.coral],
-      [PASTEL_PALETTES.lilac, PASTEL_PALETTES.mint, PASTEL_PALETTES.sky],
-      [PASTEL_PALETTES.coral, PASTEL_PALETTES.mint, PASTEL_PALETTES.butter],
-    ];
-
     // Gentle difficulty scaling from level (keeps Lv.0 super friendly, higher levels livelier!)
     const speedBoost = 1 + Math.min(0.42, lv * 0.008);
     const intervalMult = Math.max(0.76, 1 - Math.min(0.24, lv * 0.0045));
@@ -154,8 +205,9 @@
 
     return {
       level: lv,
+      townId,
       pool,
-      palette: palettes[lv % palettes.length],
+      palette: TOWN_PALETTES[townId] || TOWN_PALETTES.peach,
       featuredLabel: `${monsterNames[m1]} & ${monsterNames[m2]}`,
       speedBoost,
       intervalMult,
@@ -297,6 +349,14 @@
           return this._pufferMonster(speed);
         case 'cyclops_monster':
           return this._cyclopsMonster(speed, stage.id);
+        case 'kitsune_monster':
+          return this._kitsuneMonster(speed, stage.id);
+        case 'jelly_monster':
+          return this._jellyMonster(speed);
+        case 'slime_king_monster':
+          return this._slimeKingMonster(speed);
+        case 'yeti_monster':
+          return this._yetiMonster(speed, stage.id);
         case 'monster_duo':
           return this._monsterDuo(speed, gapW);
         default:
@@ -764,6 +824,112 @@
         ],
         gate: null,
         cooldownMult: 0.96,
+      };
+    }
+
+    _kitsuneMonster(speed, stageId) {
+      const r = rand(23, 27);
+      const x = clamp(this._pickSafeGapX(r * 2 + 24, 34), 60, this.W - 60);
+      const swayAmp = stageId === 'easy' ? 28 : rand(38, 68);
+      return {
+        obstacles: [
+          {
+            kind: 'monster_kitsune',
+            x,
+            baseX: x,
+            y: -r - 22,
+            r,
+            speed: speed * 1.04,
+            color: this._makeColor(),
+            cuteFace: true,
+            faceStyle: 'cheeky',
+            monsterPhase: rand(0, Math.PI * 2),
+            swayAmp: clamp(swayAmp, 0, Math.min(x - 36, this.W - x - 36)),
+            swaySpeed: rand(2.2, 3.0),
+            swayPhase: rand(0, Math.PI * 2),
+          },
+        ],
+        gate: null,
+        cooldownMult: 0.9,
+      };
+    }
+
+    _jellyMonster(speed) {
+      const r = rand(23, 28);
+      const x = clamp(this._pickSafeGapX(r * 2 + 20, 32), 54, this.W - 54);
+      return {
+        obstacles: [
+          {
+            kind: 'monster_jelly',
+            x,
+            baseX: x,
+            y: -r - 24,
+            r,
+            speed: speed * 0.92,
+            color: this._makeColor(),
+            cuteFace: true,
+            faceStyle: 'surprised',
+            monsterPhase: rand(0, Math.PI * 2),
+            pulseAmp: 0.08,
+            pulsePhase: rand(0, Math.PI * 2),
+            swayAmp: rand(18, 42),
+            swaySpeed: rand(1.4, 2.1),
+            swayPhase: rand(0, Math.PI * 2),
+          },
+        ],
+        gate: null,
+        cooldownMult: 0.92,
+      };
+    }
+
+    _slimeKingMonster(speed) {
+      const r = rand(25, 31);
+      const x = clamp(this._pickSafeGapX(r * 2 + 20, 36), 54, this.W - 54);
+      return {
+        obstacles: [
+          {
+            kind: 'monster_slime_king',
+            x,
+            y: -r - 24,
+            r,
+            speed: speed * 0.96,
+            color: this._makeColor(),
+            cuteFace: true,
+            faceStyle: 'wink',
+            monsterPhase: rand(0, Math.PI * 2),
+            pulseAmp: 0.1,
+            pulsePhase: rand(0, Math.PI * 2),
+          },
+        ],
+        gate: null,
+        cooldownMult: 0.94,
+      };
+    }
+
+    _yetiMonster(speed, stageId) {
+      const r = rand(25, 30);
+      const x = clamp(this._pickSafeGapX(r * 2 + 20, 34), 56, this.W - 56);
+      const swayAmp = stageId === 'easy' ? 16 : rand(26, 54);
+      return {
+        obstacles: [
+          {
+            kind: 'monster_yeti',
+            x,
+            baseX: x,
+            y: -r - 22,
+            r,
+            speed: speed * 1.06,
+            color: this._makeColor(),
+            cuteFace: true,
+            faceStyle: 'chompy',
+            monsterPhase: rand(0, Math.PI * 2),
+            swayAmp: clamp(swayAmp, 0, Math.min(x - 38, this.W - x - 38)),
+            swaySpeed: rand(1.8, 2.5),
+            swayPhase: rand(0, Math.PI * 2),
+          },
+        ],
+        gate: null,
+        cooldownMult: 0.92,
       };
     }
 

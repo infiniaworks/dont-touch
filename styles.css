@@ -240,8 +240,113 @@ body.ads-removed .web-ad-bottom {
 
 .hud-left {
   display: flex;
-  justify-content: flex-start;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
   padding-top: 6px;
+}
+
+.level-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+  color: #7c67c9;
+  letter-spacing: 0.03em;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+
+.start-top-left {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.start-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.journey-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(244, 238, 255, 0.9);
+  border: 2px solid #ffffff;
+  color: #7c67c9;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 18px rgba(105, 81, 138, 0.12);
+  pointer-events: auto;
+}
+
+/* ---- Story Card (Prologue Lv.0 & Finale Lv.999) ---- */
+.story-card {
+  max-width: 326px;
+  gap: 12px;
+  text-align: center;
+  background: linear-gradient(180deg, #fffdf9 0%, #fff2f8 100%);
+}
+
+.story-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #7c67c9;
+  background: #f0eaff;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.story-emoji {
+  font-size: 52px;
+  line-height: 1.05;
+  animation: gentleBob 2.4s ease-in-out infinite;
+}
+
+.story-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ink-dark);
+  line-height: 1.1;
+}
+
+.story-text {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  padding: 0 4px;
+}
+
+.story-dots {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.story-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e1d6ee;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.story-dot.active {
+  background: var(--coral);
+  transform: scale(1.25);
 }
 
 .hud-right {

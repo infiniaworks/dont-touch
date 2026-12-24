@@ -6,6 +6,11 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.musicTimer = null;
+      this.musicPlaying = false;
+      this.musicStep = 0;
+      this.musicLevel = 0;
+      this.musicConfig = this._buildLevelMusic(0);
       try {
         this.muted = localStorage.getItem(STORAGE_MUTE_KEY) === '1';
       } catch (_) {
@@ -28,11 +33,15 @@
       if (this.ctx && this.ctx.state === 'running') {
         this.ctx.suspend().catch(() => {});
       }
+      this._clearMusicTimer();
     }
 
     resume() {
       if (this.ctx && this.ctx.state === 'suspended' && !this.muted) {
         this.ctx.resume().catch(() => {});
+      }
+      if (this.musicPlaying && !this.muted && !this.musicTimer) {
+        this._scheduleNextBeat();
       }
     }
 
@@ -48,8 +57,126 @@
       if (!this.muted) {
         this.unlock();
         this.playPop();
+        if (this.musicPlaying && !this.musicTimer) {
+          this._scheduleNextBeat();
+        }
+      } else {
+        this._clearMusicTimer();
       }
       return this.muted;
+    }
+
+    // ---- Unique Procedural Cozy Music per Level (0..999) ----
+
+    _buildLevelMusic(level) {
+      const lv = Math.max(0, Math.min(999, Math.floor(level || 0)));
+      let seed = (lv * 2654435761 + 1013904223) >>> 0;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      const scales = [
+        [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
+        [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99],
+        [246.94, 293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25],
+        [349.23, 392.00, 440.00, 523.25, 587.33, 698.46, 783.99, 880.00],
+        [220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33],
+        [329.63, 369.99, 415.30, 493.88, 554.37, 659.25, 739.99, 830.61],
+      ];
+      const leadTypes = ['sine', 'triangle', 'sine', 'triangle'];
+      const scale = scales[Math.floor(rand() * scales.length)];
+      const leadWave = leadTypes[Math.floor(rand() * leadTypes.length)];
+      const bpm = 96 + Math.floor(rand() * 30) + Math.min(18, Math.floor(lv / 80));
+      const stepMs = Math.round((60000 / bpm) / 2);
+      const melody = [];
+      const bass = [];
+      for (let i = 0; i < 8; i++) {
+        melody.push(i % 2 === 0 || rand() < 0.62 ? Math.floor(rand() * scale.length) : -1);
+        bass.push(i === 0 || i === 4 ? (rand() < 0.5 ? 0 : 2) : -1);
+      }
+      const transpose = 0.92 + rand() * 0.16;
+      return { level: lv, scale, leadWave, stepMs, melody, bass, transpose };
+    }
+
+    _clearMusicTimer() {
+      if (this.musicTimer) {
+        clearTimeout(this.musicTimer);
+        this.musicTimer = null;
+      }
+    }
+
+    startMusic(level = 0) {
+      this.musicLevel = level;
+      this.musicConfig = this._buildLevelMusic(level);
+      this.musicStep = 0;
+      this.musicPlaying = true;
+      this._clearMusicTimer();
+      if (!this.muted && this.ctx && this.ctx.state === 'running') {
+        this._scheduleNextBeat();
+      }
+    }
+
+    setMusicLevel(level) {
+      const lv = Math.max(0, Math.min(999, Math.floor(level || 0)));
+      if (lv === this.musicLevel) return;
+      this.musicLevel = lv;
+      this.musicConfig = this._buildLevelMusic(lv);
+    }
+
+    stopMusic() {
+      this.musicPlaying = false;
+      this._clearMusicTimer();
+    }
+
+    _scheduleNextBeat() {
+      this._clearMusicTimer();
+      if (!this.musicPlaying || this.muted) return;
+      const cfg = this.musicConfig;
+      const step = this.musicStep % cfg.melody.length;
+      if (this.ctx && this.ctx.state === 'running') {
+        const noteIdx = cfg.melody[step];
+        if (noteIdx >= 0) {
+          this._tone({
+            freq: cfg.scale[noteIdx] * cfg.transpose,
+            type: cfg.leadWave,
+            duration: (cfg.stepMs / 1000) * 1.4,
+            gain: 0.032,
+          });
+        }
+        const bassIdx = cfg.bass[step];
+        if (bassIdx >= 0) {
+          this._tone({
+            freq: cfg.scale[bassIdx] * cfg.transpose * 0.5,
+            type: 'sine',
+            duration: (cfg.stepMs / 1000) * 2.6,
+            gain: 0.028,
+          });
+        }
+        if (step === 6 && this.musicStep % 16 === 14) {
+          this._tone({
+            freq: cfg.scale[cfg.scale.length - 1] * cfg.transpose * 2,
+            type: 'sine',
+            duration: 0.22,
+            gain: 0.015,
+          });
+        }
+      }
+      this.musicStep += 1;
+      this.musicTimer = setTimeout(() => this._scheduleNextBeat(), cfg.stepMs);
+    }
+
+    playStoryChime() {
+      this.unlock();
+      [392.0, 493.88, 587.33, 783.99].forEach((n, i) => {
+        this._tone({ freq: n, type: 'sine', duration: 0.22, gain: 0.08, delay: i * 0.09 });
+      });
+    }
+
+    playEndingFanfare() {
+      this.unlock();
+      [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5].forEach((n, i) => {
+        this._tone({ freq: n, type: i >= 5 ? 'triangle' : 'sine', duration: i === 6 ? 0.65 : 0.2, gain: 0.11, delay: i * 0.11 });
+      });
     }
 
     _tone({ freq, endFreq, type = 'sine', duration = 0.12, gain = 0.12, delay = 0 }) {

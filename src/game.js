@@ -18,6 +18,79 @@
   const STORAGE_HISTORY_KEY = 'dont_touch_history_v1';
   const STORAGE_NICKNAME_KEY = 'dont_touch_nickname_v1';
   const STORAGE_ADS_REMOVED_KEY = 'dont_touch_ads_removed_v1';
+  const STORAGE_LEVEL_KEY = 'dont_touch_level_v1';
+  const STORAGE_STORY_SEEN_KEY = 'dont_touch_story_seen_v1';
+  const STORAGE_ENDING_SEEN_KEY = 'dont_touch_ending_seen_v1';
+  const MAX_LEVEL = 999;
+  const POINTS_PER_LEVEL = 10; // Every 10 total points earned advances Pip's journey by +1 Level!
+
+  const SKY_THEMES = [
+    { name: 'Morning Peach', top: '#fff3eb', bottom: '#e7f5ff' },
+    { name: 'Sakura Breeze', top: '#ffeaf2', bottom: '#f5ebff' },
+    { name: 'Mint Meadow', top: '#ebfff4', bottom: '#e6f5ff' },
+    { name: 'Lemon Soda', top: '#fff9df', bottom: '#ffeef5' },
+    { name: 'Lavender Dusk', top: '#efeaff', bottom: '#ffeef6' },
+    { name: 'Cotton Sky', top: '#e4f4ff', bottom: '#f7ecff' },
+    { name: 'Coral Sunset', top: '#ffe8e0', bottom: '#efe5ff' },
+    { name: 'Honey Cloud', top: '#fff2d8', bottom: '#e8f4ff' },
+    { name: 'Ocean Pearl', top: '#e0f8f7', bottom: '#e8efff' },
+    { name: 'Berry Dream', top: '#fce6f4', bottom: '#e4e6ff' },
+    { name: 'Twilight Glow', top: '#e8e2ff', bottom: '#ffe6f0' },
+    { name: 'Apricot Mist', top: '#fff0e2', bottom: '#e6f8f1' },
+  ];
+
+  const INTRO_STORY = [
+    {
+      badge: 'PROLOGUE · LV. 0',
+      emoji: '🫧',
+      title: 'Meet Pip, the Glow-Orb',
+      text: 'Born in the quiet Pastel Sky, Pip carries a tiny starlight bubble-heart that glows brighter the further it flies.',
+    },
+    {
+      badge: 'WHY DON\'T TOUCH?',
+      emoji: '💓',
+      title: 'Too Fragile to Bump!',
+      text: 'Pip\'s shimmer is so delicate that one bump from a cheeky sky-critter pops its light! That\'s why you must never touch them.',
+    },
+    {
+      badge: 'LV. 0 → LV. 999',
+      emoji: '🌟',
+      title: 'Reach the Heartlight Star',
+      text: 'Dodge monsters, grab power-ups, and travel from Lv. 0 all the way to Lv. 999 to help Pip grow strong and share its glow!',
+    },
+  ];
+
+  const ENDING_STORY = [
+    {
+      badge: 'FINALE · LV. 999',
+      emoji: '👑',
+      title: 'You Did It!',
+      text: 'After 999 glowing skies and countless cheeky monsters, Pip finally reached the shimmering Heartlight Star!',
+    },
+    {
+      badge: 'THE SECRET',
+      emoji: '💖',
+      title: 'Pip Wasn\'t Weak',
+      text: 'Every close dodge and gentle journey taught Pip\'s fragile bubble-heart how to shine brave, warm, and unbreakable.',
+    },
+    {
+      badge: 'THANK YOU!',
+      emoji: '✨',
+      title: 'Guardian of the Sky',
+      text: 'Pip now wears a golden star crown and lights the Pastel Sky forever. Keep playing Endless Mode to guard the skies!',
+    },
+  ];
+
+  const MILESTONE_LINES = {
+    10: 'Lv. 10 — Pip feels your kindness!',
+    25: 'Lv. 25 — The breeze hums a new song!',
+    50: 'Lv. 50 — Pip\'s bubble-heart shines warmer!',
+    100: 'Lv. 100 — The clouds remember your glow!',
+    250: 'Lv. 250 — Halfway to the silver moon!',
+    500: 'Lv. 500 — Halfway home, little Pip!',
+    750: 'Lv. 750 — Starlight calls ahead!',
+    900: 'Lv. 900 — The Heartlight Star is in sight!',
+  };
   const MAX_HISTORY_ENTRIES = 20;
 
   // Website Stripe checkout config (Android always uses Google Play Billing "remove_ads_coffee").
@@ -185,6 +258,18 @@
       this.stagePill = document.getElementById('stagePill');
       this.stageDot = document.getElementById('stageDot');
       this.stageLabel = document.getElementById('stageLabel');
+      this.levelValueEl = document.getElementById('levelValue');
+      this.startLevelValue = document.getElementById('startLevelValue');
+      this.storyBtnStart = document.getElementById('storyBtnStart');
+      this.storyOverlay = document.getElementById('storyOverlay');
+      this.storyBadge = document.getElementById('storyBadge');
+      this.storyEmoji = document.getElementById('storyEmoji');
+      this.storyTitle = document.getElementById('storyTitle');
+      this.storyText = document.getElementById('storyText');
+      this.storyDots = document.getElementById('storyDots');
+      this.storyNextBtn = document.getElementById('storyNextBtn');
+      this.storyNextLabel = document.getElementById('storyNextLabel');
+      this.storySkipBtn = document.getElementById('storySkipBtn');
       this.stageToast = document.getElementById('stageToast');
       this.dragHint = document.getElementById('dragHint');
 
@@ -316,6 +401,14 @@
       this.newBestAchieved = false;
 
       // Sky color interpolation
+      this.journeyXp = this._loadJourneyXp();
+      this.currentLevel = this._levelFromXp(this.journeyXp);
+      this.runBaseXp = this.journeyXp;
+      this.storySeen = this._loadFlag(STORAGE_STORY_SEEN_KEY);
+      this.endingSeen = this._loadFlag(STORAGE_ENDING_SEEN_KEY);
+      this.activeStory = null;
+      this.currentThemeIdx = 0;
+      this.activeTheme = SKY_THEMES[0];
       this.skyTopRgb = hexToRgb(STAGES[0].skyTop);
       this.skyBottomRgb = hexToRgb(STAGES[0].skyBottom);
 
@@ -482,6 +575,117 @@
       try {
         localStorage.setItem(STORAGE_BEST_KEY, String(score));
       } catch (_) {}
+    }
+
+    _loadJourneyXp() {
+      try {
+        const val = parseInt(localStorage.getItem(STORAGE_LEVEL_KEY), 10);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    _saveJourneyXp(xp) {
+      try {
+        localStorage.setItem(STORAGE_LEVEL_KEY, String(Math.max(0, Math.floor(xp))));
+      } catch (_) {}
+    }
+
+    _loadFlag(key) {
+      try {
+        return localStorage.getItem(key) === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    _saveFlag(key, val) {
+      try {
+        localStorage.setItem(key, val ? '1' : '0');
+      } catch (_) {}
+    }
+
+    _levelFromXp(xp) {
+      return Math.min(MAX_LEVEL, Math.floor(Math.max(0, xp) / POINTS_PER_LEVEL));
+    }
+
+    _pickRandomTheme() {
+      if (SKY_THEMES.length <= 1) return;
+      let idx = Math.floor(Math.random() * SKY_THEMES.length);
+      if (idx === this.currentThemeIdx) {
+        idx = (idx + 1 + Math.floor(Math.random() * (SKY_THEMES.length - 1))) % SKY_THEMES.length;
+      }
+      this.currentThemeIdx = idx;
+      this.activeTheme = SKY_THEMES[idx];
+    }
+
+    _syncLevelUI() {
+      if (this.levelValueEl) this.levelValueEl.textContent = String(this.currentLevel);
+      if (this.startLevelValue) this.startLevelValue.textContent = String(this.currentLevel);
+    }
+
+    _openStory(mode, startAfter = false) {
+      const pages = mode === 'ending' ? ENDING_STORY : INTRO_STORY;
+      this.activeStory = { mode, pages, idx: 0, startAfter };
+      this._renderStoryPage();
+      this.storyOverlay.classList.remove('hidden');
+      if (mode === 'ending') {
+        audio.playEndingFanfare();
+      } else {
+        audio.playStoryChime();
+      }
+    }
+
+    _renderStoryPage() {
+      const s = this.activeStory;
+      if (!s) return;
+      const page = s.pages[s.idx];
+      this.storyBadge.textContent = page.badge;
+      this.storyEmoji.textContent = page.emoji;
+      this.storyTitle.textContent = page.title;
+      this.storyText.textContent = page.text;
+      this.storyDots.innerHTML = s.pages
+        .map((_, i) => `<span class="story-dot${i === s.idx ? ' active' : ''}"></span>`)
+        .join('');
+      const isLast = s.idx >= s.pages.length - 1;
+      this.storyNextLabel.textContent = isLast
+        ? s.mode === 'ending'
+          ? 'PLAY ENDLESS'
+          : 'START LV. 0'
+        : 'NEXT';
+      this.storySkipBtn.classList.toggle('hidden', isLast);
+    }
+
+    _advanceStory() {
+      const s = this.activeStory;
+      if (!s) return;
+      audio.playPop();
+      if (s.idx < s.pages.length - 1) {
+        s.idx += 1;
+        this._renderStoryPage();
+        return;
+      }
+      this._closeStory(true);
+    }
+
+    _closeStory() {
+      const s = this.activeStory;
+      this.activeStory = null;
+      this.storyOverlay.classList.add('hidden');
+      if (!s) return;
+      if (s.mode === 'intro') {
+        this.storySeen = true;
+        this._saveFlag(STORAGE_STORY_SEEN_KEY, true);
+        if (s.startAfter) {
+          audio.playStart();
+          this.startGame();
+        }
+      } else if (s.mode === 'ending') {
+        this.endingSeen = true;
+        this._saveFlag(STORAGE_ENDING_SEEN_KEY, true);
+        this.goToMenu();
+      }
     }
 
     _loadHistory() {
@@ -879,6 +1083,7 @@
       // Keep exact score/time/bonus unchanged — ZERO points added for watching an ad!
       this.gameOverOverlay.classList.add('hidden');
       this.hud.classList.remove('hidden');
+      audio.startMusic(this.currentLevel);
       audio.playPowerUp();
       triggerHaptic('bonus');
       this._spawnBurst(this.orb.x, this.orb.y, ['#7be6bc', '#ffffff', '#ffda66'], 18, 60, 190, 'star');
@@ -1055,9 +1260,34 @@
 
       this.playBtn.addEventListener('click', () => {
         triggerHaptic('tap');
+        if (!this.storySeen) {
+          this._openStory('intro', true);
+          return;
+        }
         audio.playStart();
         this.startGame();
       });
+
+      if (this.storyBtnStart) {
+        this.storyBtnStart.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this._openStory(this.currentLevel >= MAX_LEVEL ? 'ending' : 'intro', false);
+        });
+      }
+
+      if (this.storyNextBtn) {
+        this.storyNextBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this._advanceStory();
+        });
+      }
+
+      if (this.storySkipBtn) {
+        this.storySkipBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this._closeStory();
+        });
+      }
 
       this.restartBtn.addEventListener('click', () => {
         triggerHaptic('tap');
@@ -1326,6 +1556,7 @@
       this.startBestValue.textContent = String(this.bestScore);
       this.bestMiniEl.textContent = String(this.bestScore);
       this.startBestBadge.classList.toggle('hidden', this.bestScore <= 0);
+      this._syncLevelUI();
     }
 
     startGame() {
@@ -1373,9 +1604,14 @@
       this.orb.trail = [];
       this.orb.auraFlash = 0;
 
-      // Reset sky to soft Easy palette
-      this.skyTopRgb = hexToRgb(STAGES[0].skyTop);
-      this.skyBottomRgb = hexToRgb(STAGES[0].skyBottom);
+      // Pick a fresh cozy random sky theme & unique level music for this run!
+      this.runBaseXp = this.journeyXp;
+      this.currentLevel = this._levelFromXp(this.journeyXp);
+      this._pickRandomTheme();
+      this.skyTopRgb = hexToRgb(this.activeTheme.top);
+      this.skyBottomRgb = hexToRgb(this.activeTheme.bottom);
+      this._syncLevelUI();
+      audio.startMusic(this.currentLevel);
 
       this.stageLabel.textContent = STAGES[0].label;
       this.stageDot.style.backgroundColor = STAGES[0].dotColor;
@@ -1427,6 +1663,7 @@
       this.stageToast.classList.remove('show');
       this.startOverlay.classList.remove('hidden');
       this._syncStartBestUI();
+      audio.stopMusic();
       audio.resume();
     }
 
@@ -1447,6 +1684,10 @@
     }
 
     handleBackPress() {
+      if (this.storyOverlay && !this.storyOverlay.classList.contains('hidden')) {
+        this._closeStory();
+        return true;
+      }
       if (!this.rewardAdOverlay.classList.contains('hidden')) {
         this._closeRewardAdOverlay();
         return true;
@@ -1478,6 +1719,39 @@
       if (score === this.lastDisplayedScore && !isBonus) return;
       this.lastDisplayedScore = score;
       this.scoreEl.textContent = String(score);
+
+      // Advance persistent Journey Level (Lv. 0 -> Lv. 999), change sky & music on every level-up!
+      const newXp = Math.max(this.journeyXp, this.runBaseXp + score);
+      if (newXp > this.journeyXp) {
+        this.journeyXp = newXp;
+        this._saveJourneyXp(this.journeyXp);
+        const newLv = this._levelFromXp(this.journeyXp);
+        if (newLv > this.currentLevel) {
+          this.currentLevel = newLv;
+          this._syncLevelUI();
+          this._pickRandomTheme();
+          audio.setMusicLevel(newLv);
+          const milestone = MILESTONE_LINES[newLv];
+          if (milestone) {
+            this.stageToast.textContent = milestone;
+            this.stageToast.style.color = '#7c67c9';
+            this.stageToast.classList.add('show');
+            this.toastTimer = 2.6;
+          } else {
+            this.stageToast.textContent = `Lv. ${newLv} · ${this.activeTheme.name}`;
+            this.stageToast.style.color = '#7c67c9';
+            this.stageToast.classList.add('show');
+            this.toastTimer = 1.25;
+          }
+          if (newLv >= MAX_LEVEL && !this.endingSeen) {
+            this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 28, 80, 250, 'star');
+            this.state = 'paused';
+            this.pointerActive = false;
+            audio.stopMusic();
+            this._openStory('ending', false);
+          }
+        }
+      }
 
       // Gentle pop animation
       this.scoreEl.classList.remove('pop', 'bonus-pop');
@@ -1558,6 +1832,7 @@
       );
 
       audio.playHit();
+      audio.stopMusic();
       triggerHaptic('hit');
 
       if (this.totalScore > this.bestScore) {
@@ -1641,9 +1916,9 @@
         }
       }
 
-      // Smoothly morph sky palette
-      const targetTop = hexToRgb(stage.skyTop);
-      const targetBot = hexToRgb(stage.skyBottom);
+      // Smoothly morph sky palette to the active level's random sky theme
+      const targetTop = hexToRgb(this.activeTheme ? this.activeTheme.top : stage.skyTop);
+      const targetBot = hexToRgb(this.activeTheme ? this.activeTheme.bottom : stage.skyBottom);
       const colorRate = 1 - Math.exp(-1.8 * dt);
       this.skyTopRgb.r = lerp(this.skyTopRgb.r, targetTop.r, colorRate);
       this.skyTopRgb.g = lerp(this.skyTopRgb.g, targetTop.g, colorRate);
@@ -3481,6 +3756,26 @@
         ctx.beginPath();
         ctx.arc(fx, 2.5, isRainbow ? 3.8 : 2.6, 0.2, Math.PI - 0.2);
         ctx.stroke();
+      }
+
+      // Cute golden crown on Pip once Lv. 999 Journey is completed!
+      if (this.currentLevel >= MAX_LEVEL && !o.shocked) {
+        ctx.save();
+        ctx.fillStyle = '#ffcb47';
+        ctx.strokeStyle = '#fff9df';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-9, -o.radius - 1);
+        ctx.lineTo(-10, -o.radius - 10);
+        ctx.lineTo(-4, -o.radius - 5);
+        ctx.lineTo(0, -o.radius - 12);
+        ctx.lineTo(4, -o.radius - 5);
+        ctx.lineTo(10, -o.radius - 10);
+        ctx.lineTo(9, -o.radius - 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.restore();

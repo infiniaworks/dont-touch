@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=1.6.0" />
+  <link rel="stylesheet" href="styles.css?v=1.7.0" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -50,6 +50,7 @@
             <span class="stage-dot" id="stageDot"></span>
             <span id="stageLabel">Easy</span>
           </div>
+          <div class="level-pill" id="levelPill">Lv. <span id="levelValue">0</span></div>
         </div>
 
         <div class="score-wrap">
@@ -88,12 +89,19 @@
 
       <!-- Start Screen Overlay -->
       <section class="overlay overlay-start" id="startOverlay" aria-label="Start menu">
-        <button class="icon-btn overlay-board" id="boardBtnStart" type="button" aria-label="Leaderboard history" title="Best Runs">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 4h10v4a5 5 0 0 1-10 0V4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
-            <path d="M7 6H4v1.5A2.5 2.5 0 0 0 6.5 10H7M17 6h3v1.5A2.5 2.5 0 0 1 17.5 10H17M12 13v4M8.5 20h7M10 17h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
-          </svg>
-        </button>
+        <div class="start-top-left">
+          <button class="icon-btn" id="boardBtnStart" type="button" aria-label="Leaderboard history" title="Best Runs">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 4h10v4a5 5 0 0 1-10 0V4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+              <path d="M7 6H4v1.5A2.5 2.5 0 0 0 6.5 10H7M17 6h3v1.5A2.5 2.5 0 0 1 17.5 10H17M12 13v4M8.5 20h7M10 17h4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="storyBtnStart" type="button" aria-label="Read story" title="Story">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H11v15H6.5A2.5 2.5 0 0 0 4 21.5V6.5zM20 6.5A2.5 2.5 0 0 0 17.5 4H13v15h4.5a2.5 2.5 0 0 1 2.5 2.5V6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
 
         <button class="icon-btn overlay-mute" id="muteBtnStart" type="button" aria-label="Toggle sound" title="Sound">
           <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
@@ -112,9 +120,14 @@
         </div>
 
         <div class="start-actions">
-          <div class="best-badge" id="startBestBadge">
-            <span class="crown-icon" aria-hidden="true">★</span>
-            <span>BEST <strong id="startBestValue">0</strong></span>
+          <div class="start-badges">
+            <div class="best-badge" id="startBestBadge">
+              <span class="crown-icon" aria-hidden="true">★</span>
+              <span>BEST <strong id="startBestValue">0</strong></span>
+            </div>
+            <div class="journey-badge" id="startLevelBadge">
+              <span>Lv. <strong id="startLevelValue">0</strong> / 999</span>
+            </div>
           </div>
 
           <button class="primary-btn" id="playBtn" type="button">
@@ -127,6 +140,21 @@
           </button>
 
           <p class="start-tip">Touch &amp; drag anywhere to move</p>
+        </div>
+      </section>
+
+      <!-- Lead Story / Ending Story Overlay -->
+      <section class="overlay overlay-pause hidden" id="storyOverlay" aria-label="Pip's Story">
+        <div class="result-card story-card">
+          <div class="story-badge" id="storyBadge">PROLOGUE · LV. 0</div>
+          <div class="story-emoji" id="storyEmoji" aria-hidden="true">🫧</div>
+          <div class="story-title" id="storyTitle">Meet Pip!</div>
+          <p class="story-text" id="storyText">Long ago in the Pastel Sky, a tiny starlight spirit named Pip was born with a delicate glowing bubble-heart.</p>
+          <div class="story-dots" id="storyDots" aria-hidden="true"></div>
+          <button class="primary-btn btn-again" id="storyNextBtn" type="button">
+            <span id="storyNextLabel">NEXT</span>
+          </button>
+          <button class="text-link-btn" id="storySkipBtn" type="button">Skip story</button>
         </div>
       </section>
 
@@ -328,10 +356,10 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=1.6.0"></script>
-  <script src="src/patterns.js?v=1.6.0"></script>
-  <script src="src/leaderboard.js?v=1.6.0"></script>
-  <script src="src/game.js?v=1.6.0"></script>
+  <script src="src/audio.js?v=1.7.0"></script>
+  <script src="src/patterns.js?v=1.7.0"></script>
+  <script src="src/leaderboard.js?v=1.7.0"></script>
+  <script src="src/game.js?v=1.7.0"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

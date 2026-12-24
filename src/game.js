@@ -95,6 +95,116 @@
     750: 'Lv. 750 — Starlight calls ahead!',
     900: 'Lv. 900 — The Heartlight Star is in sight!',
   };
+
+  // 7 distinct illustrated Floating Town Realms across Lv. 0 → Lv. 999
+  const MAP_TOWNS = [
+    {
+      id: 'peach',
+      name: 'Peach Meadow',
+      min: 0,
+      max: 49,
+      skyTop: '#ffefe6',
+      skyBot: '#dff1ff',
+      islandTop: '#a8e3a8',
+      islandRim: '#76c27e',
+      accent: '#ff8da6',
+      pathCol: '#ffffff',
+      icon: '🏡',
+    },
+    {
+      id: 'sakura',
+      name: 'Sakura Village',
+      min: 50,
+      max: 149,
+      skyTop: '#ffe4ef',
+      skyBot: '#f3e7ff',
+      islandTop: '#b7e6b8',
+      islandRim: '#f49ebe',
+      accent: '#ff77a8',
+      pathCol: '#fff5fa',
+      icon: '🌸',
+    },
+    {
+      id: 'mint',
+      name: 'Mint Harbor',
+      min: 150,
+      max: 299,
+      skyTop: '#d7f9f1',
+      skyBot: '#dff0ff',
+      islandTop: '#9de5d5',
+      islandRim: '#58c0ad',
+      accent: '#3ab8c4',
+      pathCol: '#f2ffff',
+      icon: '⛵',
+    },
+    {
+      id: 'candy',
+      name: 'Candy Citadel',
+      min: 300,
+      max: 499,
+      skyTop: '#efe2ff',
+      skyBot: '#ffe6f2',
+      islandTop: '#d6c6ff',
+      islandRim: '#a98ef5',
+      accent: '#ff78c4',
+      pathCol: '#fff9ff',
+      icon: '🏰',
+    },
+    {
+      id: 'honey',
+      name: 'Honey Clouds',
+      min: 500,
+      max: 699,
+      skyTop: '#fff3ce',
+      skyBot: '#ffe4e1',
+      islandTop: '#ffe29c',
+      islandRim: '#e9ad49',
+      accent: '#ff9b42',
+      pathCol: '#fffdf3',
+      icon: '🎈',
+    },
+    {
+      id: 'aurora',
+      name: 'Aurora Spire',
+      min: 700,
+      max: 899,
+      skyTop: '#d5dbff',
+      skyBot: '#e8e0ff',
+      islandTop: '#b9c9ff',
+      islandRim: '#7e93eb',
+      accent: '#5be2d1',
+      pathCol: '#f3f7ff',
+      icon: '🔮',
+    },
+    {
+      id: 'heartlight',
+      name: 'Heartlight Castle',
+      min: 900,
+      max: 999,
+      skyTop: '#fff5d9',
+      skyBot: '#ffe6f4',
+      islandTop: '#ffe9b2',
+      islandRim: '#f3be53',
+      accent: '#ffca44',
+      pathCol: '#ffffff',
+      icon: '👑',
+    },
+  ];
+
+  function getTownForLevel(lv) {
+    for (let i = MAP_TOWNS.length - 1; i >= 0; i--) {
+      if (lv >= MAP_TOWNS[i].min) return MAP_TOWNS[i];
+    }
+    return MAP_TOWNS[0];
+  }
+
+  function lerpColorRgb(c1, c2, t) {
+    return {
+      r: lerp(c1.r, c2.r, t),
+      g: lerp(c1.g, c2.g, t),
+      b: lerp(c1.b, c2.b, t),
+    };
+  }
   const MAX_HISTORY_ENTRIES = 20;
 
   // Website Stripe checkout config (Android always uses Google Play Billing "remove_ads_coffee").
@@ -285,6 +395,11 @@
 
       this.startLevelBadge = document.getElementById('startLevelBadge');
       this.levelSelectOverlay = document.getElementById('levelSelectOverlay');
+      this.worldMapCanvas = document.getElementById('worldMapCanvas');
+      this.worldMapCtx = this.worldMapCanvas ? this.worldMapCanvas.getContext('2d') : null;
+      this.mapTownTitle = document.getElementById('mapTownTitle');
+      this.mapPlayBtnLabel = document.getElementById('mapPlayBtnLabel');
+      this.mapJumpMaxBtn = document.getElementById('mapJumpMaxBtn');
       this.closeLevelSelectBtn = document.getElementById('closeLevelSelectBtn');
       this.levelSelectDoneBtn = document.getElementById('levelSelectDoneBtn');
       this.levelMaxHint = document.getElementById('levelMaxHint');
@@ -507,6 +622,56 @@
       this.clouds = this._createClouds();
       this.twinkles = this._createTwinkles();
 
+      // Full-screen Cloud Sky World Map camera & town nodes
+      this.map = {
+        open: false,
+        width: 400,
+        height: 760,
+        dpr: 1,
+        camY: 0,
+        targetCamY: 0,
+        velY: 0,
+        minCamY: -1000,
+        maxCamY: 0,
+        dragging: false,
+        pointerId: null,
+        dragStartX: 0,
+        dragStartY: 0,
+        lastY: 0,
+        lastMoveTime: 0,
+        moved: false,
+        nodes: [],
+        nodeStepY: 96,
+        previewLv: this.selectedStartLevel,
+        pipX: 200,
+        pipY: 0,
+        pipTargetX: 200,
+        pipTargetY: 0,
+        pipHop: 0,
+        pipHopFrom: { x: 200, y: 0 },
+        pipHopActive: false,
+        activeTownId: 'peach',
+        lastLockShakeLv: -1,
+        lastLockShakeTimer: 0,
+        clouds: Array.from({ length: 16 }, (_, i) => ({
+          x: Math.random() * 440 - 20,
+          y: Math.random() * 900,
+          w: 74 + Math.random() * 76,
+          h: 26 + Math.random() * 20,
+          speed: 7 + Math.random() * 14,
+          depth: i % 3 === 0 ? 0.35 : 0.65,
+          alpha: i % 3 === 0 ? 0.42 : 0.72,
+        })),
+        ambient: Array.from({ length: 24 }, () => ({
+          x: Math.random(),
+          y: Math.random(),
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.4 + Math.random() * 0.9,
+          size: 3 + Math.random() * 4,
+        })),
+        pops: [],
+      };
+
       this._bindEvents();
       this._handleResize();
       this._syncMuteUI();
@@ -707,8 +872,149 @@
       this.startGame();
     }
 
+    _buildWorldMapNodes() {
+      const m = this.map;
+      const maxLv = Math.max(0, this.maxReachedLevel);
+      const stepY = m.nodeStepY;
+      const W = Math.max(280, m.width);
+      const centerX = W * 0.5;
+      const swing = Math.min(108, W * 0.27);
+
+      const levelSet = new Set();
+      for (let lv = 0; lv <= MAX_LEVEL; lv += CHECKPOINT_INTERVAL) {
+        levelSet.add(lv);
+      }
+      levelSet.add(MAX_LEVEL);
+      if (maxLv > 0) levelSet.add(maxLv);
+      if (this.selectedStartLevel >= 0 && this.selectedStartLevel <= MAX_LEVEL) {
+        levelSet.add(this.selectedStartLevel);
+      }
+      if (m.previewLv >= 0 && m.previewLv <= MAX_LEVEL) {
+        levelSet.add(m.previewLv);
+      }
+
+      const sorted = Array.from(levelSet).sort((a, b) => a - b);
+      const nodes = [];
+      let y = 0;
+      const swayOffsets = [0, 0.72, 0.96, 0.35, -0.58, -0.95, -0.45, 0.2];
+
+      for (let i = 0; i < sorted.length; i++) {
+        const lv = sorted[i];
+        const town = getTownForLevel(lv);
+        const isTownStart = MAP_TOWNS.some((t) => t.min === lv);
+        if (i > 0) {
+          y -= stepY + (isTownStart ? 42 : 0);
+        }
+        const x = isTownStart
+          ? centerX
+          : centerX + swayOffsets[i % swayOffsets.length] * swing;
+        const unlocked = lv <= maxLv;
+        const isCheckpoint = lv % CHECKPOINT_INTERVAL === 0 || lv === MAX_LEVEL;
+        const isCurrentMax = lv === maxLv && maxLv > 0;
+        const prof = getLevelProfile(lv);
+        nodes.push({
+          lv,
+          x,
+          y,
+          town,
+          isTownStart,
+          unlocked,
+          isCheckpoint,
+          isCurrentMax,
+          isFinale: lv === MAX_LEVEL,
+          label: lv === MAX_LEVEL ? 'Heartlight Star' : prof.featuredLabel,
+        });
+      }
+
+      m.nodes = nodes;
+      const topY = nodes.length ? nodes[nodes.length - 1].y : 0;
+      m.minCamY = topY - 120;
+      m.maxCamY = 90;
+    }
+
+    _resizeWorldMap() {
+      if (!this.worldMapCanvas || !this.levelSelectOverlay) return;
+      const rect = this.levelSelectOverlay.getBoundingClientRect();
+      const w = Math.max(240, rect.width || this.arenaFrame.clientWidth || 400);
+      const h = Math.max(360, rect.height || this.arenaFrame.clientHeight || 720);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.map.width = w;
+      this.map.height = h;
+      this.map.dpr = dpr;
+      this.worldMapCanvas.width = Math.round(w * dpr);
+      this.worldMapCanvas.height = Math.round(h * dpr);
+      if (this.map.open) {
+        const keepLv = this.map.previewLv;
+        this._buildWorldMapNodes();
+        this._focusMapOnLevel(keepLv, true, false);
+      }
+    }
+
+    _nodeForLevel(lv) {
+      const nodes = this.map.nodes;
+      if (!nodes.length) return null;
+      let exact = nodes.find((n) => n.lv === lv);
+      if (exact) return exact;
+      let best = nodes[0];
+      let bestDiff = Math.abs(nodes[0].lv - lv);
+      for (let i = 1; i < nodes.length; i++) {
+        const d = Math.abs(nodes[i].lv - lv);
+        if (d < bestDiff) {
+          best = nodes[i];
+          bestDiff = d;
+        }
+      }
+      return best;
+    }
+
+    _syncMapSelectionUI(lv) {
+      const maxLv = Math.max(0, this.maxReachedLevel);
+      const clamped = clamp(Math.floor(Number(lv) || 0), 0, maxLv);
+      this.map.previewLv = clamped;
+      if (this.levelPickInput && document.activeElement !== this.levelPickInput) {
+        this.levelPickInput.value = String(clamped);
+      }
+      if (this.levelPickSlider) this.levelPickSlider.value = String(clamped);
+      if (this.mapPlayBtnLabel) this.mapPlayBtnLabel.textContent = `PLAY LV. ${clamped}`;
+      if (this.levelMaxHint) this.levelMaxHint.textContent = String(maxLv);
+      if (this.presetStartCp) this.presetStartCp.textContent = `Cp ${this.checkpointLevel}`;
+      if (this.presetStartMax) this.presetStartMax.textContent = `Max ${maxLv}`;
+    }
+
+    _focusMapOnLevel(lv, instant = false, hopPip = false) {
+      const m = this.map;
+      const node = this._nodeForLevel(lv);
+      if (!node) return;
+      const desiredCamY = clamp(node.y, m.minCamY, m.maxCamY);
+      m.targetCamY = desiredCamY;
+      m.velY = 0;
+      if (instant) {
+        m.camY = desiredCamY;
+        m.pipX = node.x;
+        m.pipY = node.y;
+        m.pipTargetX = node.x;
+        m.pipTargetY = node.y;
+        m.pipHopActive = false;
+      } else if (hopPip) {
+        m.pipHopFrom = { x: m.pipX, y: m.pipY };
+        m.pipTargetX = node.x;
+        m.pipTargetY = node.y;
+        m.pipHop = 0;
+        m.pipHopActive = true;
+      }
+      const town = getTownForLevel(lv);
+      m.activeTownId = town.id;
+      if (this.mapTownTitle) {
+        this.mapTownTitle.textContent = `${town.icon} ${town.name}`;
+      }
+    }
+
+    _spawnMapPop(x, y, text, color = '#493b5c') {
+      this.map.pops.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
+    }
+
     openLevelSelect() {
-      if (!this.levelGrid) return;
+      if (!this.levelSelectOverlay) return;
       const maxLv = Math.max(0, this.maxReachedLevel);
       if (this.levelMaxHint) this.levelMaxHint.textContent = String(maxLv);
       if (this.levelPickInput) {
@@ -720,79 +1026,605 @@
         this.levelPickSlider.value = String(clamp(this.selectedStartLevel, 0, maxLv));
         this.levelPickSlider.disabled = maxLv === 0;
       }
-      if (this.presetStartCp) this.presetStartCp.textContent = `Cp. ${this.checkpointLevel}`;
-      if (this.presetStartMax) this.presetStartMax.textContent = `Max Lv. ${maxLv}`;
+      if (this.presetStartCp) this.presetStartCp.textContent = `Cp ${this.checkpointLevel}`;
+      if (this.presetStartMax) this.presetStartMax.textContent = `Max ${maxLv}`;
 
-      const levels = [];
-      for (let lv = 0; lv <= this.checkpointLevel; lv += CHECKPOINT_INTERVAL) {
-        levels.push(lv);
-      }
-      if (maxLv > 0 && levels[levels.length - 1] !== maxLv) {
-        levels.push(maxLv);
-      }
-      if (!levels.length) levels.push(0);
-
-      // Show next locked checkpoint ahead so the map feels like a living journey
-      const nextLocked = maxLv < MAX_LEVEL ? this._nextCheckpointAfter(maxLv) : null;
-      const pattern = [0, 1, 2, 1];
-
-      let html = levels
-        .map((lv, idx) => {
-          const prof = getLevelProfile(lv);
-          const isSel = lv === this.selectedStartLevel;
-          const pos = pattern[idx % pattern.length];
-          const badge = lv === MAX_LEVEL ? '👑' : lv % CHECKPOINT_INTERVAL === 0 ? '🚩' : '⭐';
-          return `
-            <div class="map-node-row pos-${pos}">
-              <button class="map-node${isSel ? ' is-selected' : ''}" type="button" data-lv="${lv}">
-                <span class="map-node-badge">${badge}</span>
-                <span class="map-node-text">
-                  <span class="map-node-num">Lv. ${lv}</span>
-                  <span class="map-node-sub">${prof.featuredLabel}</span>
-                </span>
-              </button>
-            </div>
-          `;
-        })
-        .join('');
-
-      if (nextLocked !== null) {
-        const pos = pattern[levels.length % pattern.length];
-        html += `
-          <div class="map-node-row pos-${pos}">
-            <button class="map-node is-locked" type="button" disabled>
-              <span class="map-node-badge">🔒</span>
-              <span class="map-node-text">
-                <span class="map-node-num">Lv. ${nextLocked}</span>
-                <span class="map-node-sub">Next Checkpoint</span>
-              </span>
-            </button>
-          </div>
-        `;
-      }
-
-      this.levelGrid.innerHTML = html;
-
-      this.levelGrid.querySelectorAll('.map-node[data-lv]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const picked = parseInt(btn.getAttribute('data-lv'), 10);
-          if (!Number.isFinite(picked)) return;
-          triggerHaptic('tap');
-          audio.playPop();
-          this._chooseAndStartLevel(picked);
-        });
-      });
-
+      this.map.open = true;
+      this.map.pops = [];
+      this.map.previewLv = clamp(this.selectedStartLevel, 0, maxLv);
       this.levelSelectOverlay.classList.remove('hidden');
-      // Auto-scroll to show the currently selected / latest unlocked node
-      requestAnimationFrame(() => {
-        const sel = this.levelGrid.querySelector('.map-node.is-selected');
-        if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'center', behavior: 'instant' });
-      });
+      this._resizeWorldMap();
+      this._buildWorldMapNodes();
+      this._syncMapSelectionUI(this.map.previewLv);
+      this._focusMapOnLevel(this.map.previewLv, true, false);
+      this._renderWorldMap();
     }
 
     closeLevelSelect() {
+      this.map.open = false;
+      this.map.dragging = false;
+      this.map.velY = 0;
       if (this.levelSelectOverlay) this.levelSelectOverlay.classList.add('hidden');
+    }
+
+    _getMapCameraScreenY(worldY) {
+      // Shift focal point slightly upward so the bottom dock never covers the selected island
+      return this.map.height * 0.44 + (worldY - this.map.camY);
+    }
+
+    _worldMapNodeAtPoint(clientX, clientY) {
+      if (!this.worldMapCanvas) return null;
+      const rect = this.worldMapCanvas.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      let hit = null;
+      let hitDist = 48;
+      for (let i = 0; i < this.map.nodes.length; i++) {
+        const n = this.map.nodes[i];
+        const sy = this._getMapCameraScreenY(n.y);
+        if (sy < -60 || sy > this.map.height + 60) continue;
+        const d = Math.hypot(px - n.x, py - sy);
+        if (d < hitDist) {
+          hitDist = d;
+          hit = n;
+        }
+      }
+      return hit;
+    }
+
+    _updateWorldMap(dt) {
+      const m = this.map;
+      if (!m.open) return;
+
+      // Drifting clouds inside the map sky
+      for (let i = 0; i < m.clouds.length; i++) {
+        const c = m.clouds[i];
+        c.x += c.speed * dt;
+        if (c.x > m.width + c.w) {
+          c.x = -c.w;
+          c.y = Math.random() * m.height;
+        }
+      }
+
+      // Camera inertia when released or smooth glide toward targetCamY
+      if (!m.dragging) {
+        if (Math.abs(m.velY) > 12) {
+          m.camY += m.velY * dt;
+          m.velY *= Math.exp(-5.2 * dt);
+          m.targetCamY = clamp(m.camY, m.minCamY, m.maxCamY);
+          if (m.camY < m.minCamY || m.camY > m.maxCamY) {
+            m.camY = lerp(m.camY, m.targetCamY, 1 - Math.exp(-12 * dt));
+            m.velY *= 0.6;
+          }
+        } else {
+          m.velY = 0;
+          m.camY = lerp(m.camY, m.targetCamY, 1 - Math.exp(-7.5 * dt));
+        }
+      }
+
+      // Hopping Pip animation between islands
+      if (m.pipHopActive) {
+        m.pipHop += dt * 2.9;
+        if (m.pipHop >= 1) {
+          m.pipHop = 1;
+          m.pipHopActive = false;
+          m.pipX = m.pipTargetX;
+          m.pipY = m.pipTargetY;
+        } else {
+          const e = 1 - Math.pow(1 - m.pipHop, 3);
+          m.pipX = lerp(m.pipHopFrom.x, m.pipTargetX, e);
+          m.pipY = lerp(m.pipHopFrom.y, m.pipTargetY, e);
+        }
+      } else {
+        m.pipX = lerp(m.pipX, m.pipTargetX, 1 - Math.exp(-10 * dt));
+        m.pipY = lerp(m.pipY, m.pipTargetY, 1 - Math.exp(-10 * dt));
+      }
+
+      if (m.lastLockShakeTimer > 0) {
+        m.lastLockShakeTimer = Math.max(0, m.lastLockShakeTimer - dt);
+      }
+
+      for (let i = m.pops.length - 1; i >= 0; i--) {
+        m.pops[i].life -= dt;
+        m.pops[i].y -= dt * 36;
+        if (m.pops[i].life <= 0) m.pops.splice(i, 1);
+      }
+
+      // Update active town title pill based on whichever node sits nearest the camera center
+      let closestNode = m.nodes[0];
+      if (closestNode) {
+        let best = Math.abs(closestNode.y - m.camY);
+        for (let i = 1; i < m.nodes.length; i++) {
+          const d = Math.abs(m.nodes[i].y - m.camY);
+          if (d < best) {
+            best = d;
+            closestNode = m.nodes[i];
+          }
+        }
+        if (closestNode && closestNode.town.id !== m.activeTownId) {
+          m.activeTownId = closestNode.town.id;
+          if (this.mapTownTitle) {
+            this.mapTownTitle.textContent = `${closestNode.town.icon} ${closestNode.town.name}`;
+          }
+        }
+      }
+    }
+
+    _drawMapCloud(ctx, x, y, w, h, alpha = 0.72) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, w * 0.42, h * 0.56, 0, 0, Math.PI * 2);
+      ctx.ellipse(x - w * 0.28, y + h * 0.12, w * 0.28, h * 0.44, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + w * 0.28, y + h * 0.12, w * 0.28, h * 0.44, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + h * 0.24, w * 0.46, h * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    _drawTownIllustration(ctx, town, cx, sy, t, side) {
+      ctx.save();
+      ctx.translate(cx, sy);
+      const s = side; // -1 left side, +1 right side
+      const wob = Math.sin(t * 1.4 + cx * 0.02) * 3;
+      ctx.translate(0, wob);
+
+      // Soft floating base cloud cushion under town vignette
+      this._drawMapCloud(ctx, 0, 22, 82, 22, 0.85);
+
+      if (town.id === 'peach') {
+        // Cozy peach-roof cottage + round meadow tree
+        ctx.fillStyle = '#fff5e9';
+        ctx.strokeStyle = '#d3a38d';
+        ctx.lineWidth = 1.6;
+        drawRoundedRect(ctx, -18, -8, 30, 24, 5);
+        ctx.fill();
+        ctx.stroke();
+        // Coral triangular roof
+        ctx.fillStyle = '#ff9cb0';
+        ctx.beginPath();
+        ctx.moveTo(-23, -6);
+        ctx.lineTo(-3, -24);
+        ctx.lineTo(17, -6);
+        ctx.closePath();
+        ctx.fill();
+        // Door & warm window
+        ctx.fillStyle = '#c88c72';
+        drawRoundedRect(ctx, -7, 3, 9, 13, 3);
+        ctx.fill();
+        ctx.fillStyle = '#ffe292';
+        ctx.fillRect(4, -2, 6, 6);
+        // Cute round meadow tree
+        ctx.fillStyle = '#c0906c';
+        ctx.fillRect(20 * s, 2, 5, 14);
+        ctx.fillStyle = '#89d494';
+        ctx.beginPath();
+        ctx.arc(22.5 * s, -4, 12, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (town.id === 'sakura') {
+        // Pink sakura blossom tree + mini wooden torii gate
+        ctx.fillStyle = '#9a6b6c';
+        ctx.fillRect(-19, -2, 6, 18);
+        ctx.fillStyle = '#ff9fc2';
+        ctx.beginPath();
+        ctx.arc(-16, -12, 13, 0, Math.PI * 2);
+        ctx.arc(-26, -5, 9, 0, Math.PI * 2);
+        ctx.arc(-6, -6, 9, 0, Math.PI * 2);
+        ctx.fill();
+        // Torii gate
+        ctx.fillStyle = '#ee6f8e';
+        ctx.fillRect(6, -10, 4, 26);
+        ctx.fillRect(22, -10, 4, 26);
+        drawRoundedRect(ctx, 2, -15, 28, 5, 2);
+        ctx.fill();
+        drawRoundedRect(ctx, 5, -7, 22, 3.5, 1.5);
+        ctx.fill();
+      } else if (town.id === 'mint') {
+        // Cute striped harbor lighthouse + tiny sailboat
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-16, 16);
+        ctx.lineTo(-10, -24);
+        ctx.lineTo(0, -24);
+        ctx.lineTo(6, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#48c3b8';
+        ctx.fillRect(-12, -10, 14, 6);
+        ctx.fillRect(-14, 4, 18, 6);
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(-5, -26, 6, 0, Math.PI * 2);
+        ctx.fill();
+        // Tiny sailboat
+        ctx.fillStyle = '#d39a76';
+        ctx.beginPath();
+        ctx.arc(20, 11, 10, 0, Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(20, -10);
+        ctx.lineTo(31, 9);
+        ctx.lineTo(20, 9);
+        ctx.closePath();
+        ctx.fill();
+      } else if (town.id === 'candy') {
+        // Pastel candy citadel spires + pennant flags
+        ctx.fillStyle = '#f8e6ff';
+        drawRoundedRect(ctx, -22, -6, 18, 22, 4);
+        ctx.fill();
+        drawRoundedRect(ctx, 2, -12, 18, 28, 4);
+        ctx.fill();
+        ctx.fillStyle = '#ffb2df';
+        drawRoundedRect(ctx, -9, -16, 18, 32, 4);
+        ctx.fill();
+        // Pointed roofs
+        ctx.fillStyle = '#ff72bd';
+        ctx.beginPath();
+        ctx.moveTo(-25, -5); ctx.lineTo(-13, -24); ctx.lineTo(-1, -5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#957dff';
+        ctx.beginPath();
+        ctx.moveTo(-12, -16); ctx.lineTo(0, -38); ctx.lineTo(12, -16); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#6bdcf0';
+        ctx.beginPath();
+        ctx.moveTo(0, -11); ctx.lineTo(11, -28); ctx.lineTo(22, -11); ctx.closePath(); ctx.fill();
+      } else if (town.id === 'honey') {
+        // Floating hot-air balloon + golden lantern pavilion
+        const balY = Math.sin(t * 2.1 + cx) * 5;
+        ctx.save();
+        ctx.translate(-14, -20 + balY);
+        ctx.strokeStyle = '#c89151';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-4, 10); ctx.lineTo(-3, 20);
+        ctx.moveTo(4, 10); ctx.lineTo(3, 20);
+        ctx.stroke();
+        ctx.fillStyle = '#c98849';
+        drawRoundedRect(ctx, -5, 19, 10, 7, 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffae42';
+        ctx.beginPath();
+        ctx.arc(0, 0, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffdf7e';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6.5, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        // Lantern cottage
+        ctx.fillStyle = '#fff5d1';
+        drawRoundedRect(ctx, 6, -4, 22, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = '#f2a13c';
+        ctx.beginPath();
+        ctx.moveTo(2, -4); ctx.lineTo(17, -18); ctx.lineTo(32, -4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe568';
+        ctx.beginPath();
+        ctx.arc(17, 6, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (town.id === 'aurora') {
+        // Soft aurora ribbon + crystal dome observatory
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.strokeStyle = '#6cf7de';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-36, -24);
+        ctx.quadraticCurveTo(0, -40 + Math.sin(t * 1.8) * 6, 36, -20);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#e8efff';
+        drawRoundedRect(ctx, -16, -2, 32, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = '#9aa8ff';
+        ctx.beginPath();
+        ctx.arc(0, -2, 16, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#68f2db';
+        ctx.beginPath();
+        ctx.arc(0, -20, 4 + Math.sin(t * 3) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Heartlight Castle — radiant spires + glowing star above
+        ctx.fillStyle = '#fff8e2';
+        drawRoundedRect(ctx, -20, -14, 40, 30, 5);
+        ctx.fill();
+        ctx.fillStyle = '#ffd55e';
+        ctx.beginPath();
+        ctx.moveTo(-24, -14); ctx.lineTo(-14, -32); ctx.lineTo(-4, -14); ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(4, -14); ctx.lineTo(14, -32); ctx.lineTo(24, -14); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ff96ba';
+        ctx.beginPath();
+        ctx.moveTo(-10, -14); ctx.lineTo(0, -42); ctx.lineTo(10, -14); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe55c';
+        drawStar(ctx, 0, -46 + Math.sin(t * 3.5) * 2.5, 5, 9, 4.2, Math.sin(t) * 0.15);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    _renderWorldMap() {
+      const ctx = this.worldMapCtx;
+      const m = this.map;
+      if (!ctx || !m.open || !this.worldMapCanvas) return;
+      const W = m.width;
+      const H = m.height;
+      const t = this.globalTime;
+
+      ctx.save();
+      ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      // 1. Smoothly blended sky gradient based on camera altitude across the 7 Town Realms
+      const progress = clamp((m.maxCamY - m.camY) / Math.max(1, m.maxCamY - m.minCamY), 0, 1);
+      const townFloat = progress * (MAP_TOWNS.length - 1);
+      const idxA = Math.floor(townFloat);
+      const idxB = Math.min(MAP_TOWNS.length - 1, idxA + 1);
+      const blendT = townFloat - idxA;
+      const townA = MAP_TOWNS[idxA];
+      const townB = MAP_TOWNS[idxB];
+      const topRgb = lerpColorRgb(hexToRgb(townA.skyTop), hexToRgb(townB.skyTop), blendT);
+      const botRgb = lerpColorRgb(hexToRgb(townA.skyBot), hexToRgb(townB.skyBot), blendT);
+
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, rgbCss(topRgb));
+      skyGrad.addColorStop(1, rgbCss(botRgb));
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft twinkling sky sparkles / petals
+      for (let i = 0; i < m.ambient.length; i++) {
+        const a = m.ambient[i];
+        const sx = (a.x * W + Math.sin(t * a.speed + a.phase) * 16 + W) % W;
+        const sy = (a.y * H + (m.camY * 0.18 + t * 12 * a.speed) % H + H * 2) % H;
+        ctx.save();
+        ctx.globalAlpha = 0.28 + Math.sin(t * 2.5 + a.phase) * 0.2;
+        if (townA.id === 'sakura') {
+          ctx.fillStyle = '#ff96bc';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, a.size, a.size * 0.55, t + a.phase, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = townA.id === 'aurora' ? '#8fffe8' : '#ffffff';
+          drawStar(ctx, sx, sy, 4, a.size, a.size * 0.35, t * 0.5 + a.phase);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 2. Parallax background drifting clouds
+      for (let i = 0; i < m.clouds.length; i++) {
+        const c = m.clouds[i];
+        const sy = ((c.y - m.camY * c.depth) % (H + 140) + (H + 140)) % (H + 140) - 70;
+        this._drawMapCloud(ctx, c.x, sy, c.w, c.h, c.alpha);
+      }
+
+      const nodes = m.nodes;
+
+      // 3. Draw decorative Town Realm illustrations & floating realm banners behind visible nodes
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const sy = this._getMapCameraScreenY(n.y);
+        if (sy < -140 || sy > H + 140) continue;
+
+        if (n.isTownStart || n.lv === MAX_LEVEL) {
+          const leftSide = n.lv % 2 === 0 ? -1 : 1;
+          this._drawTownIllustration(ctx, n.town, W * 0.5 + leftSide * Math.min(118, W * 0.3), sy - 26, t, -leftSide);
+          if (n.isTownStart) {
+            this._drawTownIllustration(ctx, n.town, W * 0.5 - leftSide * Math.min(122, W * 0.31), sy + 20, t + 1.2, leftSide);
+          }
+
+          // Floating soft realm banner ribbon
+          ctx.save();
+          const bannerY = sy + 52;
+          const bw = 188;
+          const bh = 28;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+          ctx.strokeStyle = n.town.accent;
+          ctx.lineWidth = 2;
+          drawRoundedRect(ctx, W * 0.5 - bw * 0.5, bannerY - bh * 0.5, bw, bh, 999);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = '700 12px "Fredoka", "Nunito", sans-serif';
+          ctx.fillStyle = '#493b5c';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const bannerText = n.lv === MAX_LEVEL
+            ? '👑 Heartlight Finale · Lv. 999'
+            : `${n.town.icon} ${n.town.name} · Lv. ${n.town.min}+`;
+          ctx.fillText(bannerText, W * 0.5, bannerY + 0.5);
+          ctx.restore();
+        } else if (i % 4 === 2) {
+          const side = n.x > W * 0.5 ? -1 : 1;
+          this._drawTownIllustration(ctx, n.town, n.x + side * Math.min(155, W * 0.42), sy - 6, t + i, side);
+        }
+      }
+
+      // 4. Winding dotted cloud path connecting every node
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.setLineDash([7, 11]);
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i];
+        const b = nodes[i + 1];
+        const ya = this._getMapCameraScreenY(a.y);
+        const yb = this._getMapCameraScreenY(b.y);
+        if ((ya < -140 && yb < -140) || (ya > H + 140 && yb > H + 140)) continue;
+
+        const bothUnlocked = a.unlocked && b.unlocked;
+        ctx.strokeStyle = bothUnlocked ? '#ff89aa' : 'rgba(130, 118, 155, 0.32)';
+        ctx.lineWidth = bothUnlocked ? 5.5 : 4;
+        const midY = (ya + yb) * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(a.x, ya);
+        ctx.bezierCurveTo(a.x, midY, b.x, midY, b.x, yb);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 5. Draw each floating Cloud Town Island node
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const sy = this._getMapCameraScreenY(n.y);
+        if (sy < -80 || sy > H + 80) continue;
+
+        const isSelected = n.lv === m.previewLv || (Math.abs(n.lv - m.previewLv) < CHECKPOINT_INTERVAL && !nodes.some((x) => x.lv === m.previewLv) && n === this._nodeForLevel(m.previewLv));
+        const shakeX = m.lastLockShakeLv === n.lv && m.lastLockShakeTimer > 0
+          ? Math.sin(m.lastLockShakeTimer * 44) * 5
+          : 0;
+        const nx = n.x + shakeX;
+        const bob = Math.sin(t * 2.2 + i * 0.6) * (n.unlocked ? 2.6 : 1.4);
+        const iy = sy + bob;
+
+        ctx.save();
+        // Selection glowing halo ring
+        if (isSelected) {
+          ctx.fillStyle = 'rgba(255, 130, 175, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(nx, iy, 46 + Math.sin(t * 4) * 3, 25 + Math.sin(t * 4) * 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // White fluffy cloud underside under island
+        this._drawMapCloud(ctx, nx, iy + 13, 74, 24, n.unlocked ? 0.96 : 0.72);
+
+        // Island dirt/rim thickness
+        ctx.fillStyle = n.unlocked ? n.town.islandRim : '#c8c4d8';
+        ctx.beginPath();
+        ctx.ellipse(nx, iy + 6, n.isFinale ? 38 : 30, n.isFinale ? 18 : 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Island grassy/pastel top cushion
+        ctx.fillStyle = n.unlocked ? n.town.islandTop : '#e6e3f0';
+        ctx.strokeStyle = isSelected ? '#ff5f8d' : '#ffffff';
+        ctx.lineWidth = isSelected ? 3.2 : 2.2;
+        ctx.beginPath();
+        ctx.ellipse(nx, iy + 1, n.isFinale ? 38 : 30, n.isFinale ? 17 : 13.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Tiny flag or lock on island
+        ctx.font = n.isFinale ? '18px sans-serif' : '13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (n.isFinale) {
+          ctx.fillText(n.unlocked ? '👑' : '🌟', nx, iy - 10);
+        } else if (!n.unlocked) {
+          ctx.fillText('🔒', nx, iy - 1);
+        } else if (n.isCurrentMax) {
+          ctx.fillText('⭐', nx - 18, iy - 13);
+        } else if (n.isCheckpoint) {
+          ctx.fillText('🚩', nx - 18, iy - 13);
+        }
+
+        // Crisp Level pill label beside/under island
+        const label = `Lv. ${n.lv}`;
+        ctx.font = '700 12px "Fredoka", "Nunito", sans-serif';
+        const tw = ctx.measureText(label).width;
+        const pw = Math.max(46, tw + 16);
+        const ph = 20;
+        const py = iy + 22;
+        ctx.fillStyle = isSelected ? '#ff6f99' : n.unlocked ? 'rgba(255, 255, 255, 0.94)' : 'rgba(241, 238, 248, 0.85)';
+        ctx.strokeStyle = isSelected ? '#ffffff' : n.unlocked ? n.town.accent : 'rgba(160, 150, 180, 0.3)';
+        ctx.lineWidth = 1.6;
+        drawRoundedRect(ctx, nx - pw * 0.5, py - ph * 0.5, pw, ph, 999);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isSelected ? '#ffffff' : n.unlocked ? '#493b5c' : '#857b96';
+        ctx.fillText(label, nx, py + 0.5);
+
+        ctx.restore();
+      }
+
+      // 6. Cute hopping Pip orb standing on the selected island!
+      const hopArc = m.pipHopActive ? Math.sin(m.pipHop * Math.PI) * 58 : Math.abs(Math.sin(t * 3.8)) * 5.5;
+      const pipScreenX = m.pipX;
+      const pipScreenY = this._getMapCameraScreenY(m.pipY) - 18 - hopArc;
+
+      if (pipScreenY > -50 && pipScreenY < H + 50) {
+        ctx.save();
+        // Ground shadow on the island
+        ctx.fillStyle = 'rgba(105, 81, 138, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(pipScreenX, this._getMapCameraScreenY(m.pipY) + 1, 12 - Math.min(6, hopArc * 0.08), 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Warm glow aura
+        ctx.fillStyle = 'rgba(255, 145, 185, 0.34)';
+        ctx.beginPath();
+        ctx.arc(pipScreenX, pipScreenY, 22 + Math.sin(t * 4) * 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body
+        const pg = ctx.createRadialGradient(pipScreenX - 5, pipScreenY - 6, 3, pipScreenX, pipScreenY, 16);
+        pg.addColorStop(0, '#ffe3ed');
+        pg.addColorStop(0.55, '#ff9dbb');
+        pg.addColorStop(1, '#ff6d9a');
+        ctx.fillStyle = pg;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(pipScreenX, pipScreenY, 15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cute eyes & blush & smile
+        ctx.fillStyle = '#5a3a54';
+        ctx.beginPath();
+        ctx.arc(pipScreenX - 4.8, pipScreenY - 1, 2.2, 0, Math.PI * 2);
+        ctx.arc(pipScreenX + 4.8, pipScreenY - 1, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 92, 142, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(pipScreenX - 8.2, pipScreenY + 2.2, 2.6, 1.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(pipScreenX + 8.2, pipScreenY + 2.2, 2.6, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#5a3a54';
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(pipScreenX, pipScreenY + 1.8, 2.8, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+
+        // Tiny golden crown if player has reached Lv. 999!
+        if (this.maxReachedLevel >= MAX_LEVEL) {
+          ctx.fillStyle = '#ffcb47';
+          ctx.strokeStyle = '#734c00';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(pipScreenX - 7, pipScreenY - 13);
+          ctx.lineTo(pipScreenX - 8, pipScreenY - 22);
+          ctx.lineTo(pipScreenX - 3, pipScreenY - 17);
+          ctx.lineTo(pipScreenX, pipScreenY - 24);
+          ctx.lineTo(pipScreenX + 3, pipScreenY - 17);
+          ctx.lineTo(pipScreenX + 8, pipScreenY - 22);
+          ctx.lineTo(pipScreenX + 7, pipScreenY - 13);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 7. Floating feedback pops (e.g., locked island hint)
+      for (let i = 0; i < m.pops.length; i++) {
+        const p = m.pops[i];
+        ctx.save();
+        ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+        ctx.font = '700 13px "Fredoka", "Nunito", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.strokeText(p.text, p.x, this._getMapCameraScreenY(p.y));
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, this._getMapCameraScreenY(p.y));
+        ctx.restore();
+      }
+
+      ctx.restore();
     }
 
     _renderStorySketch() {
@@ -1093,7 +1925,7 @@
         }, delayMs);
       };
 
-      // Real neural AI voiceover MP3 (en-US-AriaNeural, bundled offline!) + smooth auto-advance
+      // Real softer neural AI voiceover MP3 (en-US-AvaMultilingualNeural, bundled offline!) + smooth auto-advance
       const voiceFile = `assets/audio/${s.mode}-${s.idx}.mp3`;
       const spoken = audio.playVoiceFile(voiceFile, () => {
         if (this.activeStory === s && this.activeStory.idx === s.idx) {
@@ -1760,8 +2592,11 @@
           this.levelPickInput.value = this.levelPickSlider.value;
         });
         this.levelPickInput.addEventListener('input', () => {
-          const v = clamp(parseInt(this.levelPickInput.value, 10) || 0, 0, this.maxReachedLevel);
+          const raw = parseInt(this.levelPickInput.value, 10);
+          const v = clamp(Number.isFinite(raw) ? raw : 0, 0, this.maxReachedLevel);
           this.levelPickSlider.value = String(v);
+          this._syncMapSelectionUI(v);
+          if (this.map.open) this._focusMapOnLevel(v, false, true);
         });
       }
 
@@ -1773,26 +2608,105 @@
         });
       }
 
+      const jumpMapTo = (lv) => {
+        const v = clamp(Math.floor(Number(lv) || 0), 0, this.maxReachedLevel);
+        triggerHaptic('tap');
+        audio.playPop();
+        if (this.levelPickInput) this.levelPickInput.value = String(v);
+        if (this.levelPickSlider) this.levelPickSlider.value = String(v);
+        this._syncMapSelectionUI(v);
+        this._focusMapOnLevel(v, false, true);
+      };
+
       if (this.presetStart0) {
-        this.presetStart0.addEventListener('click', () => {
-          triggerHaptic('tap');
-          if (this.levelPickInput) this.levelPickInput.value = '0';
-          if (this.levelPickSlider) this.levelPickSlider.value = '0';
-        });
+        this.presetStart0.addEventListener('click', () => jumpMapTo(0));
       }
       if (this.presetStartCp) {
-        this.presetStartCp.addEventListener('click', () => {
-          triggerHaptic('tap');
-          if (this.levelPickInput) this.levelPickInput.value = String(this.checkpointLevel);
-          if (this.levelPickSlider) this.levelPickSlider.value = String(this.checkpointLevel);
-        });
+        this.presetStartCp.addEventListener('click', () => jumpMapTo(this.checkpointLevel));
       }
       if (this.presetStartMax) {
-        this.presetStartMax.addEventListener('click', () => {
-          triggerHaptic('tap');
-          if (this.levelPickInput) this.levelPickInput.value = String(this.maxReachedLevel);
-          if (this.levelPickSlider) this.levelPickSlider.value = String(this.maxReachedLevel);
+        this.presetStartMax.addEventListener('click', () => jumpMapTo(this.maxReachedLevel));
+      }
+      if (this.mapJumpMaxBtn) {
+        this.mapJumpMaxBtn.addEventListener('click', () => jumpMapTo(this.maxReachedLevel));
+      }
+
+      // Interactive panning camera & island taps on the full-screen Cloud Sky World Map
+      if (this.worldMapCanvas) {
+        this.worldMapCanvas.addEventListener('pointerdown', (e) => {
+          if (!this.map.open) return;
+          this.worldMapCanvas.setPointerCapture(e.pointerId);
+          this.map.dragging = true;
+          this.map.pointerId = e.pointerId;
+          this.map.dragStartX = e.clientX;
+          this.map.dragStartY = e.clientY;
+          this.map.lastY = e.clientY;
+          this.map.lastMoveTime = performance.now();
+          this.map.velY = 0;
+          this.map.moved = false;
         });
+
+        this.worldMapCanvas.addEventListener('pointermove', (e) => {
+          if (!this.map.dragging || e.pointerId !== this.map.pointerId) return;
+          const now = performance.now();
+          const dy = e.clientY - this.map.lastY;
+          const dtMs = Math.max(8, now - this.map.lastMoveTime);
+          if (Math.hypot(e.clientX - this.map.dragStartX, e.clientY - this.map.dragStartY) > 8) {
+            this.map.moved = true;
+          }
+          // Rubber-band slightly past bounds for a cozy elastic feel
+          const next = this.map.camY - dy;
+          if (next < this.map.minCamY || next > this.map.maxCamY) {
+            this.map.camY -= dy * 0.35;
+          } else {
+            this.map.camY = next;
+          }
+          this.map.targetCamY = clamp(this.map.camY, this.map.minCamY, this.map.maxCamY);
+          this.map.velY = (-dy / dtMs) * 1000;
+          this.map.lastY = e.clientY;
+          this.map.lastMoveTime = now;
+        });
+
+        const endMapDrag = (e) => {
+          if (!this.map.dragging || e.pointerId !== this.map.pointerId) return;
+          this.map.dragging = false;
+          this.map.pointerId = null;
+          if (!this.map.moved) {
+            const node = this._worldMapNodeAtPoint(e.clientX, e.clientY);
+            if (node) {
+              if (!node.unlocked) {
+                triggerHaptic('tap');
+                audio.playPop();
+                this.map.lastLockShakeLv = node.lv;
+                this.map.lastLockShakeTimer = 0.38;
+                this._spawnMapPop(node.x, node.y - 26, `Reach Lv. ${node.lv}!`, '#d94c72');
+              } else if (node.lv === this.map.previewLv) {
+                triggerHaptic('bonus');
+                this._chooseAndStartLevel(node.lv);
+              } else {
+                triggerHaptic('tap');
+                audio.playPop();
+                if (this.levelPickInput) this.levelPickInput.value = String(node.lv);
+                this._syncMapSelectionUI(node.lv);
+                this._focusMapOnLevel(node.lv, false, true);
+              }
+            }
+          }
+        };
+
+        this.worldMapCanvas.addEventListener('pointerup', endMapDrag);
+        this.worldMapCanvas.addEventListener('pointercancel', endMapDrag);
+
+        this.worldMapCanvas.addEventListener(
+          'wheel',
+          (e) => {
+            if (!this.map.open) return;
+            e.preventDefault();
+            this.map.velY = 0;
+            this.map.targetCamY = clamp(this.map.targetCamY + e.deltaY * 0.9, this.map.minCamY, this.map.maxCamY);
+          },
+          { passive: false }
+        );
       }
 
       this.restartBtn.addEventListener('click', () => {
@@ -2034,6 +2948,9 @@
       this.orb.y = orbHomeY;
       this.orb.x = clamp(this.orb.x, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
       this.orb.targetX = clamp(this.orb.targetX, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
+      if (this.map && this.map.open) {
+        this._resizeWorldMap();
+      }
     }
 
     _setTargetFromClientX(clientX) {
@@ -2429,6 +3346,12 @@
           this.storyAutoFill.style.width = `${pct}%`;
         }
         this._renderStorySketch();
+      }
+
+      if (this.map && this.map.open) {
+        const mdt = Math.min(Math.max(rawDt, 0), 0.05);
+        this._updateWorldMap(mdt);
+        this._renderWorldMap();
       }
 
       requestAnimationFrame((t) => this._loop(t));

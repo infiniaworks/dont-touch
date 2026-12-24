@@ -194,7 +194,7 @@
       try {
         const el = new Audio(src);
         el.preload = 'auto';
-        el.volume = 0.96;
+        el.volume = 0.86;
         this.voiceEl = el;
         let finished = false;
         const done = () => {

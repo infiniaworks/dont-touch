@@ -5,7 +5,7 @@
 (function () {
   const DEFAULT_CONFIG = {
     projectId: 'donttouch-game',
-    apiKey: 'AIzaSyBM89YVnjawV4ngVVXvicPrEYOS6fFum7A',
+    apiKey: '', // Not required for Firestore REST with public Security Rules (avoids GitHub secret-scanning alerts)
     collection: 'leaderboard',
   };
 

@@ -512,6 +512,35 @@ body.ads-removed .web-ad-bottom {
   max-height: 92%;
   overflow-y: auto;
   text-align: center;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 146, 242, 0.28) transparent;
+}
+
+/* Soft thin transparent pastel scrollbars */
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(167, 146, 242, 0.26);
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 127, 156, 0.45);
+}
+
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-corner {
+  display: none;
+  background: transparent;
 }
 
 .ad-tag {
@@ -1149,7 +1178,9 @@ body.ads-removed .web-only-qr {
   gap: 6px;
   max-height: 250px;
   overflow-y: auto;
+  padding-right: 3px;
   scrollbar-width: thin;
+  scrollbar-color: rgba(167, 146, 242, 0.28) transparent;
 }
 
 .leaderboard-list.compact {

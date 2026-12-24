@@ -4,8 +4,8 @@
  */
 (function () {
   const DEFAULT_CONFIG = {
-    projectId: '', // e.g. "dont-touch-game"
-    apiKey: '', // optional Web API key from Firebase Project Settings (safe for public web apps)
+    projectId: 'donttouch-game',
+    apiKey: 'AIzaSyBM89YVnjawV4ngVVXvicPrEYOS6fFum7A',
     collection: 'leaderboard',
   };
 
@@ -55,10 +55,8 @@
     const body = {
       structuredQuery: {
         from: [{ collectionId: cfg.collection }],
-        orderBy: [
-          { field: { fieldPath: 'score' }, direction: 'DESCENDING' },
-          { field: { fieldPath: 'createdAt' }, direction: 'ASCENDING' },
-        ],
+        // Single-field orderBy works immediately with NO composite index needed!
+        orderBy: [{ field: { fieldPath: 'score' }, direction: 'DESCENDING' }],
         limit: Math.min(50, Math.max(1, limit)),
       },
     };
@@ -92,6 +90,8 @@
               ts: createdRaw ? new Date(createdRaw).getTime() : Date.now(),
             };
           })
+          .sort((a, b) => b.score - a.score || a.ts - b.ts)
+          .slice(0, limit)
       : [];
     return { configured: true, rows, error: null };
   }

@@ -19,6 +19,15 @@
   const STORAGE_NICKNAME_KEY = 'dont_touch_nickname_v1';
   const STORAGE_ADS_REMOVED_KEY = 'dont_touch_ads_removed_v1';
   const MAX_HISTORY_ENTRIES = 20;
+
+  // Website Stripe checkout config (Android always uses Google Play Billing "remove_ads_coffee").
+  // Create a Stripe Payment Link for this Price ID and paste the https://buy.stripe.com/... URL below.
+  // See STRIPE_SETUP.md for exact 1-minute steps.
+  const STRIPE_CONFIG = {
+    productId: 'prod_Vrwfhm9pR6oVL6',
+    priceId: 'price_1UqCmUDNth5LolmHLXqHUF3H',
+    paymentLinkUrl: '', // e.g. 'https://buy.stripe.com/...'
+  };
   const LOGICAL_W = 400;
   const WALL_PAD = 10;
   const ORB_RADIUS = 19;
@@ -355,6 +364,23 @@
       this._syncStartBestUI();
       this._syncAdsRemovedUI();
 
+      // Detect Stripe Payment Link return redirect on web (?coffee_paid=1)
+      if (!this.isAndroidApp) {
+        try {
+          const url = new URL(window.location.href);
+          if (url.searchParams.get('coffee_paid') === '1') {
+            this.adsRemoved = true;
+            this._saveAdsRemoved(true);
+            this._syncAdsRemovedUI();
+            url.searchParams.delete('coffee_paid');
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+            audio.playNewBest();
+            this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 24, 70, 230, 'star');
+            this.openCoffeeModal();
+          }
+        } catch (_) {}
+      }
+
       // Bridge callback from Android Google Play Billing / AdMob
       window.__dontTouchSetAdsRemoved = (owned) => {
         const wasRemoved = this.adsRemoved;
@@ -674,20 +700,26 @@
     }
 
     purchaseCoffee() {
+      // 1. Inside Android app: always use Google Play Billing (remove_ads_coffee)
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.purchaseRemoveAds === 'function') {
           const handled = window.AndroidBridge.purchaseRemoveAds();
           if (handled) return; // Native Play Billing callback will invoke __dontTouchSetAdsRemoved(true)
         }
       } catch (_) {}
-      // Graceful local preview unlock for browser / debug APK testing
-      this.adsRemoved = true;
-      this._saveAdsRemoved(true);
-      this._syncAdsRemovedUI();
-      this.closeCoffeeModal();
-      this._closeAdOverlay();
-      audio.playNewBest();
-      this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 20, 70, 220, 'star');
+
+      // 2. On Website: redirect to Stripe Payment Link (prod_Vrwfhm9pR6oVL6 / price_1UqCmUDNth5LolmHLXqHUF3H)
+      const link = String((window.DT_STRIPE_PAYMENT_LINK || STRIPE_CONFIG.paymentLinkUrl) || '').trim();
+      if (link && /^https:\/\/(buy|checkout)\.stripe\.com\//i.test(link)) {
+        window.location.href = link;
+        return;
+      }
+
+      // Friendly setup hint until the Stripe Payment Link URL is pasted in STRIPE_SETUP.md / src/game.js
+      if (this.coffeeModalDesc) {
+        this.coffeeModalDesc.textContent =
+          'Stripe checkout link is not connected yet. Paste your Payment Link URL for price_1UqCmUDNth5LolmHLXqHUF3H in src/game.js (see STRIPE_SETUP.md).';
+      }
     }
 
     restoreCoffeePurchase() {

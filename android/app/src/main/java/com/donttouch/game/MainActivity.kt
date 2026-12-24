@@ -223,7 +223,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             .setProductList(listOf(product))
             .build()
 
-        client.queryProductDetailsAsync(params) { result, detailsList ->
+        client.queryProductDetailsAsync(params) { result, productDetailsResult ->
+            val detailsList = productDetailsResult.productDetailsList
             if (result.responseCode == BillingClient.BillingResponseCode.OK && detailsList.isNotEmpty()) {
                 coffeeProductDetails = detailsList.firstOrNull { it.productId == SKU_REMOVE_ADS }
                 Log.d(TAG_BILLING, "Loaded product: ${coffeeProductDetails?.name} (${getFormattedCoffeePrice()})")

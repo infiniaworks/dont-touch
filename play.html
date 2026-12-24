@@ -8,6 +8,24 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
+    (function () {
+      var isAndroidApp = Boolean(window.AndroidBridge);
+      var adsRemoved = false;
+      try { adsRemoved = localStorage.getItem('dont_touch_ads_removed_v1') === '1'; } catch (_) {}
+      if (!isAndroidApp && !adsRemoved) {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9045780182822407';
+        s.crossOrigin = 'anonymous';
+        document.head.appendChild(s);
+        window.adsbygoogle = window.adsbygoogle || [];
+        window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
+        window.adConfig({ preloadAdBreaks: 'on' });
+      }
+    })();
+  </script>
 </head>
 <body>
   <div class="page-shell" id="pageShell">

@@ -540,8 +540,8 @@
         }
       } catch (_) {}
 
-      // 2. Try Google AdSense H5 Games Ad Placement API if loaded on web
-      if (typeof window.adBreak === 'function') {
+      // 2. Try Google AdSense H5 Games Ad Placement API only when explicitly enabled (after H5 Beta approval)
+      if (window.DT_ENABLE_H5_REWARDED === true && typeof window.adBreak === 'function') {
         try {
           let rewarded = false;
           window.adBreak({

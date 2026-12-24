@@ -8,41 +8,22 @@ Your site already has every ad slot and callback wired cleanly:
 
 ---
 
-## Option A — Google AdSense + H5 Games Ads (Best Long-Term)
+## Option A — Google AdSense + H5 Games Ads (`ca-pub-9045780182822407`)
+
+Already wired:
+- `index.html`: Exact AdSense verification / Auto Ads `<script>` tag in `<head>`
+- `play.html`: Web-only AdSense loader + `adBreak` shim (automatically skipped inside offline Android APK & for Coffee ad-free users)
+- `ads.txt`: Added at repo root with `pub-9045780182822407`
 
 ### Important `github.io` Gotcha (`ads.txt`)
 Google AdSense crawls `ads.txt` at your **root domain**. For `infiniaworks.github.io/dont-touch/`, project paths can't serve root `ads.txt` directly. Pick one:
-1. **Recommended:** Point a custom subdomain you own (e.g., **`donttouch.infiniaworks.id`**) to GitHub Pages (`CNAME` record → `infiniaworks.github.io`, set in **Repo → Settings → Pages → Custom domain**), and commit `ads.txt` at the root of this repo.
-2. **Or:** Create a repo named `infiniaworks.github.io` and place `ads.txt` in its root.
+1. **Recommended:** Point a custom subdomain you own (e.g., **`donttouch.infiniaworks.id`**) to GitHub Pages (`CNAME` record → `infiniaworks.github.io`, set in **Repo → Settings → Pages → Custom domain**), so `https://donttouch.infiniaworks.id/ads.txt` resolves directly.
+2. **Or:** Create a repo named `infiniaworks.github.io` and copy `ads.txt` into its root.
 
-### Steps
-1. Sign up & get approved at [Google AdSense](https://www.google.com/adsense/).
-2. Create an `ads.txt` file at your site root:
-   ```
-   google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
-   ```
-3. Paste your AdSense script inside `<head>` of `play.html` and `index.html`:
-   ```html
-   <script async
-     src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX"
-     crossorigin="anonymous"></script>
-   <script>
-     window.adsbygoogle = window.adsbygoogle || [];
-     window.adBreak = window.adConfig = function (o) { adsbygoogle.push(o); };
-     adConfig({ preloadAdBreaks: 'on' });
-   </script>
-   ```
-4. Replace the `.web-ad-placeholder` inside `#adSlotLeft`, `#adSlotRight`, and `#adSlotBottom` with your AdSense `<ins>` unit:
-   ```html
-   <ins class="adsbygoogle"
-        style="display:block"
-        data-ad-client="ca-pub-XXXXXXXXXXXXXXXX"
-        data-ad-slot="YYYYYYYYYY"
-        data-ad-format="auto"
-        data-full-width-responsive="true"></ins>
-   <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-   ```
-5. Once approved for **Google AdSense H5 Games Ads (Beta)**, `requestContinueRun()` in `src/game.js` automatically detects `window.adBreak` and triggers a real **rewarded video continue ad**!
+### Remaining Steps After AdSense Approval
+1. In **AdSense → Ads → By ad unit**, create 3 Display units (`160×600` Left, `160×600` Right, and responsive `320×50` Mobile Bottom).
+2. Replace `.web-ad-placeholder` inside `#adSlotLeft`, `#adSlotRight`, and `#adSlotBottom` in `play.html` (and `index.html` if desired) with each `<ins class="adsbygoogle">` snippet using `data-ad-client="ca-pub-9045780182822407"` and your real `data-ad-slot` IDs.
+3. Once approved for **Google AdSense H5 Games Ads (Beta)**, set `window.DT_ENABLE_H5_REWARDED = true;` inside `play.html` so `requestContinueRun()` triggers live rewarded video ads!
 
 ---
 

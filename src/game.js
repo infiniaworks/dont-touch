@@ -26,7 +26,7 @@
   const STRIPE_CONFIG = {
     productId: 'prod_Vrwfhm9pR6oVL6',
     priceId: 'price_1UqCmUDNth5LolmHLXqHUF3H',
-    paymentLinkUrl: '', // e.g. 'https://buy.stripe.com/...'
+    paymentLinkUrl: 'https://buy.stripe.com/6oU14n8EIfUr9Y03072kw01',
   };
   const LOGICAL_W = 400;
   const WALL_PAD = 10;

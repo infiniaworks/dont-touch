@@ -578,6 +578,24 @@ body.ads-removed .web-ad-bottom {
   color: #6b4c30;
 }
 
+.coffee-qr-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.coffee-qr-img {
+  width: 128px;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(105, 81, 138, 0.16);
+}
+
+body.is-android-app .web-only-qr,
+body.ads-removed .web-only-qr {
+  display: none !important;
+}
+
 .coffee-pay-btn {
   background: linear-gradient(180deg, #ffca6b 0%, #ff9f43 100%);
   box-shadow: 0 7px 0 #d97724, 0 12px 24px rgba(255, 159, 67, 0.32);

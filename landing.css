@@ -279,6 +279,58 @@ body {
   box-shadow: var(--shadow);
 }
 
+.coffee-promo-card {
+  background: linear-gradient(145deg, rgba(255, 250, 238, 0.95), rgba(244, 241, 255, 0.95));
+  border: 3px solid #ffffff;
+  border-radius: 28px;
+  padding: 26px 28px;
+  box-shadow: var(--shadow);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 24px;
+  align-items: center;
+}
+
+.coffee-promo-title {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--ink-dark);
+  margin-bottom: 8px;
+}
+
+.coffee-promo-desc {
+  font-size: 14.5px;
+  color: var(--ink-soft);
+  max-width: 520px;
+  margin-bottom: 18px;
+}
+
+.btn-coffee-stripe {
+  background: linear-gradient(180deg, #7c83ff 0%, #5f66f5 100%);
+  color: #ffffff;
+  box-shadow: 0 7px 0 #474ed4, 0 14px 26px rgba(95, 102, 245, 0.28);
+}
+
+.btn-coffee-stripe:hover {
+  transform: translateY(-2px);
+}
+
+.home-qr-img {
+  width: 152px;
+  height: auto;
+  border-radius: 16px;
+  display: block;
+  box-shadow: 0 12px 28px rgba(95, 102, 245, 0.2);
+}
+
+@media (max-width: 680px) {
+  .coffee-promo-card {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+  }
+}
+
 .steps {
   margin-top: 22px;
   display: grid;

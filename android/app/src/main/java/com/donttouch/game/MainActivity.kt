@@ -22,6 +22,17 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
+import com.android.billingclient.api.AcknowledgePurchaseParams
+import com.android.billingclient.api.BillingClient
+import com.android.billingclient.api.BillingClientStateListener
+import com.android.billingclient.api.BillingFlowParams
+import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.PendingPurchasesParams
+import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.Purchase
+import com.android.billingclient.api.PurchasesUpdatedListener
+import com.android.billingclient.api.QueryProductDetailsParams
+import com.android.billingclient.api.QueryPurchasesParams
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -31,14 +42,27 @@ import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import org.json.JSONObject
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
+
+    companion object {
+        // Create this exact one-time (non-consumable) product in Google Play Console:
+        // Monetize with Play -> Products -> In-app products -> Create product
+        private const val SKU_REMOVE_ADS = "remove_ads_coffee"
+        private const val TAG_BILLING = "DontTouchBilling"
+        private const val TAG_ADS = "DontTouchAds"
+    }
 
     private lateinit var webView: WebView
     private var interstitialAd: InterstitialAd? = null
     private var rewardedAd: RewardedAd? = null
     private var isLoadingInterstitial = false
     private var isLoadingRewarded = false
+
+    private var billingClient: BillingClient? = null
+    private var coffeeProductDetails: ProductDetails? = null
+    private var isBillingReady = false
 
     private val prefs by lazy {
         getSharedPreferences("dont_touch_monetization", Context.MODE_PRIVATE)
@@ -55,13 +79,11 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        // Extend into display cutouts cleanly for full-bleed portrait play
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
 
-        // Keep screen awake while playing a quick arcade session
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         webView = WebView(this).apply {
@@ -73,7 +95,7 @@ class MainActivity : AppCompatActivity() {
 
             settings.apply {
                 javaScriptEnabled = true
-                domStorageEnabled = true // Stores local personal best & leaderboard history
+                domStorageEnabled = true
                 mediaPlaybackRequiresUserGesture = false
                 allowFileAccess = false
                 allowContentAccess = false
@@ -98,8 +120,15 @@ class MainActivity : AppCompatActivity() {
                     view: WebView,
                     request: WebResourceRequest
                 ): Boolean {
-                    // Keep app strictly inside bundled local assets
                     return request.url.host != "appassets.androidplatform.net"
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    notifyCoffeePriceToJs()
+                    if (isAdsRemovedPref()) {
+                        notifyAdsRemovedToJs(true)
+                    }
                 }
             }
         }
@@ -107,7 +136,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(webView)
         applyImmersiveMode()
 
-        // Initialize Google Mobile Ads (AdMob) & preload ads when not ad-free
+        // Initialize Google Play Billing for "Buy a Coffee · Remove Ads"
+        setupBillingClient()
+
+        // Initialize Google Mobile Ads (AdMob)
         MobileAds.initialize(this) {
             if (!isAdsRemovedPref()) {
                 loadInterstitialAd()
@@ -115,7 +147,6 @@ class MainActivity : AppCompatActivity() {
             loadRewardedAd()
         }
 
-        // Predictive back handling: pause during gameplay, resume from pause, or return from game over
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 webView.evaluateJavascript(
@@ -137,9 +168,244 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun isAdsRemovedPref(): Boolean {
-        return prefs.getBoolean("ads_removed", false)
+    // ---- Google Play Billing v7 ----
+
+    private fun setupBillingClient() {
+        val pendingParams = PendingPurchasesParams.newBuilder()
+            .enableOneTimeProducts()
+            .build()
+
+        billingClient = BillingClient.newBuilder(this)
+            .setListener(this)
+            .enablePendingPurchases(pendingParams)
+            .build()
+
+        connectBilling()
     }
+
+    private fun connectBilling() {
+        val client = billingClient ?: return
+        if (client.isReady) {
+            queryCoffeeProduct()
+            queryExistingPurchases(notifyResult = false)
+            return
+        }
+        client.startConnection(object : BillingClientStateListener {
+            override fun onBillingSetupFinished(result: BillingResult) {
+                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                    isBillingReady = true
+                    Log.d(TAG_BILLING, "Billing setup OK")
+                    queryCoffeeProduct()
+                    queryExistingPurchases(notifyResult = false)
+                } else {
+                    isBillingReady = false
+                    Log.w(TAG_BILLING, "Billing setup failed: ${result.debugMessage}")
+                }
+            }
+
+            override fun onBillingServiceDisconnected() {
+                isBillingReady = false
+                Log.w(TAG_BILLING, "Billing disconnected")
+            }
+        })
+    }
+
+    private fun queryCoffeeProduct() {
+        val client = billingClient ?: return
+        if (!client.isReady) return
+
+        val product = QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(SKU_REMOVE_ADS)
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+
+        val params = QueryProductDetailsParams.newBuilder()
+            .setProductList(listOf(product))
+            .build()
+
+        client.queryProductDetailsAsync(params) { result, detailsList ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK && detailsList.isNotEmpty()) {
+                coffeeProductDetails = detailsList.firstOrNull { it.productId == SKU_REMOVE_ADS }
+                Log.d(TAG_BILLING, "Loaded product: ${coffeeProductDetails?.name} (${getFormattedCoffeePrice()})")
+                notifyCoffeePriceToJs()
+            } else {
+                Log.w(TAG_BILLING, "Product query empty/failed: ${result.responseCode} ${result.debugMessage}")
+            }
+        }
+    }
+
+    private fun getFormattedCoffeePrice(): String {
+        return coffeeProductDetails?.oneTimePurchaseOfferDetails?.formattedPrice ?: ""
+    }
+
+    private fun launchCoffeePurchase(): Boolean {
+        val client = billingClient
+        if (client == null || !client.isReady) {
+            connectBilling()
+            notifyPurchaseError("Google Play Store is connecting. Please try again in a moment.")
+            return true // Never grant a fake free unlock on Android!
+        }
+
+        val details = coffeeProductDetails
+        if (details == null) {
+            queryCoffeeProduct()
+            notifyPurchaseError("Store product 'remove_ads_coffee' isn't ready yet. Check Play Console or try again.")
+            return true
+        }
+
+        runOnUiThread {
+            val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(details)
+                .build()
+            val flowParams = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(listOf(productParams))
+                .build()
+            val launchResult = client.launchBillingFlow(this, flowParams)
+            if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                if (launchResult.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+                    queryExistingPurchases(notifyResult = true)
+                } else {
+                    notifyPurchaseError("Could not start Google Play payment (${launchResult.responseCode}).")
+                }
+            }
+        }
+        return true
+    }
+
+    private fun queryExistingPurchases(notifyResult: Boolean) {
+        val client = billingClient
+        if (client == null || !client.isReady) {
+            connectBilling()
+            if (notifyResult) notifyRestoreResult(isAdsRemovedPref())
+            return
+        }
+
+        val params = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+
+        client.queryPurchasesAsync(params) { result, purchases ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                var owned = false
+                for (p in purchases) {
+                    if (p.products.contains(SKU_REMOVE_ADS) &&
+                        p.purchaseState == Purchase.PurchaseState.PURCHASED
+                    ) {
+                        owned = true
+                        acknowledgeIfNeeded(p)
+                    }
+                }
+                setAdsRemoved(owned)
+                if (notifyResult) notifyRestoreResult(owned)
+            } else {
+                Log.w(TAG_BILLING, "Query purchases failed: ${result.debugMessage}")
+                if (notifyResult) notifyRestoreResult(isAdsRemovedPref())
+            }
+        }
+    }
+
+    override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
+        when (result.responseCode) {
+            BillingClient.BillingResponseCode.OK -> {
+                if (purchases != null) {
+                    for (purchase in purchases) {
+                        handlePurchase(purchase)
+                    }
+                }
+            }
+            BillingClient.BillingResponseCode.USER_CANCELED -> {
+                Log.d(TAG_BILLING, "Purchase canceled by user")
+            }
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
+                queryExistingPurchases(notifyResult = true)
+            }
+            else -> {
+                notifyPurchaseError("Payment failed (${result.responseCode}). Please try again.")
+            }
+        }
+    }
+
+    private fun handlePurchase(purchase: Purchase) {
+        if (!purchase.products.contains(SKU_REMOVE_ADS)) return
+
+        when (purchase.purchaseState) {
+            Purchase.PurchaseState.PURCHASED -> {
+                acknowledgeIfNeeded(purchase)
+                setAdsRemoved(true)
+            }
+            Purchase.PurchaseState.PENDING -> {
+                notifyPurchaseError("Payment pending — ad-free mode will unlock once Google Play confirms it.")
+            }
+            else -> {}
+        }
+    }
+
+    private fun acknowledgeIfNeeded(purchase: Purchase) {
+        if (purchase.isAcknowledged) return
+        val client = billingClient ?: return
+        val ackParams = AcknowledgePurchaseParams.newBuilder()
+            .setPurchaseToken(purchase.purchaseToken)
+            .build()
+        client.acknowledgePurchase(ackParams) { ackResult ->
+            if (ackResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                Log.d(TAG_BILLING, "Purchase acknowledged")
+            } else {
+                Log.w(TAG_BILLING, "Acknowledge failed: ${ackResult.debugMessage}")
+            }
+        }
+    }
+
+    private fun isAdsRemovedPref(): Boolean = prefs.getBoolean("ads_removed", false)
+
+    private fun setAdsRemoved(owned: Boolean) {
+        prefs.edit().putBoolean("ads_removed", owned).apply()
+        if (owned) {
+            interstitialAd = null
+        }
+        notifyAdsRemovedToJs(owned)
+    }
+
+    private fun notifyAdsRemovedToJs(owned: Boolean) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.__dontTouchSetAdsRemoved) window.__dontTouchSetAdsRemoved($owned);",
+                null
+            )
+        }
+    }
+
+    private fun notifyCoffeePriceToJs() {
+        val price = getFormattedCoffeePrice()
+        if (price.isEmpty()) return
+        val quoted = JSONObject.quote(price)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.__dontTouchSetCoffeePrice) window.__dontTouchSetCoffeePrice($quoted);",
+                null
+            )
+        }
+    }
+
+    private fun notifyPurchaseError(message: String) {
+        val quoted = JSONObject.quote(message)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.__dontTouchOnPurchaseError) window.__dontTouchOnPurchaseError($quoted);",
+                null
+            )
+        }
+    }
+
+    private fun notifyRestoreResult(owned: Boolean) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.__dontTouchOnRestoreResult) window.__dontTouchOnRestoreResult($owned);",
+                null
+            )
+        }
+    }
+
+    // ---- Google AdMob ----
 
     private fun loadInterstitialAd() {
         if (isLoadingInterstitial || interstitialAd != null || isAdsRemovedPref()) return
@@ -152,13 +418,13 @@ class MainActivity : AppCompatActivity() {
                 override fun onAdLoaded(ad: InterstitialAd) {
                     isLoadingInterstitial = false
                     interstitialAd = ad
-                    Log.d("DontTouchAds", "Interstitial loaded")
+                    Log.d(TAG_ADS, "Interstitial loaded")
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     isLoadingInterstitial = false
                     interstitialAd = null
-                    Log.w("DontTouchAds", "Interstitial failed: ${error.message}")
+                    Log.w(TAG_ADS, "Interstitial failed: ${error.message}")
                 }
             }
         )
@@ -175,13 +441,13 @@ class MainActivity : AppCompatActivity() {
                 override fun onAdLoaded(ad: RewardedAd) {
                     isLoadingRewarded = false
                     rewardedAd = ad
-                    Log.d("DontTouchAds", "Rewarded loaded")
+                    Log.d(TAG_ADS, "Rewarded loaded")
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     isLoadingRewarded = false
                     rewardedAd = null
-                    Log.w("DontTouchAds", "Rewarded failed: ${error.message}")
+                    Log.w(TAG_ADS, "Rewarded failed: ${error.message}")
                 }
             }
         )
@@ -270,6 +536,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         webView.onResume()
         applyImmersiveMode()
+        // Re-check Play purchases on resume (handles pending payments & multi-device restores)
+        if (isBillingReady) {
+            queryExistingPurchases(notifyResult = false)
+        } else {
+            connectBilling()
+        }
         webView.evaluateJavascript("if (window.__dontTouchResume) window.__dontTouchResume();", null)
     }
 
@@ -279,6 +551,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        billingClient?.endConnection()
+        billingClient = null
         webView.removeJavascriptInterface("AndroidBridge")
         webView.destroy()
         super.onDestroy()
@@ -329,14 +603,14 @@ class MainActivity : AppCompatActivity() {
         fun isAdsRemoved(): Boolean = activity.isAdsRemovedPref()
 
         @JavascriptInterface
-        fun purchaseRemoveAds(): Boolean {
-            // Wire Google Play BillingClient SKU "remove_ads_coffee" here for live purchases.
-            return false
-        }
+        fun getCoffeePrice(): String = activity.getFormattedCoffeePrice()
+
+        @JavascriptInterface
+        fun purchaseRemoveAds(): Boolean = activity.launchCoffeePurchase()
 
         @JavascriptInterface
         fun restorePurchases() {
-            // Query Google Play BillingClient purchases here for live restore.
+            activity.queryExistingPurchases(notifyResult = true)
         }
 
         @JavascriptInterface

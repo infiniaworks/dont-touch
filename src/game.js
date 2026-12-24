@@ -268,6 +268,7 @@
       this.activeLbTab = 'top';
       this.activeModalTab = 'global';
       this.adsRemoved = this._loadAdsRemoved();
+      this.coffeePriceText = '$2.99';
       this.runsSinceAd = 0;
       this.adCountdownTimer = null;
       this.rewardCountdownTimer = null;
@@ -356,11 +357,41 @@
 
       // Bridge callback from Android Google Play Billing / AdMob
       window.__dontTouchSetAdsRemoved = (owned) => {
+        const wasRemoved = this.adsRemoved;
         this.adsRemoved = Boolean(owned);
         this._saveAdsRemoved(this.adsRemoved);
         this._syncAdsRemovedUI();
-        if (this.adsRemoved && !this.adOverlay.classList.contains('hidden')) {
+        if (this.adsRemoved) {
           this._closeAdOverlay();
+          if (!wasRemoved) {
+            this.closeCoffeeModal();
+            audio.playNewBest();
+            this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 20, 70, 220, 'star');
+          }
+        }
+      };
+
+      window.__dontTouchSetCoffeePrice = (priceStr) => {
+        if (priceStr && typeof priceStr === 'string') {
+          this.coffeePriceText = priceStr;
+          this._syncAdsRemovedUI();
+        }
+      };
+
+      window.__dontTouchOnPurchaseError = (msg) => {
+        if (this.coffeeModalDesc && msg) {
+          this.coffeeModalDesc.textContent = msg;
+        }
+      };
+
+      window.__dontTouchOnRestoreResult = (owned) => {
+        if (owned) {
+          this.adsRemoved = true;
+          this._saveAdsRemoved(true);
+          this._syncAdsRemovedUI();
+          this.closeCoffeeModal();
+        } else if (this.coffeeModalDesc) {
+          this.coffeeModalDesc.textContent = 'No previous Google Play purchase found for this account.';
         }
       };
 
@@ -369,14 +400,18 @@
         this.reviveRun();
       };
 
-      // Sync purchase state from Android Billing if running inside app
+      // Sync purchase state & localized Google Play price from Android Billing
       try {
-        if (window.AndroidBridge && typeof window.AndroidBridge.isAdsRemoved === 'function') {
-          if (window.AndroidBridge.isAdsRemoved()) {
+        if (window.AndroidBridge) {
+          if (typeof window.AndroidBridge.isAdsRemoved === 'function' && window.AndroidBridge.isAdsRemoved()) {
             this.adsRemoved = true;
             this._saveAdsRemoved(true);
-            this._syncAdsRemovedUI();
           }
+          if (typeof window.AndroidBridge.getCoffeePrice === 'function') {
+            const p = window.AndroidBridge.getCoffeePrice();
+            if (p) this.coffeePriceText = p;
+          }
+          this._syncAdsRemovedUI();
         }
       } catch (_) {}
 
@@ -607,10 +642,12 @@
       }
       if (this.coffeeBtnGameOver) {
         this.coffeeBtnGameOver.classList.toggle('is-owned', this.adsRemoved);
-        this.coffeeLabelGameOver.textContent = this.adsRemoved ? 'Ad-Free ♥' : 'No Ads · $2.99';
+        this.coffeeLabelGameOver.textContent = this.adsRemoved ? 'Ad-Free ♥' : `No Ads · ${this.coffeePriceText}`;
       }
       if (this.coffeeBtnAd) {
         this.coffeeBtnAd.classList.toggle('hidden', this.adsRemoved);
+        const adSpan = this.coffeeBtnAd.querySelector('span:last-child');
+        if (adSpan) adSpan.textContent = `Remove Ads Forever · ${this.coffeePriceText}`;
       }
       if (this.continueBtn && !this.continueUsed) {
         this.continueIcon.textContent = this.adsRemoved ? '♥' : '▶';
@@ -627,7 +664,7 @@
         this.coffeeModalTitle.textContent = 'Buy a Coffee';
         this.coffeeModalDesc.innerHTML = 'Support the indie maker &amp; enjoy <strong>Don\'t Touch</strong> completely <strong>ad-free forever</strong>!';
         this.buyCoffeeConfirmBtn.classList.remove('hidden');
-        this.buyCoffeeConfirmLabel.textContent = 'SUPPORT · $2.99';
+        this.buyCoffeeConfirmLabel.textContent = `SUPPORT · ${this.coffeePriceText}`;
       }
       this.coffeeOverlay.classList.remove('hidden');
     }
@@ -656,7 +693,9 @@
     restoreCoffeePurchase() {
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.restorePurchases === 'function') {
+          this.coffeeModalDesc.textContent = 'Checking your Google Play purchases…';
           window.AndroidBridge.restorePurchases();
+          return; // Native callback (__dontTouchOnRestoreResult) will update UI
         }
       } catch (_) {}
       this._syncAdsRemovedUI();

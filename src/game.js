@@ -19,10 +19,12 @@
   const STORAGE_NICKNAME_KEY = 'dont_touch_nickname_v1';
   const STORAGE_ADS_REMOVED_KEY = 'dont_touch_ads_removed_v1';
   const STORAGE_LEVEL_KEY = 'dont_touch_level_v1';
+  const STORAGE_CHECKPOINT_KEY = 'dont_touch_checkpoint_v1';
   const STORAGE_STORY_SEEN_KEY = 'dont_touch_story_seen_v1';
   const STORAGE_ENDING_SEEN_KEY = 'dont_touch_ending_seen_v1';
   const MAX_LEVEL = 999;
-  const POINTS_PER_LEVEL = 10; // Every 10 total points earned advances Pip's journey by +1 Level!
+  const POINTS_PER_LEVEL = 10; // Every 10 total points earned advances +1 Level in the current run
+  const CHECKPOINT_INTERVAL = 5; // Checkpoints save every 5 levels (Lv. 0, 5, 10, 15, ..., 995, 999)
 
   const SKY_THEMES = [
     { name: 'Morning Peach', top: '#fff3eb', bottom: '#e7f5ff' },
@@ -259,9 +261,13 @@
       this.stageDot = document.getElementById('stageDot');
       this.stageLabel = document.getElementById('stageLabel');
       this.levelValueEl = document.getElementById('levelValue');
+      this.nextCpValueEl = document.getElementById('nextCpValue');
       this.startLevelValue = document.getElementById('startLevelValue');
+      this.finalCheckpointEl = document.getElementById('finalCheckpoint');
       this.storyBtnStart = document.getElementById('storyBtnStart');
       this.storyOverlay = document.getElementById('storyOverlay');
+      this.storyCanvas = document.getElementById('storyCanvas');
+      this.storyCtx = this.storyCanvas ? this.storyCanvas.getContext('2d') : null;
       this.storyBadge = document.getElementById('storyBadge');
       this.storyEmoji = document.getElementById('storyEmoji');
       this.storyTitle = document.getElementById('storyTitle');
@@ -400,10 +406,9 @@
       this.hasDragged = false;
       this.newBestAchieved = false;
 
-      // Sky color interpolation
-      this.journeyXp = this._loadJourneyXp();
-      this.currentLevel = this._levelFromXp(this.journeyXp);
-      this.runBaseXp = this.journeyXp;
+      // Sky color interpolation & checkpoint-based journey level
+      this.checkpointLevel = this._loadCheckpoint();
+      this.currentLevel = this.checkpointLevel;
       this.storySeen = this._loadFlag(STORAGE_STORY_SEEN_KEY);
       this.endingSeen = this._loadFlag(STORAGE_ENDING_SEEN_KEY);
       this.activeStory = null;
@@ -577,19 +582,34 @@
       } catch (_) {}
     }
 
-    _loadJourneyXp() {
+    _loadCheckpoint() {
       try {
-        const val = parseInt(localStorage.getItem(STORAGE_LEVEL_KEY), 10);
-        return Number.isFinite(val) && val > 0 ? val : 0;
+        const val = parseInt(localStorage.getItem(STORAGE_CHECKPOINT_KEY), 10);
+        if (Number.isFinite(val) && val >= 0) {
+          return Math.min(MAX_LEVEL, val);
+        }
+        // Migrate any earlier XP-based progress to the nearest lower checkpoint
+        const oldXp = parseInt(localStorage.getItem(STORAGE_LEVEL_KEY), 10);
+        if (Number.isFinite(oldXp) && oldXp > 0) {
+          const oldLv = Math.min(MAX_LEVEL, Math.floor(oldXp / POINTS_PER_LEVEL));
+          return Math.floor(oldLv / CHECKPOINT_INTERVAL) * CHECKPOINT_INTERVAL;
+        }
+        return 0;
       } catch (_) {
         return 0;
       }
     }
 
-    _saveJourneyXp(xp) {
+    _saveCheckpoint(lv) {
       try {
-        localStorage.setItem(STORAGE_LEVEL_KEY, String(Math.max(0, Math.floor(xp))));
+        localStorage.setItem(STORAGE_CHECKPOINT_KEY, String(Math.max(0, Math.min(MAX_LEVEL, Math.floor(lv)))));
       } catch (_) {}
+    }
+
+    _nextCheckpointAfter(lv) {
+      if (lv >= MAX_LEVEL) return MAX_LEVEL;
+      const next = (Math.floor(lv / CHECKPOINT_INTERVAL) + 1) * CHECKPOINT_INTERVAL;
+      return Math.min(MAX_LEVEL, next);
     }
 
     _loadFlag(key) {
@@ -622,7 +642,214 @@
 
     _syncLevelUI() {
       if (this.levelValueEl) this.levelValueEl.textContent = String(this.currentLevel);
-      if (this.startLevelValue) this.startLevelValue.textContent = String(this.currentLevel);
+      if (this.nextCpValueEl) this.nextCpValueEl.textContent = String(this._nextCheckpointAfter(this.currentLevel));
+      if (this.startLevelValue) this.startLevelValue.textContent = String(this.checkpointLevel);
+      if (this.finalCheckpointEl) this.finalCheckpointEl.textContent = `Lv.${this.checkpointLevel}`;
+    }
+
+    _renderStorySketch() {
+      const ctx = this.storyCtx;
+      const s = this.activeStory;
+      if (!ctx || !s || !this.storyCanvas) return;
+      const W = this.storyCanvas.width;
+      const H = this.storyCanvas.height;
+      const t = this.globalTime;
+
+      // Cozy cream sketchbook paper
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#fff9ec';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle ruled notebook paper lines
+      ctx.strokeStyle = 'rgba(182, 165, 138, 0.22)';
+      ctx.lineWidth = 1;
+      for (let y = 26; y < H; y += 22) {
+        ctx.beginPath();
+        ctx.moveTo(10, y);
+        ctx.lineTo(W - 10, y);
+        ctx.stroke();
+      }
+
+      const sketchCircle = (cx, cy, r, fill, stroke = '#493b5c', lw = 2.2) => {
+        ctx.save();
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let i = 0; i <= 20; i++) {
+          const a = (i / 20) * Math.PI * 2;
+          const wob = Math.sin(a * 5 + t * 2) * 0.9;
+          const px = cx + Math.cos(a) * (r + wob);
+          const py = cy + Math.sin(a) * (r + wob);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      const sketchPip = (cx, cy, r, face = 'happy', crown = false) => {
+        ctx.fillStyle = 'rgba(255, 150, 185, 0.26)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.55 + Math.sin(t * 3.5) * 2, 0, Math.PI * 2);
+        ctx.fill();
+        sketchCircle(cx, cy, r, '#ffb7cd', '#5c3c58', 2.4);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.34, cy - r * 0.36, r * 0.22, r * 0.13, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#5c3c58';
+        ctx.strokeStyle = '#5c3c58';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        if (face === 'scared') {
+          ctx.beginPath();
+          ctx.arc(cx - 6, cy - 1, 2.5, 0, Math.PI * 2);
+          ctx.arc(cx + 6, cy - 1, 2.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy + 7, 2.5, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (face === 'proud') {
+          ctx.beginPath();
+          ctx.arc(cx - 6.5, cy + 1, 3, Math.PI + 0.2, Math.PI * 2 - 0.2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx + 6.5, cy + 1, 3, Math.PI + 0.2, Math.PI * 2 - 0.2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx, cy + 4, 3.8, 0.2, Math.PI - 0.2);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx - 6.5, cy - 1, 2.5, 0, Math.PI * 2);
+          ctx.arc(cx + 6.5, cy - 1, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(cx, cy + 3, 3.3, 0.2, Math.PI - 0.2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(255, 102, 145, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(cx - 11, cy + 3, 3.2, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 11, cy + 3, 3.2, 1.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (crown) {
+          ctx.fillStyle = '#ffcb47';
+          ctx.strokeStyle = '#6b4700';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(cx - 11, cy - r + 1);
+          ctx.lineTo(cx - 12, cy - r - 12);
+          ctx.lineTo(cx - 5, cy - r - 6);
+          ctx.lineTo(cx, cy - r - 15);
+          ctx.lineTo(cx + 5, cy - r - 6);
+          ctx.lineTo(cx + 12, cy - r - 12);
+          ctx.lineTo(cx + 11, cy - r + 1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      };
+
+      const bob = Math.sin(t * 3.2) * 5;
+      const drawSpark = (x, y, sz, col) => {
+        ctx.fillStyle = col;
+        drawStar(ctx, x, y, 4, sz, sz * 0.35, t * 0.8);
+        ctx.fill();
+      };
+
+      if (s.mode === 'intro') {
+        if (s.idx === 0) {
+          ctx.fillStyle = 'rgba(182, 224, 255, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(W * 0.5, H * 0.52, 108, 62, 0, 0, Math.PI * 2);
+          ctx.fill();
+          sketchCircle(64, 62, 18, '#ffffff', '#b8aec7', 1.5);
+          sketchCircle(82, 62, 14, '#ffffff', '#b8aec7', 1.5);
+          sketchCircle(206, 124, 16, '#ffffff', '#b8aec7', 1.5);
+          sketchCircle(224, 126, 12, '#ffffff', '#b8aec7', 1.5);
+          drawSpark(212, 48, 8, '#ffcf5c');
+          drawSpark(58, 128, 7, '#ff9ab8');
+          sketchPip(W * 0.5, H * 0.5 + bob, 26, 'happy', false);
+        } else if (s.idx === 1) {
+          ctx.fillStyle = 'rgba(255, 212, 226, 0.36)';
+          ctx.beginPath();
+          ctx.ellipse(W * 0.5, H * 0.52, 92, 64, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.save();
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = '#ff6f96';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(W * 0.5, H * 0.5 + bob * 0.5, 42 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          const creep = Math.sin(t * 2.6) * 6;
+          sketchCircle(62 + creep, H * 0.54, 21, '#6ee0b2', '#28614c', 2.2);
+          ctx.fillStyle = '#28614c';
+          ctx.fillRect(54 + creep, H * 0.51, 4, 4);
+          ctx.fillRect(66 + creep, H * 0.51, 4, 4);
+          sketchCircle(214 - creep, H * 0.46, 20, '#b39af8', '#4b3882', 2.2);
+          ctx.fillStyle = '#4b3882';
+          ctx.fillRect(206 - creep, H * 0.43, 4, 4);
+          ctx.fillRect(218 - creep, H * 0.43, 4, 4);
+          ctx.font = '700 18px Fredoka, ui-rounded, sans-serif';
+          ctx.fillStyle = '#f06084';
+          ctx.textAlign = 'center';
+          ctx.fillText('!', 100, 48 + Math.sin(t * 6) * 3);
+          ctx.fillText('!', 176, 46 - Math.sin(t * 6) * 3);
+          sketchPip(W * 0.5, H * 0.5 + bob * 0.4, 23, 'scared', false);
+        } else {
+          ctx.strokeStyle = '#9f8fd1';
+          ctx.lineWidth = 2.6;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(36, 128);
+          ctx.quadraticCurveTo(96, 54, 146, 114);
+          ctx.quadraticCurveTo(192, 160, 236, 64);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.strokeStyle = '#493b5c';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(146, 114);
+          ctx.lineTo(146, 86);
+          ctx.stroke();
+          ctx.fillStyle = '#5dd8a8';
+          ctx.beginPath();
+          ctx.moveTo(146, 86);
+          ctx.lineTo(164, 93);
+          ctx.lineTo(146, 100);
+          ctx.closePath();
+          ctx.fill();
+          ctx.font = '700 11px Fredoka, ui-rounded, sans-serif';
+          ctx.fillStyle = '#493b5c';
+          ctx.textAlign = 'center';
+          ctx.fillText('Lv.0', 38, 152);
+          ctx.fillText('Cp.5', 146, 134);
+          ctx.fillText('Lv.999', 236, 102);
+          drawSpark(236, 60, 22 + Math.sin(t * 4) * 2.5, '#ffcb47');
+          drawSpark(236, 60, 12, '#fff9df');
+          sketchPip(40 + ((t * 18) % 100) * 0.25, 118 + bob * 0.5, 16, 'happy', false);
+        }
+      } else {
+        ctx.fillStyle = 'rgba(255, 224, 125, 0.34)';
+        ctx.beginPath();
+        ctx.arc(W * 0.5, H * 0.5, 76 + Math.sin(t * 3) * 4, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 6; i++) {
+          const a = t * 0.9 + (i * Math.PI * 2) / 6;
+          drawSpark(W * 0.5 + Math.cos(a) * 86, H * 0.5 + Math.sin(a) * 52, 8, i % 2 === 0 ? '#ffcb47' : '#ff8da6');
+        }
+        sketchPip(W * 0.5, H * 0.54 + bob * 0.7, 27, 'proud', true);
+      }
     }
 
     _openStory(mode, startAfter = false) {
@@ -1260,12 +1487,7 @@
 
       this.playBtn.addEventListener('click', () => {
         triggerHaptic('tap');
-        if (!this.storySeen) {
-          this._openStory('intro', true);
-          return;
-        }
-        audio.playStart();
-        this.startGame();
+        this._openStory('intro', true);
       });
 
       if (this.storyBtnStart) {
@@ -1604,9 +1826,8 @@
       this.orb.trail = [];
       this.orb.auraFlash = 0;
 
-      // Pick a fresh cozy random sky theme & unique level music for this run!
-      this.runBaseXp = this.journeyXp;
-      this.currentLevel = this._levelFromXp(this.journeyXp);
+      // Every run starts from your last unlocked Checkpoint (NOT mid-checkpoint level!)
+      this.currentLevel = this.checkpointLevel;
       this._pickRandomTheme();
       this.skyTopRgb = hexToRgb(this.activeTheme.top);
       this.skyBottomRgb = hexToRgb(this.activeTheme.bottom);
@@ -1720,36 +1941,44 @@
       this.lastDisplayedScore = score;
       this.scoreEl.textContent = String(score);
 
-      // Advance persistent Journey Level (Lv. 0 -> Lv. 999), change sky & music on every level-up!
-      const newXp = Math.max(this.journeyXp, this.runBaseXp + score);
-      if (newXp > this.journeyXp) {
-        this.journeyXp = newXp;
-        this._saveJourneyXp(this.journeyXp);
-        const newLv = this._levelFromXp(this.journeyXp);
-        if (newLv > this.currentLevel) {
-          this.currentLevel = newLv;
-          this._syncLevelUI();
-          this._pickRandomTheme();
-          audio.setMusicLevel(newLv);
-          const milestone = MILESTONE_LINES[newLv];
-          if (milestone) {
-            this.stageToast.textContent = milestone;
-            this.stageToast.style.color = '#7c67c9';
-            this.stageToast.classList.add('show');
-            this.toastTimer = 2.6;
-          } else {
-            this.stageToast.textContent = `Lv. ${newLv} · ${this.activeTheme.name}`;
-            this.stageToast.style.color = '#7c67c9';
-            this.stageToast.classList.add('show');
-            this.toastTimer = 1.25;
-          }
-          if (newLv >= MAX_LEVEL && !this.endingSeen) {
-            this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 28, 80, 250, 'star');
-            this.state = 'paused';
-            this.pointerActive = false;
-            audio.stopMusic();
-            this._openStory('ending', false);
-          }
+      // Advance run level from last Checkpoint (+1 Lv per 10 pts). Checkpoints save only every 5 levels!
+      const runLv = Math.min(MAX_LEVEL, this.checkpointLevel + Math.floor(score / POINTS_PER_LEVEL));
+      if (runLv > this.currentLevel) {
+        this.currentLevel = runLv;
+        this._pickRandomTheme();
+        audio.setMusicLevel(runLv);
+
+        const reachedCp =
+          runLv >= MAX_LEVEL
+            ? MAX_LEVEL
+            : Math.floor(runLv / CHECKPOINT_INTERVAL) * CHECKPOINT_INTERVAL;
+        if (reachedCp > this.checkpointLevel) {
+          this.checkpointLevel = reachedCp;
+          this._saveCheckpoint(this.checkpointLevel);
+          audio.playCheckpoint();
+          this._spawnBurst(this.orb.x, this.orb.y, ['#5dd8a8', '#ffcb57', '#ffffff'], 16, 55, 180, 'star');
+          this.stageToast.textContent = `🚩 Checkpoint Lv. ${reachedCp} Saved!`;
+          this.stageToast.style.color = '#1f8a60';
+          this.stageToast.classList.add('show');
+          this.toastTimer = 2.4;
+        } else {
+          const milestone = MILESTONE_LINES[runLv];
+          this.stageToast.textContent = milestone || `Lv. ${runLv} · ${this.activeTheme.name}`;
+          this.stageToast.style.color = '#7c67c9';
+          this.stageToast.classList.add('show');
+          this.toastTimer = milestone ? 2.4 : 1.2;
+        }
+
+        this._syncLevelUI();
+
+        if (runLv >= MAX_LEVEL && !this.endingSeen) {
+          this.checkpointLevel = MAX_LEVEL;
+          this._saveCheckpoint(MAX_LEVEL);
+          this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 28, 80, 250, 'star');
+          this.state = 'paused';
+          this.pointerActive = false;
+          audio.stopMusic();
+          this._openStory('ending', false);
         }
       }
 
@@ -1888,6 +2117,10 @@
         const dt = Math.min(Math.max(rawDt, 0), 0.05);
         this._update(dt);
         this._render();
+      }
+      if (this.activeStory) {
+        this.globalTime += Math.min(Math.max(rawDt, 0), 0.05) * (this.state === 'paused' ? 1 : 0);
+        this._renderStorySketch();
       }
 
       requestAnimationFrame((t) => this._loop(t));

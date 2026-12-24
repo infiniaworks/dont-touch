@@ -179,6 +179,13 @@
       });
     }
 
+    playCheckpoint() {
+      this.unlock();
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+        this._tone({ freq: n, type: 'triangle', duration: 0.16, gain: 0.095, delay: i * 0.055 });
+      });
+    }
+
     _tone({ freq, endFreq, type = 'sine', duration = 0.12, gain = 0.12, delay = 0 }) {
       if (this.muted || !this.ctx) return;
       const now = this.ctx.currentTime + delay;

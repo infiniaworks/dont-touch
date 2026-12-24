@@ -448,6 +448,42 @@ body.ads-removed .web-ad-bottom {
   font-size: 12px;
 }
 
+.gameover-footer-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.home-mini-btn {
+  appearance: none;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background: #f1ebf8;
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(105, 81, 138, 0.12);
+  transition: transform 0.14s ease, background-color 0.16s ease;
+}
+
+.home-mini-btn:hover {
+  background: #e8dff5;
+  transform: translateY(-1px);
+}
+
+.home-mini-btn:active {
+  transform: scale(0.95);
+}
+
 .coffee-full {
   width: 100%;
   padding: 11px 16px;

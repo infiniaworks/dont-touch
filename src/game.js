@@ -212,6 +212,7 @@
       this.coffeeLabelStart = document.getElementById('coffeeLabelStart');
       this.coffeeBtnGameOver = document.getElementById('coffeeBtnGameOver');
       this.coffeeLabelGameOver = document.getElementById('coffeeLabelGameOver');
+      this.homeBtnGameOver = document.getElementById('homeBtnGameOver');
       this.coffeeBtnAd = document.getElementById('coffeeBtnAd');
       this.coffeeOverlay = document.getElementById('coffeeOverlay');
       this.coffeeModalTitle = document.getElementById('coffeeModalTitle');
@@ -421,7 +422,7 @@
       }
       if (this.coffeeBtnGameOver) {
         this.coffeeBtnGameOver.classList.toggle('is-owned', this.adsRemoved);
-        this.coffeeLabelGameOver.textContent = this.adsRemoved ? 'Ad-Free ♥ Thank you!' : 'No Ads Coffee · $2.99';
+        this.coffeeLabelGameOver.textContent = this.adsRemoved ? 'Ad-Free ♥' : 'No Ads · $2.99';
       }
       if (this.coffeeBtnAd) {
         this.coffeeBtnAd.classList.toggle('hidden', this.adsRemoved);
@@ -847,6 +848,12 @@
         this._closeRewardAdOverlay();
       });
 
+      this.homeBtnGameOver.addEventListener('click', () => {
+        triggerHaptic('tap');
+        audio.playPop();
+        this.goToMenu();
+      });
+
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           this.onAppPause();
@@ -938,7 +945,7 @@
       this.logicalH = h / this.scale;
 
       // Place orb comfortably in the lower quarter (leaving room for thumbs & sightlines)
-      const orbHomeY = this.state === 'start' ? this.logicalH * 0.56 : this.logicalH - Math.max(122, this.logicalH * 0.19);
+      const orbHomeY = this.state === 'start' ? this.logicalH * 0.47 : this.logicalH - Math.max(122, this.logicalH * 0.19);
       this.orb.y = orbHomeY;
       this.orb.x = clamp(this.orb.x, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
       this.orb.targetX = clamp(this.orb.targetX, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
@@ -1309,9 +1316,9 @@
       this._updateParticles(dt);
 
       if (this.state === 'start') {
-        // Gentle idle bob & cozy showcase motion
+        // Gentle idle bob & cozy showcase motion centered cleanly between title & BEST pill
         this.orb.x = LOGICAL_W * 0.5 + Math.sin(this.globalTime * 1.15) * 34;
-        this.orb.y = this.logicalH * 0.56 + Math.sin(this.globalTime * 2.3) * 8;
+        this.orb.y = this.logicalH * 0.47 + Math.sin(this.globalTime * 2.3) * 8;
         this.orb.lookX = Math.cos(this.globalTime * 1.15) * 3;
         return;
       }

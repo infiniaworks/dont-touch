@@ -841,7 +841,7 @@
       this.activeLbTab = 'top';
       this.activeModalTab = 'global';
       this.adsRemoved = this._loadAdsRemoved();
-      this.coffeePriceText = '$2.99';
+      this.coffeePriceText = 'Rp50.000';
       this.runsSinceAd = 0;
       this.adCountdownTimer = null;
       this.rewardCountdownTimer = null;
@@ -1485,7 +1485,7 @@
       if (!this.coinShopOverlay) return;
       this._syncCoinUI();
       if (this.coinShopDesc) {
-        this.coinShopDesc.innerHTML = `Balance: <strong>${this.coins} coins</strong> · 100 Coins = $2.00<br />Unlock cute &amp; rare costumes for Pip!`;
+        this.coinShopDesc.innerHTML = `Balance: <strong>${this.coins} coins</strong> · 100 Coins = Rp35.000<br />Unlock cute &amp; rare costumes for Pip!`;
       }
       this._renderCoinPacks();
       this.coinShopOverlay.classList.remove('hidden');

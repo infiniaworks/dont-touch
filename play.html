@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.4.9" />
+  <link rel="stylesheet" href="styles.css?v=2.4.10" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -245,7 +245,7 @@
         </div>
       </section>
 
-      <!-- Coin Shop Overlay (100 Coins = $2.00 — Google Play on Android, Stripe on Web) -->
+      <!-- Coin Shop Overlay (100 Coins = Rp35.000 — Google Play on Android, Stripe on Web) -->
       <section class="overlay overlay-pause hidden" id="coinShopOverlay" aria-label="Coin Shop">
         <div class="result-card coinshop-card">
           <div class="board-header">
@@ -257,7 +257,7 @@
             </button>
           </div>
           <p class="coinshop-desc" id="coinShopDesc">
-            Balance: <strong><span id="coinBalanceShop">50</span> coins</strong> · 100 Coins = $2.00<br />
+            Balance: <strong><span id="coinBalanceShop">50</span> coins</strong> · 100 Coins = Rp35.000<br />
             Unlock cute &amp; rare costumes for Pip!
           </p>
           <div class="coinpack-list" id="coinPackList"></div>
@@ -419,7 +419,7 @@
             <div class="gameover-footer-row">
               <button class="coffee-btn coffee-compact" id="coffeeBtnGameOver" type="button">
                 <span class="coffee-emoji" aria-hidden="true">☕</span>
-                <span id="coffeeLabelGameOver">No Ads · $2.99</span>
+                <span id="coffeeLabelGameOver">No Ads · Rp50.000</span>
               </button>
               <button class="home-mini-btn" id="homeBtnGameOver" type="button">
                 <svg class="home-mini-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -443,7 +443,7 @@
           </div>
           <button class="coffee-btn coffee-full" id="coffeeBtnAd" type="button">
             <span class="coffee-emoji" aria-hidden="true">☕</span>
-            <span>Remove Ads Forever · $2.99</span>
+            <span>Remove Ads Forever · Rp50.000</span>
           </button>
           <button class="secondary-btn" id="closeAdBtn" type="button" disabled>
             <span id="closeAdLabel">Continue in 3s</span>
@@ -484,7 +484,7 @@
             <img src="store-assets/stripe-coffee-qr.png" alt="Scan to pay with Stripe" class="coffee-qr-img" width="128" style="width:128px;max-width:128px;height:auto;display:block;border-radius:14px;" />
           </div>
           <button class="primary-btn btn-again coffee-pay-btn" id="buyCoffeeConfirmBtn" type="button">
-            <span id="buyCoffeeConfirmLabel">SUPPORT · $2.99</span>
+            <span id="buyCoffeeConfirmLabel">SUPPORT · Rp50.000</span>
           </button>
           <div class="coffee-footer-actions">
             <button class="text-link-btn" id="restoreCoffeeBtn" type="button">Restore purchase</button>
@@ -518,13 +518,13 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.4.9"></script>
-  <script src="src/worlds.js?v=2.4.9"></script>
-  <script src="src/powerups.js?v=2.4.9"></script>
-  <script src="src/wardrobe.js?v=2.4.9"></script>
-  <script src="src/patterns.js?v=2.4.9"></script>
-  <script src="src/leaderboard.js?v=2.4.9"></script>
-  <script src="src/game.js?v=2.4.9"></script>
+  <script src="src/audio.js?v=2.4.10"></script>
+  <script src="src/worlds.js?v=2.4.10"></script>
+  <script src="src/powerups.js?v=2.4.10"></script>
+  <script src="src/wardrobe.js?v=2.4.10"></script>
+  <script src="src/patterns.js?v=2.4.10"></script>
+  <script src="src/leaderboard.js?v=2.4.10"></script>
+  <script src="src/game.js?v=2.4.10"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

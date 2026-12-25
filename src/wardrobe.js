@@ -1,18 +1,18 @@
-/* Pip's Wardrobe (Colors, Hats, Outfits, Eyes) & Coin Shop Packs (100 Coins = $2.00) */
+/* Pip's Wardrobe (Colors, Hats, Outfits, Eyes) & Coin Shop Packs (100 Coins = Rp35.000) */
 (function () {
   // Replace these 4 URLs with your live Stripe Payment Links (see COIN_SHOP_SETUP.md)
   const STRIPE_COIN_LINKS = {
-    coins_100: '', // e.g. 'https://buy.stripe.com/xxxx' (100 Coins — $2.00)
-    coins_250: '', // e.g. 'https://buy.stripe.com/xxxx' (250 Coins — $4.99)
-    coins_600: '', // e.g. 'https://buy.stripe.com/xxxx' (600 Coins — $9.99)
-    coins_1500: '', // e.g. 'https://buy.stripe.com/xxxx' (1,500 Coins — $19.99)
+    coins_100: '', // e.g. 'https://buy.stripe.com/xxxx' (100 Coins — Rp35.000)
+    coins_250: '', // e.g. 'https://buy.stripe.com/xxxx' (250 Coins — Rp75.000)
+    coins_600: '', // e.g. 'https://buy.stripe.com/xxxx' (600 Coins — Rp165.000)
+    coins_1500: '', // e.g. 'https://buy.stripe.com/xxxx' (1,500 Coins — Rp335.000)
   };
 
   const COIN_PACKS = [
-    { sku: 'coins_100', coins: 100, price: '$2.00', label: '100 Coins', badge: 'STARTER' },
-    { sku: 'coins_250', coins: 250, price: '$4.99', label: '250 Coins', badge: 'POPULAR' },
-    { sku: 'coins_600', coins: 600, price: '$9.99', label: '600 Coins', badge: '+100 BONUS' },
-    { sku: 'coins_1500', coins: 1500, price: '$19.99', label: '1,500 Coins', badge: 'BEST VALUE' },
+    { sku: 'coins_100', coins: 100, price: 'Rp35.000', label: '100 Coins', badge: 'STARTER' },
+    { sku: 'coins_250', coins: 250, price: 'Rp75.000', label: '250 Coins', badge: 'POPULAR' },
+    { sku: 'coins_600', coins: 600, price: 'Rp165.000', label: '600 Coins', badge: '+100 BONUS' },
+    { sku: 'coins_1500', coins: 1500, price: 'Rp335.000', label: '1,500 Coins', badge: 'BEST VALUE' },
   ];
 
   const WARDROBE_ITEMS = [

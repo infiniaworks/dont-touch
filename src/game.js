@@ -617,19 +617,24 @@
       // Input state
       this.pointerActive = false;
       this.pointerId = null;
-      this.keys = { left: false, right: false };
+      this.dragStartPtr = null;
+      this.dragStartOrb = null;
+      this.keys = { left: false, right: false, up: false, down: false };
 
       // Player orb
       this.orb = {
         x: LOGICAL_W * 0.5,
         y: 540,
         targetX: LOGICAL_W * 0.5,
+        targetY: 540,
         vx: 0,
+        vy: 0,
         radius: ORB_RADIUS,
         hitRadius: ORB_HIT_RADIUS,
         blinkTimer: 2.2,
         isBlinking: false,
         lookX: 0,
+        lookY: 0,
         shocked: false,
         trail: [],
         trailTimer: 0,
@@ -2967,7 +2972,13 @@
             this.canvas.setPointerCapture(e.pointerId);
           } catch (_) {}
         }
-        this._setTargetFromClientX(e.clientX);
+        // Relative 2D drag so Pip glides freely in all directions & your finger never hides Pip!
+        const rect = this.canvas.getBoundingClientRect();
+        this.dragStartPtr = {
+          x: ((e.clientX - rect.left) / rect.width) * LOGICAL_W,
+          y: ((e.clientY - rect.top) / rect.height) * this.logicalH,
+        };
+        this.dragStartOrb = { x: this.orb.x, y: this.orb.y };
         this._markDragged();
       });
 
@@ -2982,26 +2993,34 @@
         if (this.state !== 'playing') return;
         if (!this.pointerActive || (this.pointerId !== null && e.pointerId !== this.pointerId)) return;
         e.preventDefault();
-        this._setTargetFromClientX(e.clientX);
+        this._setTargetFromClient(e.clientX, e.clientY);
       });
 
       const endPointer = (e) => {
         if (this.pointerId !== null && e.pointerId !== this.pointerId) return;
         this.pointerActive = false;
         this.pointerId = null;
+        this.dragStartPtr = null;
+        this.dragStartOrb = null;
         if (this.pet) this.pet.isPetting = false;
       };
 
       this.canvas.addEventListener('pointerup', endPointer);
       this.canvas.addEventListener('pointercancel', endPointer);
 
-      // Gentle keyboard support for desktop testing
+      // Gentle 2D keyboard support for desktop testing
       window.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
           this.keys.left = true;
           if (this.state === 'playing') this._markDragged();
         } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
           this.keys.right = true;
+          if (this.state === 'playing') this._markDragged();
+        } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          this.keys.up = true;
+          if (this.state === 'playing') this._markDragged();
+        } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+          this.keys.down = true;
           if (this.state === 'playing') this._markDragged();
         } else if (e.key === ' ' || e.key === 'Enter') {
           if (document.activeElement === this.nicknameInput) return;
@@ -3018,6 +3037,10 @@
           this.keys.left = false;
         } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
           this.keys.right = false;
+        } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          this.keys.up = false;
+        } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+          this.keys.down = false;
         }
       });
     }
@@ -3032,9 +3055,16 @@
       this.scale = w / LOGICAL_W;
       this.logicalH = h / this.scale;
 
-      // Place orb comfortably in the lower quarter (leaving room for thumbs & sightlines)
+      const minY = 96 + ORB_RADIUS;
+      const maxY = Math.max(minY + 40, this.logicalH - 28 - ORB_RADIUS);
       const orbHomeY = this.state === 'start' ? this.logicalH * 0.47 : this.logicalH - Math.max(122, this.logicalH * 0.19);
-      this.orb.y = orbHomeY;
+      if (this.state === 'start') {
+        this.orb.y = orbHomeY;
+        this.orb.targetY = orbHomeY;
+      } else {
+        this.orb.y = clamp(this.orb.y || orbHomeY, minY, maxY);
+        this.orb.targetY = clamp(this.orb.targetY || this.orb.y, minY, maxY);
+      }
       this.orb.x = clamp(this.orb.x, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
       this.orb.targetX = clamp(this.orb.targetX, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
       if (this.map && this.map.open) {
@@ -3042,10 +3072,22 @@
       }
     }
 
-    _setTargetFromClientX(clientX) {
+    _setTargetFromClient(clientX, clientY) {
       const rect = this.canvas.getBoundingClientRect();
       const localX = ((clientX - rect.left) / rect.width) * LOGICAL_W;
-      this.orb.targetX = clamp(localX, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
+      const localY = ((clientY - rect.top) / rect.height) * this.logicalH;
+      const minX = WALL_PAD + ORB_RADIUS;
+      const maxX = LOGICAL_W - WALL_PAD - ORB_RADIUS;
+      const minY = 96 + ORB_RADIUS;
+      const maxY = Math.max(minY + 40, this.logicalH - 28 - ORB_RADIUS);
+
+      if (this.dragStartPtr && this.dragStartOrb) {
+        this.orb.targetX = clamp(this.dragStartOrb.x + (localX - this.dragStartPtr.x), minX, maxX);
+        this.orb.targetY = clamp(this.dragStartOrb.y + (localY - this.dragStartPtr.y), minY, maxY);
+      } else {
+        this.orb.targetX = clamp(localX, minX, maxX);
+        this.orb.targetY = clamp(localY, minY, maxY);
+      }
     }
 
     _markDragged() {
@@ -3107,11 +3149,15 @@
       this.spawner = new PatternSpawner(LOGICAL_W, ORB_RADIUS);
       this.spawnTimer = 0.42;
 
+      const startOrbY = this.logicalH - Math.max(122, this.logicalH * 0.19);
       this.orb.x = LOGICAL_W * 0.5;
       this.orb.targetX = LOGICAL_W * 0.5;
-      this.orb.y = this.logicalH - Math.max(122, this.logicalH * 0.19);
+      this.orb.y = startOrbY;
+      this.orb.targetY = startOrbY;
       this.orb.vx = 0;
+      this.orb.vy = 0;
       this.orb.lookX = 0;
+      this.orb.lookY = 0;
       this.orb.shocked = false;
       this.orb.trail = [];
       this.orb.auraFlash = 0;
@@ -3154,6 +3200,10 @@
       this.pointerId = null;
       this.keys.left = false;
       this.keys.right = false;
+      this.keys.up = false;
+      this.keys.down = false;
+      this.dragStartPtr = null;
+      this.dragStartOrb = null;
       this.pauseOverlay.classList.remove('hidden');
       audio.suspend();
     }
@@ -3611,26 +3661,40 @@
         this._updateScoreUI(this.totalScore, false);
       }
 
-      // Optional keyboard horizontal steering
-      if (this.keys.left || this.keys.right) {
-        const dir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
+      // Optional 2D keyboard steering (Arrow keys / WASD)
+      const moveX = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
+      const moveY = (this.keys.down ? 1 : 0) - (this.keys.up ? 1 : 0);
+      const minY = 96 + ORB_RADIUS;
+      const maxY = Math.max(minY + 40, this.logicalH - 28 - ORB_RADIUS);
+      if (moveX !== 0 || moveY !== 0) {
+        const inv = moveX !== 0 && moveY !== 0 ? 0.7071 : 1;
         this.orb.targetX = clamp(
-          this.orb.targetX + dir * 390 * dt,
+          this.orb.targetX + moveX * inv * 390 * dt,
           WALL_PAD + ORB_RADIUS,
           LOGICAL_W - WALL_PAD - ORB_RADIUS
         );
+        this.orb.targetY = clamp(
+          this.orb.targetY + moveY * inv * 390 * dt,
+          minY,
+          maxY
+        );
       }
 
-      // Smooth frame-rate independent orb interpolation
+      // Smooth frame-rate independent 2D orb interpolation
       const visualR = ORB_RADIUS * this.orbScale;
       const minX = WALL_PAD + Math.min(visualR, ORB_RADIUS + 8);
       const maxX = LOGICAL_W - WALL_PAD - Math.min(visualR, ORB_RADIUS + 8);
       const prevX = this.orb.x;
+      const prevY = this.orb.y;
       const smooth = 1 - Math.exp(-22 * dt);
       this.orb.x += (this.orb.targetX - this.orb.x) * smooth;
+      this.orb.y += (this.orb.targetY - this.orb.y) * smooth;
       this.orb.x = clamp(this.orb.x, minX, maxX);
+      this.orb.y = clamp(this.orb.y, minY, maxY);
       this.orb.vx = dt > 0 ? (this.orb.x - prevX) / dt : 0;
+      this.orb.vy = dt > 0 ? (this.orb.y - prevY) / dt : 0;
       this.orb.lookX = lerp(this.orb.lookX, clamp(this.orb.vx / 130, -4, 4), 1 - Math.exp(-16 * dt));
+      this.orb.lookY = lerp(this.orb.lookY, clamp(this.orb.vy / 150, -3, 3), 1 - Math.exp(-16 * dt));
 
       // Active power-up countdown & orb scaling
       this.rainbowHue = (this.rainbowHue + dt * 260) % 360;
@@ -4900,18 +4964,6 @@
       ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
       ctx.fillRect(0, 0, WALL_PAD * 0.65, this.logicalH);
       ctx.fillRect(LOGICAL_W - WALL_PAD * 0.65, 0, WALL_PAD * 0.65, this.logicalH);
-
-      // Subtle dashed center track guide line near bottom
-      if (this.state === 'playing') {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([7, 9]);
-        ctx.beginPath();
-        ctx.moveTo(WALL_PAD + 14, this.orb.y);
-        ctx.lineTo(LOGICAL_W - WALL_PAD - 14, this.orb.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
       ctx.restore();
     }
 

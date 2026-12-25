@@ -112,7 +112,10 @@
       : `${activePower.shortName || activePower.name.split(' ').pop()} + ${incomingVariant.shortName}`;
     const newIcon = special ? special.icon : '⚗️';
     const newColor = special ? special.color : incomingVariant.color;
-    const newDuration = Math.min(13.5, Math.max(activePower.duration || 6, incomingVariant.duration) + 1.8);
+    // STRICT FINITE TIMER: Add at most +2.2s remaining time, capped at 8.5s total so powers never become everlasting!
+    const remaining = Number.isFinite(activePower.timer) ? Math.max(0, activePower.timer) : 0;
+    const newDuration = 8.5;
+    const newTimer = Math.min(8.5, remaining + 2.2);
     const newMult = +(
       special
         ? Math.max(special.bonusMult, (activePower.scoreMult || 1) + 0.5)
@@ -133,7 +136,7 @@
       color: newColor,
       tint: incomingVariant.tint,
       duration: newDuration,
-      timer: newDuration,
+      timer: newTimer,
       scoreMult: newMult,
       desc: special ? special.desc : `${combinedEffects.length}× Mixed Power!`,
       effects: combinedEffects,

@@ -1,10 +1,11 @@
 /* Don't Touch — Cute & Simple Hyper-Casual Arcade Game */
 (function () {
   const { STAGES, getStageForTime, getLevelProfile, getSmoothInterval, PatternSpawner } = window.DT_Patterns;
-  const { WORLDS, ROUTE_LABELS, CREATURE_STYLES, getWorldByIndex, getWorldWeather } = window.DT_Worlds || {
+  const { WORLDS, ROUTE_LABELS, CREATURE_STYLES, WORLD_STORIES, getWorldByIndex, getWorldWeather } = window.DT_Worlds || {
     WORLDS: [{ id: 'pastel_sky', index: 0, name: 'Pastel Sky', shortName: 'Sky', icon: '☁️', maxLevel: 999, routeMode: 'vertical', skyTop: '#ffefe6', skyBot: '#dff1ff', accent: '#ff8da6', islandTop: '#a8e3a8', islandRim: '#76c27e', weatherPool: ['sunny'] }],
     ROUTE_LABELS: { vertical: { name: 'Vertical', icon: '⬇️' }, horizontal: { name: 'Horizontal', icon: '➡️' }, pan_route: { name: 'Panning', icon: '🎥' }, tilt_3d: { name: '3D Route', icon: '🧭' } },
     CREATURE_STYLES: {},
+    WORLD_STORIES: {},
     getWorldByIndex: () => ({ id: 'pastel_sky', index: 0, name: 'Pastel Sky', shortName: 'Sky', icon: '☁️', maxLevel: 999, routeMode: 'vertical', skyTop: '#ffefe6', skyBot: '#dff1ff', accent: '#ff8da6', islandTop: '#a8e3a8', islandRim: '#76c27e', weatherPool: ['sunny'] }),
     getWorldWeather: () => 'sunny',
   };
@@ -949,6 +950,10 @@
 
       // World entities
       this.spawner = new PatternSpawner(LOGICAL_W, ORB_RADIUS);
+      this.activePower = null;
+      this.laserHitY = null;
+      this.novaRings = [];
+      if (this.powerPill) this.powerPill.classList.add('hidden');
       this.obstacles = [];
       this.bonusGates = [];
       this.particles = [];
@@ -2886,16 +2891,31 @@
           ctx.restore();
         }
       } else if (s.mode === 'chapter') {
-        // Custom cozy town sketch for each unlocked mid-journey chapter!
-        const town = MAP_TOWNS.find((x) => x.id === s.townId) || MAP_TOWNS[0];
+        // Custom cozy town OR world sketch for each chapter!
+        const wObj = WORLDS.find((x) => x.id === s.townId);
+        const town =
+          MAP_TOWNS.find((x) => x.id === s.townId) ||
+          (wObj
+            ? { id: wObj.id, skyTop: wObj.skyTop, skyBot: wObj.skyBot, accent: wObj.accent, icon: wObj.icon }
+            : MAP_TOWNS[0]);
         ctx.fillStyle = town.skyTop;
         ctx.fillRect(0, 0, W, H);
         ctx.fillStyle = town.skyBot;
         ctx.beginPath();
         ctx.ellipse(W * 0.5, H * 0.92, 195, 110, 0, Math.PI, 0);
         ctx.fill();
-        this._drawTownIllustration(ctx, town, W * 0.72, H * 0.62, t, 1);
-        this._drawTownIllustration(ctx, town, W * 0.28, H * 0.68, t + 1.1, -1);
+        if (wObj && wObj.index > 0) {
+          ctx.font = '38px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.globalAlpha = 0.35;
+          ctx.fillText(wObj.icon, W * 0.24, H * 0.58 + Math.sin(t * 2) * 5);
+          ctx.fillText(wObj.icon, W * 0.78, H * 0.62 + Math.cos(t * 2) * 5);
+          ctx.globalAlpha = 1;
+        } else {
+          this._drawTownIllustration(ctx, town, W * 0.72, H * 0.62, t, 1);
+          this._drawTownIllustration(ctx, town, W * 0.28, H * 0.68, t + 1.1, -1);
+        }
         // Drifting accent sparkles/petals
         for (let i = 0; i < 6; i++) {
           const sx = ((i * 53 + t * 18) % (W + 20)) - 10;
@@ -2934,14 +2954,32 @@
 
     openStoryLibrary() {
       if (!this.storyLibraryOverlay || !this.storyChapterList) return;
-      const unlockedMax = Math.max(this.maxReachedLevel, this.checkpointLevel);
-      const unlockedCount = STORY_CHAPTERS.filter((c) => unlockedMax >= c.unlockLv).length;
+      const w1Prog = (this.worldProgress && this.worldProgress.pastel_sky) || { max: 0 };
+      const unlockedMax = this.worldIndex === 0 ? Math.max(this.maxReachedLevel, this.checkpointLevel) : Math.max(w1Prog.max || 0, this._loadInt(STORAGE_MAX_LEVEL_KEY, 0));
+      const worldChapters = WORLDS.filter((w) => w.index > 0 && WORLD_STORIES && WORLD_STORIES[w.id]).map((w) => {
+        const ws = WORLD_STORIES[w.id];
+        return {
+          id: ws.id,
+          worldIdx: w.index,
+          unlockLv: 0,
+          icon: w.icon,
+          kicker: `World ${w.index + 1} · ${w.name}`,
+          title: ws.title,
+          teaser: ws.teaser,
+          mode: 'chapter',
+          townId: w.id,
+          pages: ws.pages,
+          isWorldStory: true,
+        };
+      });
+      const allChapters = [...STORY_CHAPTERS, ...worldChapters];
+      const unlockedCount = allChapters.filter((c) => c.isWorldStory || unlockedMax >= c.unlockLv).length;
       if (this.storyLibProgress) {
-        this.storyLibProgress.textContent = `${unlockedCount} / ${STORY_CHAPTERS.length} Chapters Unlocked`;
+        this.storyLibProgress.textContent = `${unlockedCount} / ${allChapters.length} Chapters Unlocked`;
       }
 
-      this.storyChapterList.innerHTML = STORY_CHAPTERS.map((ch) => {
-        const unlocked = unlockedMax >= ch.unlockLv;
+      this.storyChapterList.innerHTML = allChapters.map((ch) => {
+        const unlocked = Boolean(ch.isWorldStory) || unlockedMax >= ch.unlockLv;
         return `
           <button
             class="story-chapter-card${unlocked ? '' : ' is-locked'}${ch.isEpilogue ? ' is-epilogue' : ''}"
@@ -2963,7 +3001,7 @@
       this.storyChapterList.querySelectorAll('.story-chapter-card[data-chapter-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-chapter-id');
-          const ch = STORY_CHAPTERS.find((c) => c.id === id);
+          const ch = allChapters.find((c) => c.id === id);
           if (!ch) return;
           triggerHaptic('tap');
           audio.playPop();
@@ -3709,8 +3747,21 @@
 
       this.playBtn.addEventListener('click', () => {
         triggerHaptic('tap');
+        const w = this.activeWorld || getWorldByIndex(0);
+        // Worlds 2–11 play their dedicated World Story Chapter with soft Ava voiceover!
+        if (w.index > 0 && WORLD_STORIES && WORLD_STORIES[w.id]) {
+          const ws = WORLD_STORIES[w.id];
+          this._openStory('chapter', true, {
+            chapterId: ws.id,
+            pages: ws.pages,
+            townId: w.id,
+            unlockLv: 0,
+            fromPlayBtn: true,
+          });
+          return;
+        }
         const lv = this.selectedStartLevel || 0;
-        // Open the latest Story Chapter matching the player's current level (instead of always Prologue!)
+        // World 1 plays the latest Story Chapter matching the player's current level!
         let chapter = STORY_CHAPTERS[0];
         for (let i = 0; i < STORY_CHAPTERS.length; i++) {
           const ch = STORY_CHAPTERS[i];
@@ -4284,6 +4335,10 @@
       this.pointerActive = false;
       this.pointerId = null;
 
+      this.activePower = null;
+      this.laserHitY = null;
+      this.novaRings = [];
+      if (this.powerPill) this.powerPill.classList.add('hidden');
       this.obstacles = [];
       this.bonusGates = [];
       this.powerups = [];
@@ -4371,6 +4426,10 @@
       this.state = 'start';
       this.pointerActive = false;
       this.pointerId = null;
+      this.activePower = null;
+      this.laserHitY = null;
+      this.novaRings = [];
+      if (this.powerPill) this.powerPill.classList.add('hidden');
       this.obstacles = [];
       this.bonusGates = [];
       this.particles = [];
@@ -4658,7 +4717,10 @@
       this._setNicknameStatus('');
 
       this.setLeaderboardTab(onlineBoard && onlineBoard.isConfigured() ? 'global' : 'top');
-      this.powerPill.classList.add('hidden');
+      this.activePower = null;
+      this.laserHitY = null;
+      this.novaRings = [];
+      if (this.powerPill) this.powerPill.classList.add('hidden');
       this.continueBtn.classList.toggle('hidden', this.continueUsed);
       if (!this.continueUsed) {
         this.continueIcon.textContent = this.adsRemoved ? '♥' : '▶';
@@ -4909,17 +4971,22 @@
 
       // Active power-up countdown & orb scaling
       this.rainbowHue = (this.rainbowHue + dt * 260) % 360;
+      // Power-up countdown & finite duration guard (prevents everlasting/NaN timers!)
+      this.rainbowHue = (this.rainbowHue + dt * 260) % 360;
       this.powerGraceTimer = Math.max(0, this.powerGraceTimer - dt);
       if (this.activePower) {
+        const dur = Number.isFinite(this.activePower.duration) && this.activePower.duration > 0 ? this.activePower.duration : 6.5;
+        if (!Number.isFinite(this.activePower.timer)) this.activePower.timer = 0;
         this.activePower.timer -= dt;
-        const pct = clamp((this.activePower.timer / this.activePower.duration) * 100, 0, 100);
-        this.powerBarFill.style.width = `${pct}%`;
+        const pct = clamp((this.activePower.timer / dur) * 100, 0, 100);
+        if (this.powerBarFill) this.powerBarFill.style.width = `${pct}%`;
         if (this.activePower.timer <= 0) {
-          const endedType = this.activePower.type;
+          const hadSmash = this._hasPowerEffect('rainbow') || this._hasPowerEffect('giant') || this._hasPowerEffect('rocket');
           this.activePower = null;
           this.laserHitY = null;
-          this.powerPill.classList.add('hidden');
-          if (endedType === 'rainbow' || endedType === 'giant') {
+          this.novaRings = [];
+          if (this.powerPill) this.powerPill.classList.add('hidden');
+          if (hadSmash) {
             this.powerGraceTimer = 1.05; // Forgiving invulnerability blink when power ends
           }
         }
@@ -4968,7 +5035,7 @@
           phase: Math.random() * Math.PI * 2,
           dir: isHoriz ? 'left' : 'down',
         });
-        this.powerupSpawnTimer = this.activePower ? 6.8 + Math.random() * 3.5 : 9.0 + Math.random() * 3.8;
+        this.powerupSpawnTimer = this.activePower ? 14.5 + Math.random() * 4.5 : 11.0 + Math.random() * 4.0;
       }
 
       // Update collectible power-ups (with Magnet pull!)

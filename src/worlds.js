@@ -232,10 +232,105 @@
     return pool[h];
   }
 
+  // Rich 2-page illustrated Story Chapter for each of the 10 new Worlds (narrated by Ava voiceover!)
+  const WORLD_STORIES = {
+    coral_lagoon: {
+      id: 'world_coral_lagoon',
+      title: 'Dive Into Coral Lagoon',
+      teaser: 'Horizontal ocean sprint with reef critters & glowing kelp.',
+      pages: [
+        { badge: 'WORLD 2 · CORAL LAGOON', emoji: '🌊', title: 'Dive Into Coral Lagoon', text: 'Beyond the Pastel Sky, a shimmering turquoise ocean opened wide. Pip took a deep bubbly breath and dived into Coral Lagoon!' },
+        { badge: 'WORLD 2 · HORIZONTAL RUN', emoji: '🐚', title: 'Racing the Reef', text: 'Sunbeams danced through swaying kelp as cheerful reef critters raced alongside Pip in a bright horizontal sprint!' },
+      ],
+    },
+    emerald_canopy: {
+      id: 'world_emerald_canopy',
+      title: 'Whispers of Emerald Canopy',
+      teaser: 'Panning jungle route lit by golden fireflies & vines.',
+      pages: [
+        { badge: 'WORLD 3 · EMERALD CANOPY', emoji: '🌿', title: 'Beneath the Canopy', text: 'Tall emerald trees folded over the clouds like a secret roof, and golden fireflies winked hello to little Pip.' },
+        { badge: 'WORLD 3 · PANNING ROUTE', emoji: '🍄', title: 'Winding Jungle Path', text: 'The sky gently panned left and right along winding jungle vines, guiding Pip past tiny mushroom hats giggling in the leaves.' },
+      ],
+    },
+    frost_nebula: {
+      id: 'world_frost_nebula',
+      title: 'Drift Through Frost Nebula',
+      teaser: '3D cosmic frost tunnel under crystal aurora rings.',
+      pages: [
+        { badge: 'WORLD 4 · FROST NEBULA', emoji: '❄️', title: 'Into the Frost Tunnel', text: 'High above the wind, the stars turned icy blue and silver. Pip entered the breathtaking 3D tunnel of Frost Nebula!' },
+        { badge: 'WORLD 4 · 3D TILT ROUTE', emoji: '💎', title: 'Crystal Hum', text: 'Crystal rings hummed softly as snowflakes drifted sideways, keeping Pip\'s warm bubble-heart glowing brightest in the cold.' },
+      ],
+    },
+    amber_canyon: {
+      id: 'world_amber_canyon',
+      title: 'Sands of Amber Canyon',
+      teaser: 'Sunlit sandstone mesas & warm golden breeze.',
+      pages: [
+        { badge: 'WORLD 5 · AMBER CANYON', emoji: '🏜️', title: 'Golden Mesas', text: 'Warm golden dust sparkled over stepped sandstone mesas, where the afternoon sun painted every cloud like sweet amber.' },
+        { badge: 'WORLD 5 · PANNING ROUTE', emoji: '☀️', title: 'Nomad Winds', text: 'Pip swept gracefully along the curving canyon path, waving at cheerful little nomad sprites resting beneath the shade.' },
+      ],
+    },
+    neon_breeze: {
+      id: 'world_neon_breeze',
+      title: 'Lights of Neon Breeze',
+      teaser: 'High-speed horizontal synthwave twilight skyline.',
+      pages: [
+        { badge: 'WORLD 6 · NEON BREEZE', emoji: '🌆', title: 'Synthwave Twilight', text: 'As twilight arrived, glowing pastel skyscrapers lit up the horizon like a neon synthwave dreamscape.' },
+        { badge: 'WORLD 6 · HORIZONTAL RUN', emoji: '🤖', title: 'Electric Sky Lanes', text: 'Zipping horizontally across neon sky lanes, Pip outpaced tiny visor bots humming playful electric melodies!' },
+      ],
+    },
+    sugar_galaxy: {
+      id: 'world_sugar_galaxy',
+      title: 'Orbit of Sugar Galaxy',
+      teaser: 'Cotton-candy nebula & floating macaron planets.',
+      pages: [
+        { badge: 'WORLD 7 · SUGAR GALAXY', emoji: '🍬', title: 'Sweet Starlight', text: 'Cotton-candy clouds drifted between frosted macaron planets, filling the night sky with sweet twinkling confetti.' },
+        { badge: 'WORLD 7 · VERTICAL SKY', emoji: '🧁', title: 'Sugar Halos', text: 'Every critter here wore a sugar halo, bouncing joyfully as Pip climbed higher through the Sugar Galaxy!' },
+      ],
+    },
+    ember_peaks: {
+      id: 'world_ember_peaks',
+      title: 'Glow of Ember Peaks',
+      teaser: '3D sunset volcano route lit by rising embers.',
+      pages: [
+        { badge: 'WORLD 8 · EMBER PEAKS', emoji: '🌋', title: 'Cozy Volcano Skies', text: 'Warm coral ridges glowed softly beneath rising golden embers, inviting Pip into the sunset peaks of Ember Peaks.' },
+        { badge: 'WORLD 8 · 3D TILT ROUTE', emoji: '🔥', title: 'Brave Little Spark', text: 'Tilting gracefully through the 3D sunset route, Pip felt braver with every glowing spark that floated past.' },
+      ],
+    },
+    clockwork_skies: {
+      id: 'world_clockwork_skies',
+      title: 'Chimes of Clockwork Skies',
+      teaser: 'Spinning brass gears & warm sepia sky bridges.',
+      pages: [
+        { badge: 'WORLD 9 · CLOCKWORK SKIES', emoji: '⚙️', title: 'The Great Sky Watch', text: 'Gentle chimes echoed through sepia clouds, where giant floating brass gears turned together like a giant sky watch.' },
+        { badge: 'WORLD 9 · PANNING ROUTE', emoji: '🦉', title: 'Tick & Tock', text: 'Pip followed the panning cloud bridge past clockwork owl sprites, keeping perfect rhythm with every cheerful tick and tock.' },
+      ],
+    },
+    astral_express: {
+      id: 'world_astral_express',
+      title: 'Board the Astral Express',
+      teaser: 'Horizontal starlight railway across the Milky Way.',
+      pages: [
+        { badge: 'WORLD 10 · ASTRAL EXPRESS', emoji: '🚄', title: 'Starlight Rails', text: 'Starlight rails stretched across the endless Milky Way, shimmering like golden ribbons inviting Pip aboard the Astral Express!' },
+        { badge: 'WORLD 10 · HORIZONTAL RUN', emoji: '⭐', title: 'Silver Bells', text: 'Speeding horizontally beside shooting stars, Pip raced past conductor critters ringing tiny silver bells for safe travels.' },
+      ],
+    },
+    mythic_prism: {
+      id: 'world_mythic_prism',
+      title: 'Crown of Mythic Prism',
+      teaser: '3D crystal finale across 1,999 radiant levels!',
+      pages: [
+        { badge: 'WORLD 11 · MYTHIC PRISM', emoji: '💎', title: 'Edge of Imagination', text: 'At the very edge of imagination, diamond rainbows split the sky into every color Pip had ever dreamed of.' },
+        { badge: 'WORLD 11 · 1,999 LEVELS', emoji: '👑', title: 'Legend of the Sky', text: 'Across 1,999 radiant prismatic levels, Pip soared as the true legend of the Pastel Skies!' },
+      ],
+    },
+  };
+
   window.DT_Worlds = {
     WORLDS,
     ROUTE_LABELS,
     CREATURE_STYLES,
+    WORLD_STORIES,
     getWorldByIndex,
     getWorldById,
     getWorldWeather,

@@ -419,7 +419,7 @@ body {
     position: fixed;
     top: 50%;
     transform: translateY(-50%);
-    width: 168px;
+    width: 176px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -436,10 +436,11 @@ body {
     opacity: 0.7;
   }
   .home-ad-box {
-    width: 160px;
-    height: 540px;
-    border-radius: 22px;
-    border: 1.5px dashed rgba(167, 146, 242, 0.45);
+    width: 172px;
+    height: 612px;
+    padding: 6px;
+    border-radius: 18px;
+    border: 1px dashed rgba(167, 146, 242, 0.45);
     background: rgba(255, 252, 249, 0.72);
     display: flex;
     align-items: center;
@@ -449,23 +450,24 @@ body {
     font-weight: 700;
     color: var(--ink-soft);
     box-shadow: 0 12px 30px rgba(105, 81, 138, 0.08);
+    overflow: hidden;
   }
 }
 
 @media (max-width: 860px) {
   body {
-    padding-bottom: 66px;
+    padding-bottom: 68px;
   }
   .home-ad-bottom {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 60px;
+    height: 62px;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 6px 12px;
+    padding: 6px 8px;
     background: rgba(255, 252, 249, 0.92);
     border-top: 2px solid #ffffff;
     backdrop-filter: blur(8px);
@@ -473,12 +475,12 @@ body {
     z-index: 20;
   }
   .home-ad-bottom-inner {
-    width: 100%;
-    max-width: 340px;
-    height: 46px;
-    border-radius: 12px;
+    width: 320px;
+    max-width: 100%;
+    height: 50px;
+    border-radius: 8px;
     background: rgba(247, 242, 252, 0.96);
-    border: 1.5px dashed rgba(167, 146, 242, 0.45);
+    border: 1px dashed rgba(167, 146, 242, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -486,6 +488,7 @@ body {
     font-size: 12px;
     font-weight: 700;
     color: var(--ink-soft);
+    overflow: hidden;
   }
   .home-ad-tag {
     font-size: 9px;

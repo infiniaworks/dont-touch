@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.4.11" />
+  <link rel="stylesheet" href="styles.css?v=2.4.12" />
   <script>
-    // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
+    // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
       var isAndroidApp = Boolean(window.AndroidBridge);
       var adsRemoved = false;
@@ -22,7 +22,6 @@
         document.head.appendChild(s);
         window.adsbygoogle = window.adsbygoogle || [];
         window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
-        window.adConfig({ preloadAdBreaks: 'on' });
       }
     })();
   </script>
@@ -34,7 +33,7 @@
       <div class="web-ad-label">AD</div>
       <div class="web-ad-box" id="adSlotLeft" data-ad-slot="desktop-left">
         <ins class="adsbygoogle"
-             style="display:block;width:144px;height:560px"
+             style="display:inline-block;width:160px;height:600px"
              data-ad-client="ca-pub-9045780182822407"
              data-ad-slot="9249643247"></ins>
       </div>
@@ -499,7 +498,7 @@
       <div class="web-ad-label">AD</div>
       <div class="web-ad-box" id="adSlotRight" data-ad-slot="desktop-right">
         <ins class="adsbygoogle"
-             style="display:block;width:144px;height:560px"
+             style="display:inline-block;width:160px;height:600px"
              data-ad-client="ca-pub-9045780182822407"
              data-ad-slot="9249643247"></ins>
       </div>
@@ -509,22 +508,20 @@
     <aside class="web-ad-bottom" aria-label="Advertisement">
       <div class="web-ad-bottom-inner" id="adSlotBottom" data-ad-slot="mobile-bottom">
         <ins class="adsbygoogle"
-             style="display:block;width:100%;height:46px"
+             style="display:inline-block;width:320px;height:50px"
              data-ad-client="ca-pub-9045780182822407"
-             data-ad-slot="9249643247"
-             data-ad-format="auto"
-             data-full-width-responsive="true"></ins>
+             data-ad-slot="9249643247"></ins>
       </div>
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.4.11"></script>
-  <script src="src/worlds.js?v=2.4.11"></script>
-  <script src="src/powerups.js?v=2.4.11"></script>
-  <script src="src/wardrobe.js?v=2.4.11"></script>
-  <script src="src/patterns.js?v=2.4.11"></script>
-  <script src="src/leaderboard.js?v=2.4.11"></script>
-  <script src="src/game.js?v=2.4.11"></script>
+  <script src="src/audio.js?v=2.4.12"></script>
+  <script src="src/worlds.js?v=2.4.12"></script>
+  <script src="src/powerups.js?v=2.4.12"></script>
+  <script src="src/wardrobe.js?v=2.4.12"></script>
+  <script src="src/patterns.js?v=2.4.12"></script>
+  <script src="src/leaderboard.js?v=2.4.12"></script>
+  <script src="src/game.js?v=2.4.12"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

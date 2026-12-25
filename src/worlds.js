@@ -326,6 +326,53 @@
     },
   };
 
+  // Dynamic per-level-checkpoint story chapters for EVERY world (Worlds 2–11)!
+  function getWorldCheckpointStory(world, lv) {
+    if (!world || world.index === 0) return null;
+    const base = WORLD_STORIES[world.id];
+    if (!base) return null;
+    const cap = world.maxLevel || 999;
+    if (lv < 10) return base;
+
+    const milestones = [
+      { min: 10, tag: 'FIRST HORIZON', title: `First Wind in ${world.name}`, line: `At Lv. ${lv}, ${world.name}'s skies opened brighter around Pip! The cheeky local critters cheered as Pip found its rhythm.` },
+      { min: 50, tag: 'RISING GLOW', title: `Deeper Into ${world.name}`, line: `Fifty glowing levels inside ${world.name}! Pip's bubble-heart adapted effortlessly to the ${world.routeMode.replace('_', ' ')} route.` },
+      { min: 150, tag: 'BRAVE TRAVELER', title: `Echoes of ${world.name}`, line: `At Lv. ${lv}, distant landmarks across ${world.name} shimmered beneath Pip. Every dodge felt smoother than the last.` },
+      { min: 300, tag: 'SKY VOYAGER', title: `Heart of ${world.name}`, line: `Three hundred levels strong! The weather of ${world.name} swirled gently around Pip as costumed monsters danced aside.` },
+      { min: 500, tag: 'HALFWAY MARK', title: `Halfway Across ${world.name}`, line: `Halfway to the ${world.name} Crown! Pip looked back across glowing clouds, proud of how far a tiny fragile orb could fly.` },
+      { min: 700, tag: 'STARLIGHT PATH', title: `Twilight Over ${world.name}`, line: `Past Lv. ${lv}, rare power-ups sparked in the ${world.name} breeze. Pip fused brighter light than ever before.` },
+      { min: 900, tag: 'FINAL STRETCH', title: `Approaching the ${world.name} Crown`, line: `The horizon of ${world.name} glowed golden at Lv. ${lv}! Only the final sky bridges stand between Pip and victory.` },
+      { min: 999, tag: 'WORLD FINALE', title: `Champion of ${world.name}!`, line: `After conquering ${cap} levels of ${world.name}, Pip raised a shimmering crown above the clouds! Another world awaits on the Sky Map.` },
+    ];
+    let chosen = milestones[0];
+    for (const m of milestones) {
+      if (lv >= m.min) chosen = m;
+    }
+    return {
+      id: `${base.id}_cp_${chosen.min}`,
+      voiceId: base.id, // Plays the world's soft Ava narration MP3 on page 1!
+      title: chosen.title,
+      teaser: chosen.line,
+      pages: [
+        {
+          badge: `WORLD ${world.index + 1} · LV. ${lv}`,
+          emoji: world.icon,
+          title: chosen.title,
+          text: chosen.line,
+        },
+        {
+          badge: `WORLD ${world.index + 1} · ${chosen.tag}`,
+          emoji: lv >= cap ? '👑' : '✨',
+          title: lv >= cap ? 'Journey Complete!' : `Keep Soaring, Pip!`,
+          text:
+            lv >= cap
+              ? `Pip's glow shines forever over ${world.name}. Return to the World Map anytime to explore new horizons!`
+              : `Continue through ${world.name} (${lv} / ${cap}) to unlock the next sky landmark and earn checkpoint rewards!`,
+        },
+      ],
+    };
+  }
+
   window.DT_Worlds = {
     WORLDS,
     ROUTE_LABELS,
@@ -334,5 +381,6 @@
     getWorldByIndex,
     getWorldById,
     getWorldWeather,
+    getWorldCheckpointStory,
   };
 })();

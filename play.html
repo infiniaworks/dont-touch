@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.4.1" />
+  <link rel="stylesheet" href="styles.css?v=2.4.8" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -221,6 +221,7 @@
 
           <div class="wardrobe-preview">
             <canvas id="wardrobeCanvas" width="220" height="150" aria-label="Pip costume preview"></canvas>
+            <div class="wardrobe-try-badge hidden" id="wardrobeTryBadge">Trying on preview ✨</div>
           </div>
 
           <div class="wardrobe-tabs" role="tablist" aria-label="Costume category">
@@ -233,9 +234,14 @@
           <div class="wardrobe-grid" id="wardrobeGrid"></div>
           <div class="wardrobe-status hidden" id="wardrobeStatus" aria-live="polite"></div>
 
-          <button class="secondary-btn wardrobe-done-btn" id="wardrobeDoneBtn" type="button">
-            <span>SAVE &amp; BACK</span>
-          </button>
+          <div class="wardrobe-actions">
+            <button class="primary-btn wardrobe-buy-btn hidden" id="wardrobeBuyBtn" type="button">
+              <span id="wardrobeBuyLabel">BUY · 🪙 100</span>
+            </button>
+            <button class="secondary-btn wardrobe-done-btn" id="wardrobeDoneBtn" type="button">
+              <span>SAVE &amp; BACK</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -508,13 +514,13 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.4.1"></script>
-  <script src="src/worlds.js?v=2.4.1"></script>
-  <script src="src/powerups.js?v=2.4.1"></script>
-  <script src="src/wardrobe.js?v=2.4.1"></script>
-  <script src="src/patterns.js?v=2.4.1"></script>
-  <script src="src/leaderboard.js?v=2.4.1"></script>
-  <script src="src/game.js?v=2.4.1"></script>
+  <script src="src/audio.js?v=2.4.8"></script>
+  <script src="src/worlds.js?v=2.4.8"></script>
+  <script src="src/powerups.js?v=2.4.8"></script>
+  <script src="src/wardrobe.js?v=2.4.8"></script>
+  <script src="src/patterns.js?v=2.4.8"></script>
+  <script src="src/leaderboard.js?v=2.4.8"></script>
+  <script src="src/game.js?v=2.4.8"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

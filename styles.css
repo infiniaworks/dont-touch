@@ -2446,6 +2446,7 @@ body.ads-removed .web-only-qr {
 }
 
 .wardrobe-preview {
+  position: relative;
   width: 100%;
   height: 138px;
   border-radius: 24px;
@@ -2456,6 +2457,54 @@ body.ads-removed .web-only-qr {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.wardrobe-try-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 240, 198, 0.96);
+  border: 1.5px solid #ffd266;
+  color: #7d5200;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(125, 82, 0, 0.12);
+}
+
+.wardrobe-item.is-trying {
+  border-color: #ffbe3d;
+  background: #fff9e6;
+  box-shadow: 0 6px 16px rgba(255, 190, 61, 0.25);
+}
+
+.wardrobe-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.primary-btn.wardrobe-buy-btn {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px 18px;
+  font-size: 16px;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #ffd166 0%, #f5a623 100%);
+  color: #5c3700;
+  box-shadow: 0 5px 0 #c97d08, 0 10px 20px rgba(245, 166, 35, 0.28);
+  white-space: nowrap;
+}
+
+.primary-btn.wardrobe-buy-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #c97d08;
 }
 
 #wardrobeCanvas {

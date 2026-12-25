@@ -1,13 +1,14 @@
 /* Don't Touch — Cute & Simple Hyper-Casual Arcade Game */
 (function () {
   const { STAGES, getStageForTime, getLevelProfile, getSmoothInterval, PatternSpawner } = window.DT_Patterns;
-  const { WORLDS, ROUTE_LABELS, CREATURE_STYLES, WORLD_STORIES, getWorldByIndex, getWorldWeather } = window.DT_Worlds || {
+  const { WORLDS, ROUTE_LABELS, CREATURE_STYLES, WORLD_STORIES, getWorldByIndex, getWorldWeather, getWorldCheckpointStory } = window.DT_Worlds || {
     WORLDS: [{ id: 'pastel_sky', index: 0, name: 'Pastel Sky', shortName: 'Sky', icon: '☁️', maxLevel: 999, routeMode: 'vertical', skyTop: '#ffefe6', skyBot: '#dff1ff', accent: '#ff8da6', islandTop: '#a8e3a8', islandRim: '#76c27e', weatherPool: ['sunny'] }],
     ROUTE_LABELS: { vertical: { name: 'Vertical', icon: '⬇️' }, horizontal: { name: 'Horizontal', icon: '➡️' }, pan_route: { name: 'Panning', icon: '🎥' }, tilt_3d: { name: '3D Route', icon: '🧭' } },
     CREATURE_STYLES: {},
     WORLD_STORIES: {},
     getWorldByIndex: () => ({ id: 'pastel_sky', index: 0, name: 'Pastel Sky', shortName: 'Sky', icon: '☁️', maxLevel: 999, routeMode: 'vertical', skyTop: '#ffefe6', skyBot: '#dff1ff', accent: '#ff8da6', islandTop: '#a8e3a8', islandRim: '#76c27e', weatherPool: ['sunny'] }),
     getWorldWeather: () => 'sunny',
+    getWorldCheckpointStory: () => null,
   };
   const { pickPowerVariant, fusePowerVariants, POWER_VARIANTS } = window.DT_PowerUps || {
     pickPowerVariant: () => null,
@@ -695,6 +696,9 @@
       this.wardrobeCtx = this.wardrobeCanvas ? this.wardrobeCanvas.getContext('2d') : null;
       this.wardrobeGrid = document.getElementById('wardrobeGrid');
       this.wardrobeStatus = document.getElementById('wardrobeStatus');
+      this.wardrobeTryBadge = document.getElementById('wardrobeTryBadge');
+      this.wardrobeBuyBtn = document.getElementById('wardrobeBuyBtn');
+      this.wardrobeBuyLabel = document.getElementById('wardrobeBuyLabel');
       this.coinBadgeWardrobe = document.getElementById('coinBadgeWardrobe');
       this.coinBalanceWardrobe = document.getElementById('coinBalanceWardrobe');
       this.closeWardrobeBtn = document.getElementById('closeWardrobeBtn');
@@ -1321,30 +1325,95 @@
     openWardrobe() {
       if (!this.wardrobeOverlay) return;
       this._syncCoinUI();
+      this.previewCostume = { ...this.equippedCostume };
+      this.tryingItem = null;
       if (this.wardrobeStatus) this.wardrobeStatus.classList.add('hidden');
       this._renderWardrobeGrid();
+      this._syncWardrobeBuyBar();
       this.wardrobeOverlay.classList.remove('hidden');
       this._renderWardrobePreview();
     }
 
     closeWardrobe() {
+      this.previewCostume = null;
+      this.tryingItem = null;
       if (this.wardrobeOverlay) this.wardrobeOverlay.classList.add('hidden');
+    }
+
+    _syncWardrobeBuyBar() {
+      const it = this.tryingItem;
+      const isLockedTry = it && it.price > 0 && !this.ownedCostumes.has(it.id);
+      if (this.wardrobeTryBadge) {
+        if (isLockedTry) {
+          this.wardrobeTryBadge.textContent = `Trying ${it.name} ✨`;
+          this.wardrobeTryBadge.classList.remove('hidden');
+        } else {
+          this.wardrobeTryBadge.classList.add('hidden');
+        }
+      }
+      if (this.wardrobeBuyBtn && this.wardrobeBuyLabel) {
+        if (isLockedTry) {
+          this.wardrobeBuyBtn.classList.remove('hidden');
+          const affordable = this.coins >= it.price;
+          this.wardrobeBuyLabel.textContent = affordable
+            ? `BUY ${it.name.toUpperCase()} · 🪙 ${it.price}`
+            : `GET COINS · 🪙 ${it.price}`;
+        } else {
+          this.wardrobeBuyBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    _purchasePreviewItem() {
+      const item = this.tryingItem;
+      if (!item || item.price === 0 || this.ownedCostumes.has(item.id)) return;
+      if (this.coins >= item.price) {
+        this.coins -= item.price;
+        this.ownedCostumes.add(item.id);
+        this.equippedCostume[item.slot] = item.id;
+        if (this.previewCostume) this.previewCostume[item.slot] = item.id;
+        this._saveCoins();
+        this._saveOwnedCostumes();
+        this._saveEquippedCostume();
+        this._syncCoinUI();
+        this.tryingItem = null;
+        audio.playNewBest();
+        triggerHaptic('bonus');
+        if (this.wardrobeStatus) {
+          this.wardrobeStatus.textContent = `✨ Purchased & equipped ${item.name}!`;
+          this.wardrobeStatus.style.color = '#1f8a60';
+          this.wardrobeStatus.classList.remove('hidden');
+        }
+        this._renderWardrobeGrid();
+        this._syncWardrobeBuyBar();
+        this._renderWardrobePreview();
+      } else {
+        audio.playPop();
+        if (this.wardrobeStatus) {
+          this.wardrobeStatus.textContent = `Need ${item.price - this.coins} more coins to unlock ${item.name}.`;
+          this.wardrobeStatus.style.color = '#d94c72';
+          this.wardrobeStatus.classList.remove('hidden');
+        }
+        this.openCoinShop();
+      }
     }
 
     _renderWardrobeGrid() {
       if (!this.wardrobeGrid) return;
       const items = getWardrobeSlot(this.activeWardrobeSlot);
+      const pv = this.previewCostume || this.equippedCostume;
       this.wardrobeGrid.innerHTML = items
         .map((item) => {
           const owned = item.price === 0 || this.ownedCostumes.has(item.id);
           const equipped = this.equippedCostume[item.slot] === item.id;
+          const isTrying = !owned && pv[item.slot] === item.id;
           const visual =
             item.slot === 'color'
               ? `<span class="wardrobe-item-swatch" style="background:linear-gradient(135deg,${item.light},${item.mid},${item.dark})"></span>`
               : `<span class="wardrobe-item-icon">${item.icon}</span>`;
-          const pill = equipped ? 'Equipped' : owned ? 'Wear' : `🪙 ${item.price}`;
+          const pill = equipped ? 'Equipped' : isTrying ? 'Trying!' : owned ? 'Wear' : `🪙 ${item.price}`;
           return `
-            <button type="button" class="wardrobe-item${owned ? ' is-owned' : ''}${equipped ? ' is-equipped' : ''}" data-item-id="${item.id}">
+            <button type="button" class="wardrobe-item${owned ? ' is-owned' : ''}${equipped ? ' is-equipped' : ''}${isTrying ? ' is-trying' : ''}" data-item-id="${item.id}">
               ${visual}
               <span class="wardrobe-item-name">${item.name}</span>
               <span class="wardrobe-item-pill">${pill}</span>
@@ -1358,38 +1427,32 @@
           const id = btn.getAttribute('data-item-id');
           const item = getWardrobeItem(id);
           if (!item) return;
+          if (!this.previewCostume) this.previewCostume = { ...this.equippedCostume };
           const owned = item.price === 0 || this.ownedCostumes.has(item.id);
+          audio.playPop();
+          triggerHaptic('tap');
+
           if (owned) {
             this.equippedCostume[item.slot] = item.id;
+            this.previewCostume[item.slot] = item.id;
             this._saveEquippedCostume();
-            audio.playPop();
-            triggerHaptic('tap');
+            this.tryingItem = null;
             if (this.wardrobeStatus) this.wardrobeStatus.classList.add('hidden');
-          } else if (this.coins >= item.price) {
-            this.coins -= item.price;
-            this.ownedCostumes.add(item.id);
-            this.equippedCostume[item.slot] = item.id;
-            this._saveCoins();
-            this._saveOwnedCostumes();
-            this._saveEquippedCostume();
-            this._syncCoinUI();
-            audio.playNewBest();
-            triggerHaptic('bonus');
-            if (this.wardrobeStatus) {
-              this.wardrobeStatus.textContent = `✨ Unlocked ${item.name}!`;
-              this.wardrobeStatus.style.color = '#1f8a60';
-              this.wardrobeStatus.classList.remove('hidden');
-            }
           } else {
-            audio.playPop();
+            // TRY FIRST on Pip — NEVER auto-open the Coin Shop popup!
+            this.previewCostume[item.slot] = item.id;
+            this.tryingItem = item;
             if (this.wardrobeStatus) {
-              this.wardrobeStatus.textContent = `Need ${item.price - this.coins} more coins! Tap + to buy.`;
-              this.wardrobeStatus.style.color = '#d94c72';
+              this.wardrobeStatus.textContent =
+                this.coins >= item.price
+                  ? `Previewing ${item.name} — tap Buy below to keep it!`
+                  : `Previewing ${item.name} (🪙 ${item.price}). Need ${item.price - this.coins} more coins.`;
+              this.wardrobeStatus.style.color = '#7c67c9';
               this.wardrobeStatus.classList.remove('hidden');
             }
-            this.openCoinShop();
           }
           this._renderWardrobeGrid();
+          this._syncWardrobeBuyBar();
           this._renderWardrobePreview();
         });
       });
@@ -1406,11 +1469,14 @@
       ctx.beginPath();
       ctx.ellipse(W * 0.5, H * 0.78, 46, 12, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.translate(W * 0.5, H * 0.52 + Math.sin(this.globalTime * 3) * 4);
-      ctx.scale(2.05, 2.05);
+      ctx.translate(W * 0.5, H * 0.45 + Math.sin(this.globalTime * 3) * 3.5);
+      ctx.scale(1.88, 1.88);
       const savedState = this.state;
+      const savedEq = this.equippedCostume;
       this.state = 'preview';
+      if (this.previewCostume) this.equippedCostume = this.previewCostume;
       this._renderOrbBodyAtOrigin(ctx, ORB_RADIUS);
+      this.equippedCostume = savedEq;
       this.state = savedState;
       ctx.restore();
     }
@@ -1477,7 +1543,57 @@
       }
     }
 
+    _renderPipBackCapeLayer(ctx, r) {
+      const outfit = this.equippedCostume && this.equippedCostume.outfit;
+      if (outfit !== 'outfit_cape' && outfit !== 'outfit_royal') return;
+
+      ctx.save();
+      if (outfit === 'outfit_cape') {
+        // Billowing crimson Superhero Cape BEHIND Pip's body!
+        const flutter = Math.sin(this.globalTime * 4.2) * 2.6;
+        ctx.fillStyle = '#e03e52';
+        ctx.strokeStyle = '#8c1d30';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.72, -r * 0.15);
+        ctx.quadraticCurveTo(-r * 1.42 - flutter * 0.5, r * 0.55, -r * 1.32 - flutter, r * 1.18);
+        ctx.quadraticCurveTo(-r * 0.5, r * 1.04, 0, r * 1.24);
+        ctx.quadraticCurveTo(r * 0.5, r * 1.04, r * 1.32 + flutter, r * 1.18);
+        ctx.quadraticCurveTo(r * 1.42 + flutter * 0.5, r * 0.55, r * 0.72, -r * 0.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Warm golden inner cape fold accents flaring behind both sides
+        ctx.strokeStyle = 'rgba(255, 224, 118, 0.78)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.78, r * 0.25);
+        ctx.quadraticCurveTo(-r * 1.1, r * 0.75, -r * 1.04 - flutter * 0.6, r * 1.08);
+        ctx.moveTo(r * 0.78, r * 0.25);
+        ctx.quadraticCurveTo(r * 1.1, r * 0.75, r * 1.04 + flutter * 0.6, r * 1.08);
+        ctx.stroke();
+      } else {
+        // Regal velvet purple Royal Mantle flaring BEHIND Pip's body!
+        const flutter = Math.sin(this.globalTime * 3.0) * 1.8;
+        ctx.fillStyle = '#6c3bb8';
+        ctx.strokeStyle = '#3b1c70';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.76, -r * 0.18);
+        ctx.quadraticCurveTo(-r * 1.46, r * 0.56, -r * 1.34 - flutter, r * 1.22);
+        ctx.quadraticCurveTo(0, r * 1.32, r * 1.34 + flutter, r * 1.22);
+        ctx.quadraticCurveTo(r * 1.46, r * 0.56, r * 0.76, -r * 0.18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     _renderOrbBodyAtOrigin(ctx, r) {
+      // Draw flowing capes BEHIND Pip's round body!
+      this._renderPipBackCapeLayer(ctx, r);
       const colItem = getWardrobeItem(this.equippedCostume.color) || { light: '#fff9fc', mid: '#ffb7cd', dark: '#ff779d', blush: 'rgba(255, 102, 145, 0.45)' };
       const bodyGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.35, 3, 0, 0, r);
       bodyGrad.addColorStop(0, colItem.light);
@@ -1508,45 +1624,74 @@
       const eyes = this.equippedCostume.eyes;
 
       ctx.save();
-      ctx.fillStyle = '#602e4b';
-      ctx.strokeStyle = '#602e4b';
+      ctx.fillStyle = '#3d1936';
+      ctx.strokeStyle = '#3d1936';
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.lineWidth = 2;
       if (eyes === 'eyes_shades') {
-        ctx.fillStyle = '#332844';
-        drawRoundedRect(ctx, -12 + fx, -4.5, 10, 6.8, 2.5); ctx.fill();
-        drawRoundedRect(ctx, 2 + fx, -4.5, 10, 6.8, 2.5); ctx.fill();
-        ctx.fillRect(-2 + fx, -2.5, 4, 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.fillRect(-10 + fx, -3, 3, 2); ctx.fillRect(4 + fx, -3, 3, 2);
+        ctx.fillStyle = '#201630';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.0;
+        drawRoundedRect(ctx, -12.5 + fx, -4.8, 10.5, 7.2, 2.6); ctx.fill(); ctx.stroke();
+        drawRoundedRect(ctx, 2 + fx, -4.8, 10.5, 7.2, 2.6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#201630';
+        ctx.fillRect(-2 + fx, -2.5, 4, 2.2);
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.fillRect(-10.5 + fx, -3.2, 3.2, 1.9); ctx.fillRect(4 + fx, -3.2, 3.2, 1.9);
       } else if (eyes === 'eyes_heart') {
-        ctx.fillStyle = '#ff3b7a';
+        ctx.fillStyle = '#c9124e';
+        ctx.strokeStyle = '#470a24';
+        ctx.lineWidth = 1.2;
         for (const hx of [-6, 6]) {
           ctx.beginPath();
-          ctx.arc(hx - 1.5 + fx, -2, 2.1, 0, Math.PI * 2);
-          ctx.arc(hx + 1.5 + fx, -2, 2.1, 0, Math.PI * 2);
-          ctx.lineTo(hx + fx, 3.2); ctx.closePath(); ctx.fill();
+          ctx.arc(hx - 1.7 + fx, -2.1, 2.3, 0, Math.PI * 2);
+          ctx.arc(hx + 1.7 + fx, -2.1, 2.3, 0, Math.PI * 2);
+          ctx.lineTo(hx + fx, 3.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.beginPath(); ctx.arc(hx - 1.5 + fx, -2.7, 0.95, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#c9124e';
         }
       } else if (eyes === 'eyes_halo') {
-        ctx.fillStyle = '#ffcb47';
-        drawStar(ctx, -6 + fx, -1.5, 4, 4.8, 1.9, 0.2); ctx.fill();
-        drawStar(ctx, 6 + fx, -1.5, 4, 4.8, 1.9, -0.2); ctx.fill();
+        // Bright glowing yellow Galaxy Stars with crisp dark plum outline so they pop vibrantly on Pip Pink!
+        for (const sx of [-6.2, 6.2]) {
+          ctx.fillStyle = '#ffe44d';
+          ctx.strokeStyle = '#4a1f3d';
+          ctx.lineWidth = 1.4;
+          drawStar(ctx, sx + fx, -1.5, 4, 5.5, 2.3, 0.15);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fffde6';
+          ctx.beginPath();
+          ctx.arc(sx + fx - 0.6, -2.0, 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (eyes === 'eyes_sparkle') {
+        ctx.fillStyle = '#331530';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 0.85;
         ctx.beginPath();
-        ctx.arc(-5.6 + fx, -1.2, 2.7, 0, Math.PI * 2);
-        ctx.arc(5.6 + fx, -1.2, 2.7, 0, Math.PI * 2); ctx.fill();
+        ctx.arc(-5.6 + fx, -1.2, 3.1, 0, Math.PI * 2);
+        ctx.arc(5.6 + fx, -1.2, 3.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(-6.4 + fx, -2.2, 1.1, 0, Math.PI * 2);
-        ctx.arc(4.8 + fx, -2.2, 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.arc(-6.6 + fx, -2.3, 1.25, 0, Math.PI * 2);
+        ctx.arc(4.6 + fx, -2.3, 1.25, 0, Math.PI * 2);
+        ctx.arc(-4.7 + fx, -0.2, 0.65, 0, Math.PI * 2);
+        ctx.arc(6.5 + fx, -0.2, 0.65, 0, Math.PI * 2); ctx.fill();
       } else if (this.state === 'preview') {
+        ctx.fillStyle = '#3d1936';
         ctx.beginPath();
-        ctx.arc(-5.6 + fx, -1.2, 2.4, 0, Math.PI * 2);
-        ctx.arc(5.6 + fx, -1.2, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.arc(-5.6 + fx, -1.2, 2.6, 0, Math.PI * 2);
+        ctx.arc(5.6 + fx, -1.2, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-6.4 + fx, -2.0, 0.9, 0, Math.PI * 2);
+        ctx.arc(4.8 + fx, -2.0, 0.9, 0, Math.PI * 2); ctx.fill();
       }
       if (this.state === 'preview') {
-        ctx.strokeStyle = '#602e4b'; ctx.lineWidth = 1.7;
-        ctx.beginPath(); ctx.arc(fx, 2.6, 2.8, 0.2, Math.PI - 0.2); ctx.stroke();
+        ctx.strokeStyle = '#3d1936'; ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.arc(fx, 2.9, 2.8, 0.2, Math.PI - 0.2); ctx.stroke();
       }
       ctx.restore();
 
@@ -1557,15 +1702,147 @@
         ctx.beginPath(); ctx.moveTo(0, r * 0.52); ctx.lineTo(7.5, r * 0.34); ctx.lineTo(7.5, r * 0.72); ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#ffcb47'; ctx.beginPath(); ctx.arc(0, r * 0.52, 2.6, 0, Math.PI * 2); ctx.fill();
       } else if (outfit === 'outfit_scarf') {
-        ctx.fillStyle = '#ff6f8e'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
-        drawRoundedRect(ctx, -13, r * 0.38, 26, 6.2, 3); ctx.fill(); ctx.stroke();
-        drawRoundedRect(ctx, 4, r * 0.55, 6, 10, 2.5); ctx.fill();
+        // Cozy knitted teal-mint & cream striped scarf with diagonal fluttering tail, knot & tassels!
+        ctx.save();
+        // Gently fluttering tail behind the neck wrap
+        ctx.fillStyle = '#2c9c99';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(4, r * 0.52);
+        ctx.lineTo(10.5, r * 0.5);
+        ctx.lineTo(14, r * 1.12);
+        ctx.lineTo(6.5, r * 1.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Cream knit stripe on tail
+        ctx.fillStyle = '#fff8dc';
+        ctx.fillRect(6.2, r * 0.78, 5.8, 2.1);
+        // Cute tiny fringe tassels at end of tail
+        ctx.strokeStyle = '#ffe29c';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(7.4, r * 1.15); ctx.lineTo(7.1, r * 1.32);
+        ctx.moveTo(10.2, r * 1.14); ctx.lineTo(10.3, r * 1.32);
+        ctx.moveTo(12.9, r * 1.12); ctx.lineTo(13.4, r * 1.29);
+        ctx.stroke();
+
+        // Main curved neck wrap (wraps snugly around Pip's curved bottom!)
+        ctx.fillStyle = '#38b8b3';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-14.5, r * 0.36);
+        ctx.quadraticCurveTo(0, r * 0.62, 14.5, r * 0.36);
+        ctx.lineTo(13.5, r * 0.68);
+        ctx.quadraticCurveTo(0, r * 0.94, -13.5, r * 0.68);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Soft cream knitted stripes across the wrap
+        ctx.fillStyle = '#fff8dc';
+        ctx.fillRect(-8.5, r * 0.49, 2.3, r * 0.28);
+        ctx.fillRect(-1.1, r * 0.54, 2.3, r * 0.28);
+        ctx.fillRect(6.2, r * 0.49, 2.3, r * 0.28);
+
+        // Cozy rounded knot on the right side
+        ctx.fillStyle = '#4ad1cb';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.1;
+        drawRoundedRect(ctx, 2.6, r * 0.42, 7.2, 6.2, 2.8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       } else if (outfit === 'outfit_collar') {
-        ctx.fillStyle = '#48b0d8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(-13, r * 0.38); ctx.lineTo(0, r * 0.85); ctx.lineTo(13, r * 0.38); ctx.closePath(); ctx.fill(); ctx.stroke();
-      } else if (outfit === 'outfit_cape' || outfit === 'outfit_royal') {
-        ctx.fillStyle = outfit === 'outfit_royal' ? '#9e5cf5' : '#ff5e7d'; ctx.strokeStyle = '#ffcb47'; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(-14, r * 0.42); ctx.quadraticCurveTo(0, r * 1.15, 14, r * 0.42); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Iconic navy & white Sailor Collar with double crisp stripes & bright red neckerchief bow!
+        ctx.save();
+        // Curved navy sailor collar flaps wrapping Pip's front shoulders
+        ctx.fillStyle = '#2c5d8f';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-15.5, r * 0.28);
+        ctx.quadraticCurveTo(-13, r * 0.85, 0, r * 0.92);
+        ctx.quadraticCurveTo(13, r * 0.85, 15.5, r * 0.28);
+        ctx.lineTo(10, r * 0.42);
+        ctx.lineTo(0, r * 0.72);
+        ctx.lineTo(-10, r * 0.42);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crisp double white sailor stripe trim
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.moveTo(-13.4, r * 0.42);
+        ctx.quadraticCurveTo(-10.5, r * 0.76, 0, r * 0.82);
+        ctx.quadraticCurveTo(10.5, r * 0.76, 13.4, r * 0.42);
+        ctx.stroke();
+
+        // Iconic bright red front neckerchief bow & tails
+        ctx.fillStyle = '#f04a62';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 0.85;
+        // Ribbon tails
+        ctx.beginPath();
+        ctx.moveTo(-1.2, r * 0.72); ctx.lineTo(-4.8, r * 1.15); ctx.lineTo(-1.2, r * 1.08); ctx.closePath();
+        ctx.moveTo(1.2, r * 0.72); ctx.lineTo(4.8, r * 1.15); ctx.lineTo(1.2, r * 1.08); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Bow loops & knot
+        ctx.beginPath();
+        ctx.ellipse(-4.4, r * 0.68, 3.8, 2.4, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(4.4, r * 0.68, 3.8, 2.4, 0.25, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff6d82';
+        ctx.beginPath(); ctx.arc(0, r * 0.69, 2.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      } else if (outfit === 'outfit_cape') {
+        // FRONT ONLY: curved gold cape strap & round hero clasp across Pip's throat (cape itself billows behind!)
+        ctx.save();
+        ctx.strokeStyle = '#ffcb47';
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.68, r * 0.46);
+        ctx.quadraticCurveTo(0, r * 0.72, r * 0.68, r * 0.46);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe066';
+        ctx.strokeStyle = '#996400';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, r * 0.58, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (outfit === 'outfit_royal') {
+        // FRONT ONLY: plush white ermine fur collar trim + golden diamond jewel clasp (velvet mantle billows behind!)
+        ctx.save();
+        ctx.fillStyle = '#fffef9';
+        ctx.strokeStyle = '#d9cfe8';
+        ctx.lineWidth = 1.0;
+        for (let i = -3; i <= 3; i++) {
+          const bx = i * 4.2;
+          const by = r * 0.46 + (1 - Math.abs(i) / 4) * 3.6;
+          ctx.beginPath();
+          ctx.arc(bx, by, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          if (i % 2 === 0) {
+            ctx.fillStyle = '#403252';
+            ctx.beginPath(); ctx.arc(bx, by + 0.5, 0.85, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fffef9';
+          }
+        }
+        ctx.fillStyle = '#ffcb47';
+        ctx.strokeStyle = '#855800';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(0, r * 0.42); ctx.lineTo(3.6, r * 0.58); ctx.lineTo(0, r * 0.74); ctx.lineTo(-3.6, r * 0.58);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
       }
       ctx.restore();
 
@@ -1776,13 +2053,33 @@
     }
 
     _chooseAndStartLevel(lv) {
-      const clamped = clamp(Math.floor(Number(lv) || 0), 0, this.maxReachedLevel);
-      this.selectedStartLevel = clamped;
-      this.currentLevel = clamped;
-      this._applyLevelEnvironment(clamped);
-      this._saveInt(STORAGE_SELECTED_LEVEL_KEY, clamped);
+      const clamped = clamp(Math.floor(Number(lv) || 0), 0, this._getWorldMaxCap());
+      const bounded = clamp(clamped, 0, this.maxReachedLevel);
+      this.selectedStartLevel = bounded;
+      this.currentLevel = bounded;
+      this._applyLevelEnvironment(bounded);
+      this._saveActiveWorldState();
       this._syncLevelUI();
       this.closeLevelSelect();
+
+      const w = this.activeWorld || getWorldByIndex(0);
+      // Show matching World Checkpoint Story popup before starting in Worlds 2–11 (with Skip to launch immediately!)
+      if (w.index > 0 && typeof getWorldCheckpointStory === 'function') {
+        const ws = getWorldCheckpointStory(w, bounded);
+        if (ws) {
+          this._openStory('chapter', false, {
+            chapterId: ws.voiceId || ws.id,
+            pages: ws.pages,
+            townId: w.id,
+            unlockLv: bounded,
+            onDone: () => {
+              audio.playStart();
+              this.startGame();
+            },
+          });
+          return;
+        }
+      }
       audio.playStart();
       this.startGame();
     }
@@ -3041,6 +3338,7 @@
         townId: opts.townId || 'peach',
         unlockLv: opts.unlockLv || 0,
         fromLibrary: Boolean(opts.fromLibrary),
+        onDone: typeof opts.onDone === 'function' ? opts.onDone : null,
       };
       this._renderStoryPage();
       this.storyOverlay.classList.remove('hidden');
@@ -3128,6 +3426,10 @@
       this.activeStory = null;
       this.storyOverlay.classList.add('hidden');
       if (!s) return;
+      if (s.onDone) {
+        s.onDone();
+        return;
+      }
       if (s.fromLibrary) {
         this.openStoryLibrary();
         return;
@@ -3812,6 +4114,9 @@
       }
       if (this.wardrobeDoneBtn) {
         this.wardrobeDoneBtn.addEventListener('click', () => this.closeWardrobe());
+      }
+      if (this.wardrobeBuyBtn) {
+        this.wardrobeBuyBtn.addEventListener('click', () => this._purchasePreviewItem());
       }
       if (this.coinBadgeStart) {
         this.coinBadgeStart.addEventListener('click', () => this.openCoinShop());
@@ -4580,6 +4885,27 @@
           this.pointerActive = false;
           audio.stopMusic();
           this._openStory('ending', false);
+        } else if (this.worldIndex > 0 && [10, 50, 150, 300, 500, 700, 900, 999, 1500, 1999].includes(runLv)) {
+          const ws = getWorldCheckpointStory(this.activeWorld, runLv);
+          if (ws) {
+            this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#7bc6ff', '#ffffff'], 18, 60, 200, 'star');
+            this.stageToast.textContent = `📖 ${ws.title}!`;
+            this.stageToast.style.color = '#d45c8a';
+            this.stageToast.classList.add('show');
+            this.toastTimer = 2.6;
+            if (runLv >= worldCap) {
+              this.state = 'paused';
+              this.pointerActive = false;
+              audio.stopMusic();
+              this._openStory('chapter', false, {
+                chapterId: ws.voiceId || ws.id,
+                pages: ws.pages,
+                townId: this.activeWorld.id,
+                unlockLv: runLv,
+                onDone: () => this.goToMenu(),
+              });
+            }
+          }
         }
       }
 
@@ -8304,6 +8630,11 @@
       ctx.ellipse(0, o.radius + 5, o.radius * 0.72, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Draw Hero Cape / Royal Mantle billowing BEHIND Pip's round body!
+      if (!o.shocked && this.equippedCostume) {
+        this._renderPipBackCapeLayer(ctx, o.radius);
+      }
+
       // Glowing radial body (morphs for Rainbow / Giant Ghost / Laser!)
       const bodyGrad = ctx.createRadialGradient(-o.radius * 0.32, -o.radius * 0.35, 3, 0, 0, o.radius);
       if (isRainbow) {
@@ -8485,16 +8816,20 @@
         ctx.lineTo(8 + fx, 0);
         ctx.stroke();
       } else {
-        ctx.beginPath();
-        ctx.arc(-5.6 + fx, -0.5, isRainbow ? 2.9 : 2.6, 0, Math.PI * 2);
-        ctx.arc(5.6 + fx, -0.5, isRainbow ? 2.9 : 2.6, 0, Math.PI * 2);
-        ctx.fill();
+        const hasCustomEyes = this.equippedCostume && this.equippedCostume.eyes && this.equippedCostume.eyes !== 'eyes_classic';
+        if (!hasCustomEyes) {
+          ctx.fillStyle = '#3d1936';
+          ctx.beginPath();
+          ctx.arc(-5.6 + fx, -0.5, isRainbow ? 2.9 : 2.6, 0, Math.PI * 2);
+          ctx.arc(5.6 + fx, -0.5, isRainbow ? 2.9 : 2.6, 0, Math.PI * 2);
+          ctx.fill();
 
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(-6.4 + fx, -1.4, 0.9, 0, Math.PI * 2);
-        ctx.arc(4.8 + fx, -1.4, 0.9, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-6.4 + fx, -1.4, 0.9, 0, Math.PI * 2);
+          ctx.arc(4.8 + fx, -1.4, 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         ctx.fillStyle = 'rgba(255, 110, 148, 0.45)';
         ctx.beginPath();
@@ -8502,8 +8837,8 @@
         ctx.ellipse(9.5 + fx, 3.2, 2.8, 1.6, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = '#602e4b';
-        ctx.lineWidth = isRainbow ? 2 : 1.7;
+        ctx.strokeStyle = '#3d1936';
+        ctx.lineWidth = isRainbow ? 2 : 1.8;
         ctx.beginPath();
         ctx.arc(fx, 2.5, isRainbow ? 3.8 : 2.6, 0.2, Math.PI - 0.2);
         ctx.stroke();

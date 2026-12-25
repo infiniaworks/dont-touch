@@ -85,6 +85,225 @@
     },
   ];
 
+  // Full Storybook Library spanning Lv. 0 → Lv. 999 + Closing Book Epilogue
+  const STORY_CHAPTERS = [
+    {
+      id: 'intro',
+      unlockLv: 0,
+      icon: '🫧',
+      kicker: 'Prologue · Lv. 0',
+      title: 'Meet Pip, the Glow-Orb',
+      teaser: 'Why Pip\'s fragile bubble-heart must never be touched.',
+      mode: 'intro',
+      townId: 'peach',
+      pages: INTRO_STORY,
+    },
+    {
+      id: 'ch_meadow',
+      unlockLv: 10,
+      icon: '🏡',
+      kicker: 'Chapter 1 · Lv. 10',
+      title: 'Whispers in Peach Meadow',
+      teaser: 'Pip leaves the quiet clouds and meets the green hills.',
+      mode: 'chapter',
+      townId: 'peach',
+      pages: [
+        {
+          badge: 'CHAPTER 1 · LV. 10',
+          emoji: '🏡',
+          title: 'Whispers in Peach Meadow',
+          text: 'At Lv. 10, soft grass hills appeared below the clouds. Pip watched tiny leaf-sprout cottages glow warmly in the morning sun.',
+        },
+        {
+          badge: 'CHAPTER 1 · LV. 10',
+          emoji: '🌿',
+          title: 'A Gentle Breeze',
+          text: 'Even the cheeky Blobs only meant to play tag. With every happy dodge, Pip\'s tiny starlight grew steadier.',
+        },
+      ],
+    },
+    {
+      id: 'ch_sakura',
+      unlockLv: 50,
+      icon: '🌸',
+      kicker: 'Chapter 2 · Lv. 50',
+      title: 'Lanterns of Sakura Village',
+      teaser: 'Falling pink petals and playful Lantern Foxes.',
+      mode: 'chapter',
+      townId: 'sakura',
+      pages: [
+        {
+          badge: 'CHAPTER 2 · LV. 50',
+          emoji: '🌸',
+          title: 'Under Falling Blossoms',
+          text: 'Pink petals swirled across the sky as Pip drifted past wooden torii gates and paper lanterns glowing like tiny peaches.',
+        },
+        {
+          badge: 'CHAPTER 2 · LV. 50',
+          emoji: '🦊',
+          title: 'The Lantern Foxes',
+          text: 'Mischievous Lantern Foxes danced between the branches, wearing blossoms in their fur and laughing as Pip zipped by.',
+        },
+      ],
+    },
+    {
+      id: 'ch_mint',
+      unlockLv: 150,
+      icon: '⛵',
+      kicker: 'Chapter 3 · Lv. 150',
+      title: 'Songs of Mint Harbor',
+      teaser: 'Salt air, striped lighthouses, and Bubble Jellies.',
+      mode: 'chapter',
+      townId: 'mint',
+      pages: [
+        {
+          badge: 'CHAPTER 3 · LV. 150',
+          emoji: '⛵',
+          title: 'Across the Pastel Sea',
+          text: 'Below Pip rolled sparkling mint waves where tiny sailboats bobbed beside a cheerful striped lighthouse.',
+        },
+        {
+          badge: 'CHAPTER 3 · LV. 150',
+          emoji: '🪼',
+          title: 'Sea Breeze Friends',
+          text: 'Floaty Bubble Jellies rose on warm ocean spray, wearing neat sailor caps as they guided Pip toward higher clouds.',
+        },
+      ],
+    },
+    {
+      id: 'ch_candy',
+      unlockLv: 300,
+      icon: '🏰',
+      kicker: 'Chapter 4 · Lv. 300',
+      title: 'Towers of Candy Citadel',
+      teaser: 'Lilac spires, sweet bows, and bouncy Royal Slimes.',
+      mode: 'chapter',
+      townId: 'candy',
+      pages: [
+        {
+          badge: 'CHAPTER 4 · LV. 300',
+          emoji: '🏰',
+          title: 'The Sweet Skyline',
+          text: 'Lilac castle spires rose like frosted sugar cones, fluttering golden pennants in the starlit sky.',
+        },
+        {
+          badge: 'CHAPTER 4 · LV. 300',
+          emoji: '👑',
+          title: 'Bouncy Royal Slimes',
+          text: 'Proud Royal Slimes crowned with butter icing challenged Pip to dance higher — and Pip giggled straight past them!',
+        },
+      ],
+    },
+    {
+      id: 'ch_honey',
+      unlockLv: 500,
+      icon: '🎈',
+      kicker: 'Chapter 5 · Lv. 500',
+      title: 'Halfway in Honey Clouds',
+      teaser: 'Warm amber sunbeams & hot-air balloons at the midpoint.',
+      mode: 'chapter',
+      townId: 'honey',
+      pages: [
+        {
+          badge: 'CHAPTER 5 · LV. 500',
+          emoji: '🎈',
+          title: 'Halfway Home',
+          text: 'Golden sunbeams painted the sky like honey. Pip rested for a heartbeat beside drifting hot-air balloons, already halfway to 999!',
+        },
+        {
+          badge: 'CHAPTER 5 · LV. 500',
+          emoji: '☀️',
+          title: 'Stronger Than Before',
+          text: 'Looking back across five floating towns, Pip realized the fragile little light inside felt warm and brave now.',
+        },
+      ],
+    },
+    {
+      id: 'ch_aurora',
+      unlockLv: 700,
+      icon: '🔮',
+      kicker: 'Chapter 6 · Lv. 700',
+      title: 'Brave Through the Frost',
+      teaser: 'Waving auroras, snow peaks, and cozy Frost Yetis.',
+      mode: 'chapter',
+      townId: 'aurora',
+      pages: [
+        {
+          badge: 'CHAPTER 6 · LV. 700',
+          emoji: '❄️',
+          title: 'Snow Above the Clouds',
+          text: 'Cold snowflakes brushed Pip\'s rosy cheeks beneath shimmering mint-and-violet Aurora ribbons.',
+        },
+        {
+          badge: 'CHAPTER 6 · LV. 700',
+          emoji: '☃️',
+          title: 'Cozy Little Beanies',
+          text: 'Even the fluffy Frost Yetis wore knitted winter beanies against the breeze, cheering softly as Pip kept climbing.',
+        },
+      ],
+    },
+    {
+      id: 'ch_gate',
+      unlockLv: 900,
+      icon: '🌟',
+      kicker: 'Chapter 7 · Lv. 900',
+      title: 'The Star in Sight',
+      teaser: 'Every sky realm lights a lantern for Pip\'s final stretch.',
+      mode: 'chapter',
+      townId: 'heartlight',
+      pages: [
+        {
+          badge: 'CHAPTER 7 · LV. 900',
+          emoji: '🌟',
+          title: 'Heartlight Castle Ahead',
+          text: 'At last, the radiant golden palace appeared above a sea of pearl clouds, glowing brighter with every second.',
+        },
+        {
+          badge: 'CHAPTER 7 · LV. 900',
+          emoji: '💫',
+          title: 'Cheered From Below',
+          text: 'From Peach Meadow to Aurora Spire, tiny lanterns floated upward — every town Pip visited was cheering for the finish!',
+        },
+      ],
+    },
+    {
+      id: 'ending',
+      unlockLv: 999,
+      icon: '👑',
+      kicker: 'Finale · Lv. 999',
+      title: 'Heartlight Star & Crown',
+      teaser: 'Pip completes the 999-level journey and shines forever.',
+      mode: 'ending',
+      townId: 'heartlight',
+      pages: ENDING_STORY,
+    },
+    {
+      id: 'close_book',
+      unlockLv: 999,
+      icon: '📕',
+      kicker: 'Epilogue · The End',
+      title: 'Closing the Storybook',
+      teaser: 'A gentle farewell as Pip closes the final golden page.',
+      mode: 'close_book',
+      townId: 'heartlight',
+      isEpilogue: true,
+      pages: [
+        {
+          badge: 'THE END · EPILOGUE',
+          emoji: '📖',
+          title: 'The Last Page',
+          text: 'Pip tucked its tiny golden crown beside the Heartlight Star and smiled softly down at every cloud below.',
+        },
+        {
+          badge: 'CLOSED BOOK',
+          emoji: '💖',
+          title: 'Thank You for Flying!',
+          text: 'The storybook gently closes with a warm golden seal — yet whenever you open it again, Pip will be waiting in the sky.',
+        },
+      ],
+    },
+  ];
+
   const MILESTONE_LINES = {
     10: 'Lv. 10 — Pip feels your kindness!',
     25: 'Lv. 25 — The breeze hums a new song!',
@@ -418,6 +637,11 @@
       this.startMaxLevelValue = document.getElementById('startMaxLevelValue');
       this.finalCheckpointEl = document.getElementById('finalCheckpoint');
       this.storyBtnStart = document.getElementById('storyBtnStart');
+      this.storyLibraryOverlay = document.getElementById('storyLibraryOverlay');
+      this.storyChapterList = document.getElementById('storyChapterList');
+      this.storyLibProgress = document.getElementById('storyLibProgress');
+      this.closeStoryLibBtn = document.getElementById('closeStoryLibBtn');
+      this.storyLibDoneBtn = document.getElementById('storyLibDoneBtn');
       this.storyOverlay = document.getElementById('storyOverlay');
       this.storyCanvas = document.getElementById('storyCanvas');
       this.storyCtx = this.storyCanvas ? this.storyCanvas.getContext('2d') : null;
@@ -656,6 +880,10 @@
         elapsed: 0,
         homeX: LOGICAL_W * 0.5,
         targetX: LOGICAL_W * 0.5,
+        targetY: null,
+        curY: null,
+        following: false,
+        followTrailTimer: 0,
         jumpOffsetY: 0,
         jumpVy: 0,
         spinAngle: 0,
@@ -1943,6 +2171,115 @@
           }
           sketchPip(px, py - 6, 16, 'happy', false);
         }
+      } else if (s.mode === 'close_book' || s.renderCloseBook) {
+        // Animated hardcover storybook gently closing shut with a golden heart seal & bookmark ribbon!
+        const closeT = clamp(this.storyPageElapsed / 3.4, 0, 1);
+        const ease = 1 - Math.pow(1 - closeT, 3);
+        const isFinalPage = s.idx >= s.pages.length - 1;
+        const spread = isFinalPage ? lerp(1, 0, ease) : 1;
+
+        // Soft glowing background halo
+        ctx.fillStyle = 'rgba(255, 224, 148, 0.34)';
+        ctx.beginPath();
+        ctx.arc(W * 0.5, H * 0.52, 74 + Math.sin(t * 2.5) * 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const cx = W * 0.5;
+        const cy = H * 0.55;
+        const pageW = 68;
+        const bookH = 92;
+
+        // Floating little stars waving around the book
+        for (let i = 0; i < 5; i++) {
+          const a = t * 0.9 + (i * Math.PI * 2) / 5;
+          drawSpark(cx + Math.cos(a) * 92, cy - 10 + Math.sin(a) * 48, 7.5, i % 2 === 0 ? '#ffcb47' : '#ff98b8');
+        }
+
+        // Cute Pip peeking happily above the book & waving goodbye!
+        const pipY = cy - bookH * 0.5 - 12 + Math.sin(t * 3) * 3;
+        sketchPip(cx, pipY, 17, 'proud', true);
+
+        // Right hardcover base (always flat)
+        ctx.fillStyle = '#ff98b8';
+        ctx.strokeStyle = '#70445e';
+        ctx.lineWidth = 2.4;
+        drawRoundedRect(ctx, cx - pageW * 0.5 * (1 - spread), cy - bookH * 0.5, pageW, bookH, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner cream pages peeking when open
+        if (spread > 0.06) {
+          ctx.fillStyle = '#fffdf5';
+          ctx.strokeStyle = '#d4c3b0';
+          ctx.lineWidth = 1.6;
+          drawRoundedRect(ctx, cx - pageW * spread, cy - bookH * 0.5 + 4, pageW * spread, bookH - 8, 4);
+          ctx.fill();
+          ctx.stroke();
+          drawRoundedRect(ctx, cx, cy - bookH * 0.5 + 4, pageW * spread, bookH - 8, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Left cover folding over to close the book!
+        const coverShiftX = cx - pageW * 0.5 * (1 - spread);
+        if (spread > 0.08) {
+          ctx.fillStyle = '#ffadc6';
+          ctx.strokeStyle = '#70445e';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - bookH * 0.5);
+          ctx.lineTo(cx - pageW * spread, cy - bookH * 0.5 - Math.sin(spread * Math.PI) * 8);
+          ctx.lineTo(cx - pageW * spread, cy + bookH * 0.5 - Math.sin(spread * Math.PI) * 8);
+          ctx.lineTo(cx, cy + bookH * 0.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Embossed golden heart seal & hanging ribbon bookmark when closed!
+        if (spread < 0.35) {
+          ctx.save();
+          ctx.globalAlpha = clamp((0.35 - spread) / 0.3, 0, 1);
+          // Silk gold ribbon bookmark peeking from bottom
+          ctx.fillStyle = '#ffcb47';
+          ctx.strokeStyle = '#996400';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(coverShiftX + pageW * 0.5 - 6, cy + bookH * 0.5 - 6);
+          ctx.lineTo(coverShiftX + pageW * 0.5 - 6, cy + bookH * 0.5 + 16);
+          ctx.lineTo(coverShiftX + pageW * 0.5, cy + bookH * 0.5 + 10);
+          ctx.lineTo(coverShiftX + pageW * 0.5 + 6, cy + bookH * 0.5 + 16);
+          ctx.lineTo(coverShiftX + pageW * 0.5 + 6, cy + bookH * 0.5 - 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Golden star emblem on closed cover
+          drawSpark(coverShiftX + pageW * 0.5, cy - 6, 16, '#ffe169');
+          ctx.font = '700 10px Fredoka, ui-rounded, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.fillText('THE END', coverShiftX + pageW * 0.5, cy + 24);
+          ctx.restore();
+        }
+      } else if (s.mode === 'chapter') {
+        // Custom cozy town sketch for each unlocked mid-journey chapter!
+        const town = MAP_TOWNS.find((x) => x.id === s.townId) || MAP_TOWNS[0];
+        ctx.fillStyle = town.skyTop;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = town.skyBot;
+        ctx.beginPath();
+        ctx.ellipse(W * 0.5, H * 0.92, 195, 110, 0, Math.PI, 0);
+        ctx.fill();
+        this._drawTownIllustration(ctx, town, W * 0.72, H * 0.62, t, 1);
+        this._drawTownIllustration(ctx, town, W * 0.28, H * 0.68, t + 1.1, -1);
+        // Drifting accent sparkles/petals
+        for (let i = 0; i < 6; i++) {
+          const sx = ((i * 53 + t * 18) % (W + 20)) - 10;
+          const sy = ((i * 37 + Math.sin(t * 2 + i) * 18) % (H - 30)) + 15;
+          drawSpark(sx, sy, 6 + Math.sin(t * 3 + i) * 1.5, i % 2 === 0 ? town.accent : '#ffffff');
+        }
+        const flyX = lerp(W * 0.26, W * 0.5, easeOut);
+        sketchPip(flyX, H * 0.44 + bob * 0.7, 24, s.idx === 0 ? 'happy' : 'proud', s.unlockLv >= 900);
       } else {
         // Finale Lv. 999 triumphant rise & expanding rainbow watercolor rings!
         const riseY = lerp(H * 0.72, H * 0.52, easeOut);
@@ -1963,21 +2300,79 @@
       }
     }
 
-    _clearStoryAutoTimer() {
-      if (this.storyAutoTimer) {
-        clearTimeout(this.storyAutoTimer);
-        this.storyAutoTimer = null;
+    openStoryLibrary() {
+      if (!this.storyLibraryOverlay || !this.storyChapterList) return;
+      const unlockedMax = Math.max(this.maxReachedLevel, this.checkpointLevel);
+      const unlockedCount = STORY_CHAPTERS.filter((c) => unlockedMax >= c.unlockLv).length;
+      if (this.storyLibProgress) {
+        this.storyLibProgress.textContent = `${unlockedCount} / ${STORY_CHAPTERS.length} Chapters Unlocked`;
       }
-      audio.stopSpeech();
+
+      this.storyChapterList.innerHTML = STORY_CHAPTERS.map((ch) => {
+        const unlocked = unlockedMax >= ch.unlockLv;
+        return `
+          <button
+            class="story-chapter-card${unlocked ? '' : ' is-locked'}${ch.isEpilogue ? ' is-epilogue' : ''}"
+            type="button"
+            data-chapter-id="${ch.id}"
+            ${unlocked ? '' : 'disabled'}
+          >
+            <span class="story-ch-icon" aria-hidden="true">${unlocked ? ch.icon : '🔒'}</span>
+            <span class="story-ch-meta">
+              <span class="story-ch-kicker">${ch.kicker}</span>
+              <span class="story-ch-title">${unlocked ? ch.title : 'Locked Chapter'}</span>
+              <span class="story-ch-desc">${unlocked ? ch.teaser : `Reach Lv. ${ch.unlockLv} to unlock!`}</span>
+            </span>
+            <span class="story-ch-pill">${unlocked ? 'Read' : `Lv. ${ch.unlockLv}`}</span>
+          </button>
+        `;
+      }).join('');
+
+      this.storyChapterList.querySelectorAll('.story-chapter-card[data-chapter-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-chapter-id');
+          const ch = STORY_CHAPTERS.find((c) => c.id === id);
+          if (!ch) return;
+          triggerHaptic('tap');
+          audio.playPop();
+          this.closeStoryLibrary();
+          this._openStory(ch.mode, false, {
+            pages: ch.pages,
+            townId: ch.townId,
+            unlockLv: ch.unlockLv,
+            fromLibrary: true,
+          });
+        });
+      });
+
+      this.storyLibraryOverlay.classList.remove('hidden');
     }
 
-    _openStory(mode, startAfter = false) {
+    closeStoryLibrary() {
+      if (this.storyLibraryOverlay) this.storyLibraryOverlay.classList.add('hidden');
+    }
+
+    _openStory(mode, startAfter = false, opts = {}) {
       this._clearStoryAutoTimer();
-      const pages = mode === 'ending' ? ENDING_STORY : INTRO_STORY;
-      this.activeStory = { mode, pages, idx: 0, startAfter };
+      const pages = opts.pages
+        ? opts.pages
+        : mode === 'ending'
+        ? [...ENDING_STORY, ...STORY_CHAPTERS.find((c) => c.id === 'close_book').pages]
+        : mode === 'close_book'
+        ? STORY_CHAPTERS.find((c) => c.id === 'close_book').pages
+        : INTRO_STORY;
+      this.activeStory = {
+        mode,
+        pages,
+        idx: 0,
+        startAfter,
+        townId: opts.townId || 'peach',
+        unlockLv: opts.unlockLv || 0,
+        fromLibrary: Boolean(opts.fromLibrary),
+      };
       this._renderStoryPage();
       this.storyOverlay.classList.remove('hidden');
-      if (mode === 'ending') {
+      if (mode === 'ending' || mode === 'close_book') {
         audio.playEndingFanfare();
       } else {
         audio.playStoryChime();
@@ -1989,11 +2384,23 @@
       if (!s) return;
       this._clearStoryAutoTimer();
       const page = s.pages[s.idx];
+      // Show Closing Book animation automatically on the final 2 pages of ending!
+      const isAutoClosePage =
+        s.mode === 'ending' && s.pages.length > ENDING_STORY.length && s.idx >= ENDING_STORY.length;
+      if (isAutoClosePage) {
+        s.renderCloseBook = true;
+      } else {
+        s.renderCloseBook = false;
+      }
       this.storyPageElapsed = 0;
       this.storyAutoDuration = Math.max(4.6, Math.min(8.5, page.text.length * 0.055 + 1.8));
       if (this.storyAutoFill) this.storyAutoFill.style.width = '0%';
       if (this.storyVoicePill) {
-        this.storyVoicePill.textContent = audio.isMuted() ? '🔇 Auto' : '🔊 Voice';
+        this.storyVoicePill.textContent = audio.isMuted()
+          ? '🔇 Auto'
+          : (s.mode === 'intro' || (s.mode === 'ending' && s.idx < ENDING_STORY.length))
+          ? '🔊 Voice'
+          : '📖 Auto';
       }
       this.storyBadge.textContent = page.badge;
       this.storyEmoji.textContent = page.emoji;
@@ -2004,8 +2411,10 @@
         .join('');
       const isLast = s.idx >= s.pages.length - 1;
       this.storyNextLabel.textContent = isLast
-        ? s.mode === 'ending'
-          ? 'PLAY'
+        ? s.fromLibrary
+          ? 'DONE'
+          : s.mode === 'ending' || s.mode === 'close_book'
+          ? 'CLOSE'
           : 'START'
         : 'NEXT';
 
@@ -2019,14 +2428,17 @@
         }, delayMs);
       };
 
-      // Real softer neural AI voiceover MP3 (en-US-AvaMultilingualNeural, bundled offline!) + smooth auto-advance
-      const voiceFile = `assets/audio/${s.mode}-${s.idx}.mp3`;
-      const spoken = audio.playVoiceFile(voiceFile, () => {
-        if (this.activeStory === s && this.activeStory.idx === s.idx) {
-          scheduleAdvance(900);
-        }
-      });
-      // Fallback timer guarantees autoplay advances cleanly if muted or blocked
+      // Use bundled neural Ava voiceover MP3s for intro & ending pages; smooth auto-advance timer for town chapters!
+      let spoken = false;
+      if (s.mode === 'intro' && s.idx < 3) {
+        spoken = audio.playVoiceFile(`assets/audio/intro-${s.idx}.mp3`, () => {
+          if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
+        });
+      } else if (s.mode === 'ending' && s.idx < 3) {
+        spoken = audio.playVoiceFile(`assets/audio/ending-${s.idx}.mp3`, () => {
+          if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
+        });
+      }
       scheduleAdvance(spoken ? 14000 : Math.round(this.storyAutoDuration * 1000));
     }
 
@@ -2049,6 +2461,10 @@
       this.activeStory = null;
       this.storyOverlay.classList.add('hidden');
       if (!s) return;
+      if (s.fromLibrary) {
+        this.openStoryLibrary();
+        return;
+      }
       if (s.mode === 'intro') {
         this.storySeen = true;
         this._saveFlag(STORAGE_STORY_SEEN_KEY, true);
@@ -2056,7 +2472,7 @@
           // Open the Level Map so the player chooses where to start (never auto-launch into last level!)
           this.openLevelSelect();
         }
-      } else if (s.mode === 'ending') {
+      } else if (s.mode === 'ending' || s.mode === 'close_book') {
         this.endingSeen = true;
         this._saveFlag(STORAGE_ENDING_SEEN_KEY, true);
         this.goToMenu();
@@ -2641,7 +3057,22 @@
       if (this.storyBtnStart) {
         this.storyBtnStart.addEventListener('click', () => {
           triggerHaptic('tap');
-          this._openStory(this.currentLevel >= MAX_LEVEL ? 'ending' : 'intro', false);
+          audio.playPop();
+          this.openStoryLibrary();
+        });
+      }
+
+      if (this.closeStoryLibBtn) {
+        this.closeStoryLibBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this.closeStoryLibrary();
+        });
+      }
+
+      if (this.storyLibDoneBtn) {
+        this.storyLibDoneBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this.closeStoryLibrary();
         });
       }
 
@@ -3002,7 +3433,10 @@
         this.pointerId = null;
         this.dragStartPtr = null;
         this.dragStartOrb = null;
-        if (this.pet) this.pet.isPetting = false;
+        if (this.pet) {
+          this.pet.isPetting = false;
+          this.pet.following = false;
+        }
       };
 
       this.canvas.addEventListener('pointerup', endPointer);
@@ -3262,6 +3696,10 @@
         this._closeStory();
         return true;
       }
+      if (this.storyLibraryOverlay && !this.storyLibraryOverlay.classList.contains('hidden')) {
+        this.closeStoryLibrary();
+        return true;
+      }
       if (!this.rewardAdOverlay.classList.contains('hidden')) {
         this._closeRewardAdOverlay();
         return true;
@@ -3330,15 +3768,18 @@
           this.stageToast.classList.add('show');
           this.toastTimer = 2.6;
         } else {
+          const newCh = STORY_CHAPTERS.find((c) => c.unlockLv === runLv && c.id !== 'intro' && c.id !== 'close_book');
           const milestone = MILESTONE_LINES[runLv];
-          this.stageToast.textContent = milestone
+          this.stageToast.textContent = newCh
+            ? `📖 Chapter Unlocked: ${newCh.title}!`
+            : milestone
             ? milestone
             : enteredNewTown
               ? `${this.activeTown.icon} ${this.activeTown.name} · ${this.activeWeather.icon} ${this.activeWeather.label}`
               : `Lv. ${runLv} · ${this.activeWeather.icon} ${this.activeWeather.label} · ${prof.featuredLabel}`;
-          this.stageToast.style.color = '#7c67c9';
+          this.stageToast.style.color = newCh ? '#d45c8a' : '#7c67c9';
           this.stageToast.classList.add('show');
-          this.toastTimer = milestone || enteredNewTown ? 2.5 : 1.7;
+          this.toastTimer = newCh || milestone || enteredNewTown ? 2.6 : 1.7;
         }
 
         this._syncLevelUI();
@@ -4126,24 +4567,42 @@
           audio.playPetBoop();
         }
       } else {
-        // Tap elsewhere in the empty sky -> orb curiously looks & hops toward you!
-        p.targetX = clamp(lx, 62, LOGICAL_W - 62);
-        if (p.activity !== 'nap') {
-          p.activity = 'wander';
-          p.elapsed = 0;
-          p.timer = 2.0;
-          p.jumpVy = -110;
-          this._spawnPetBubble('?', '#8f79d9', 0, -28, 15);
-          audio.playPop();
-        }
+        // Tap anywhere on the home screen -> Pip happily flies right to you in 2D!
+        p.following = true;
+        p.isPetting = false;
+        p.targetX = clamp(lx, 34, LOGICAL_W - 34);
+        p.targetY = clamp(ly, 68, Math.max(120, this.logicalH - 52));
+        if (p.curY === null) p.curY = this.orb.y;
+        p.activity = 'wander';
+        p.elapsed = 0;
+        p.timer = 3.2;
+        p.jumpVy = -95;
+        p.squishX = 0.88;
+        p.squishY = 1.14;
+        this._spawnPetBubble(Math.random() < 0.5 ? '✨' : '♥', '#ff8da6', 0, -28, 14);
+        this._spawnBurst(p.targetX, p.targetY, ['#ffffff', '#ffd6e4', '#b8e8ff'], 6, 20, 68, 'star');
+        audio.playPop();
       }
     }
 
     _handlePetPointerMove(lx, ly) {
       const p = this.pet;
       if (!p) return;
+      const clampedX = clamp(lx, 34, LOGICAL_W - 34);
+      const clampedY = clamp(ly, 68, Math.max(120, this.logicalH - 52));
       const dist = Math.hypot(lx - this.orb.x, ly - this.orb.y);
-      if (dist < ORB_RADIUS * 3.1 && Math.abs(lx - p.lastPetX) > 4) {
+      // If user is already guiding Pip around, smoothly follow anywhere in 2D!
+      if (p.following || dist >= ORB_RADIUS * 2.8) {
+        p.following = true;
+        p.isPetting = false;
+        p.targetX = clampedX;
+        p.targetY = clampedY;
+        if (p.curY === null) p.curY = this.orb.y;
+        p.activity = 'wander';
+        p.timer = 3.0;
+        return;
+      }
+      if (Math.abs(lx - p.lastPetX) > 4) {
         p.isPetting = true;
         p.activity = 'pet';
         p.elapsed = 0;
@@ -4170,9 +4629,11 @@
       p.spinAngle = 0;
       p.snack = null;
 
+      const baseY = this.logicalH * 0.47;
       if (next === 'idle') {
         p.timer = 2.4 + Math.random() * 2.0;
         p.targetX = LOGICAL_W * 0.5 + (Math.random() - 0.5) * 56;
+        p.targetY = baseY + (Math.random() - 0.5) * 28;
       } else if (next === 'hop') {
         p.timer = 2.2;
         p.jumpVy = -190;
@@ -4185,6 +4646,7 @@
       } else if (next === 'wander') {
         p.timer = 3.2;
         p.targetX = 86 + Math.random() * (LOGICAL_W - 172);
+        p.targetY = clamp(baseY + (Math.random() - 0.5) * 140, 110, this.logicalH - 130);
       } else if (next === 'spin') {
         p.timer = 1.65;
         p.jumpVy = -160;
@@ -4214,6 +4676,8 @@
       }
 
       const baseY = this.logicalH * 0.47;
+      if (p.curY === null) p.curY = baseY;
+      if (p.targetY === null) p.targetY = baseY;
 
       // Simple spring gravity for cute pet hops!
       if (p.jumpOffsetY < 0 || p.jumpVy < 0) {
@@ -4237,12 +4701,24 @@
       p.squishX = lerp(p.squishX, 1, sqRate);
       p.squishY = lerp(p.squishY, 1, sqRate);
 
-      // Horizontal movement & activity animations
+      // Free 2D movement & activity animations on the home screen!
       const prevX = this.orb.x;
+      const prevY = p.curY;
       if (p.activity === 'wander' || p.activity === 'snack' || p.activity === 'idle') {
-        const moveRate = 1 - Math.exp(-(p.activity === 'snack' ? 4.2 : 2.6) * dt);
+        const rate = p.following ? 7.8 : p.activity === 'snack' ? 4.2 : 2.6;
+        const moveRate = 1 - Math.exp(-rate * dt);
         this.orb.x += (p.targetX - this.orb.x) * moveRate;
+        const desiredY = p.activity === 'snack' ? baseY : p.targetY;
+        p.curY += (desiredY - p.curY) * moveRate;
         this.orb.lookX = clamp((p.targetX - this.orb.x) * 0.08, -3.8, 3.8);
+        // Gentle sparkle trail while Pip zooms toward your touch!
+        if (Math.hypot(this.orb.x - prevX, p.curY - prevY) > 1.6) {
+          p.followTrailTimer -= dt;
+          if (p.followTrailTimer <= 0) {
+            p.followTrailTimer = 0.075;
+            this._spawnBurst(this.orb.x, this.orb.y + 4, ['#ffffff', '#ffd6e4'], 1, 8, 28, 'circle');
+          }
+        }
       } else if (p.activity === 'sing') {
         this.orb.x += Math.sin(p.elapsed * 5.2) * 18 * dt;
         this.orb.lookX = Math.sin(p.elapsed * 5.2) * 2.5;
@@ -4266,7 +4742,8 @@
         this.orb.lookX = lerp(this.orb.lookX, 0, 1 - Math.exp(-8 * dt));
       }
 
-      this.orb.x = clamp(this.orb.x, 62, LOGICAL_W - 62);
+      this.orb.x = clamp(this.orb.x, 34, LOGICAL_W - 34);
+      p.curY = clamp(p.curY, 68, Math.max(120, this.logicalH - 52));
       this.orb.vx = dt > 0 ? (this.orb.x - prevX) / dt : 0;
 
       // Snack munching moment!
@@ -4281,7 +4758,7 @@
       }
 
       const idleBob = p.activity === 'nap' ? Math.sin(this.globalTime * 1.8) * 3 + 4 : Math.sin(this.globalTime * 2.6) * 7;
-      this.orb.y = baseY + idleBob + p.jumpOffsetY;
+      this.orb.y = p.curY + idleBob + p.jumpOffsetY;
 
       // Floating pet bubbles
       for (let i = p.bubbles.length - 1; i >= 0; i--) {

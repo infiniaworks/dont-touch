@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.1.5" />
+  <link rel="stylesheet" href="styles.css?v=2.2.0" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -183,6 +183,27 @@
           <input type="range" id="levelPickSlider" class="hidden" min="0" max="0" value="0" aria-hidden="true" />
           <div id="levelGrid" class="hidden" aria-hidden="true"></div>
         </footer>
+      </section>
+
+      <!-- Full-Screen Storybook Chapter Library (shows unlocked & locked chapters across Lv. 0–999) -->
+      <section class="overlay overlay-storylib hidden" id="storyLibraryOverlay" aria-label="Pip's Storybook Library">
+        <div class="storylib-shell">
+          <header class="storylib-header">
+            <div>
+              <div class="storylib-title">Pip's Storybook</div>
+              <div class="storylib-sub" id="storyLibProgress">1 / 10 Chapters Unlocked</div>
+            </div>
+            <button class="icon-btn close-mini" id="closeStoryLibBtn" type="button" aria-label="Close storybook">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </header>
+          <div class="storylib-list" id="storyChapterList"></div>
+          <button class="secondary-btn storylib-done-btn" id="storyLibDoneBtn" type="button">
+            <span>BACK HOME</span>
+          </button>
+        </div>
       </section>
 
       <!-- Sketch Storytelling Overlay (Autoplay + Voiceover + Skip) -->
@@ -411,10 +432,10 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.1.5"></script>
-  <script src="src/patterns.js?v=2.1.5"></script>
-  <script src="src/leaderboard.js?v=2.1.5"></script>
-  <script src="src/game.js?v=2.1.5"></script>
+  <script src="src/audio.js?v=2.2.0"></script>
+  <script src="src/patterns.js?v=2.2.0"></script>
+  <script src="src/leaderboard.js?v=2.2.0"></script>
+  <script src="src/game.js?v=2.2.0"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

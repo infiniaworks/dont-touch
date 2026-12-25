@@ -1103,12 +1103,13 @@ body.ads-removed .web-ad-bottom {
 /* Watch Ad to Continue / Revive button */
 .continue-btn {
   appearance: none;
-  border: 2px solid rgba(255, 255, 255, 0.96);
+  border: none;
+  border-top: 2px solid rgba(255, 255, 255, 0.52);
   outline: none;
   width: 100%;
   padding: 13px 20px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #7be6bc 0%, #45c795 100%);
+  background: linear-gradient(180deg, #6de3b5 0%, #3ec491 65%, #30b280 100%);
   color: #ffffff;
   font-family: var(--font-cute);
   font-size: 16px;
@@ -1117,66 +1118,116 @@ body.ads-removed .web-ad-bottom {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 9px;
   cursor: pointer;
-  box-shadow: 0 6px 0 #2ea176, 0 10px 22px rgba(69, 199, 149, 0.3);
-  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+  box-shadow: 0 5px 0 #249269, 0 10px 20px rgba(46, 161, 118, 0.26);
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.15s ease;
 }
 
 .continue-btn:hover {
-  transform: translateY(-1px) scale(1.02);
+  transform: translateY(-1px) scale(1.015);
+  filter: brightness(1.03);
 }
 
 .continue-btn:active {
-  transform: translateY(4px) scale(0.98);
-  box-shadow: 0 2px 0 #2ea176;
+  transform: translateY(3px) scale(0.985);
+  box-shadow: 0 2px 0 #249269, 0 5px 12px rgba(46, 161, 118, 0.22);
 }
 
 .continue-icon {
-  font-size: 14px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
   line-height: 1;
+  padding-left: 1px;
+  flex-shrink: 0;
 }
 
 .coffee-compact {
   width: 100%;
-  padding: 8px 14px;
-  font-size: 12px;
+  height: 40px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  border: 1.5px solid #edd8b3;
+  background: linear-gradient(180deg, #fffbf2 0%, #ffefd4 100%);
+  box-shadow: 0 3px 0 #e0c597, 0 6px 14px rgba(130, 88, 45, 0.1);
+}
+
+.coffee-compact:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #fffdf8 0%, #ffe8c2 100%);
+}
+
+.coffee-compact:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #e0c597;
+}
+
+.coffee-compact.is-owned {
+  background: linear-gradient(180deg, #f0fcf6 0%, #daf7e8 100%);
+  border-color: #b7ebd0;
+  color: #1f704e;
+  box-shadow: 0 3px 0 #9fd8bb, 0 6px 14px rgba(31, 112, 78, 0.1);
+}
+
+.gameover-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding-top: 2px;
+  flex-shrink: 0;
 }
 
 .gameover-footer-row {
   width: 100%;
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
+  padding-top: 1px;
 }
 
 .home-mini-btn {
   appearance: none;
-  border: 2px solid rgba(255, 255, 255, 0.95);
-  background: #f1ebf8;
+  height: 40px;
+  border: 1.5px solid #ddd2ee;
+  background: linear-gradient(180deg, #f9f6fd 0%, #ebe3f8 100%);
   color: var(--ink-dark);
   font-family: var(--font-cute);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
-  padding: 8px 14px;
+  padding: 0 16px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(105, 81, 138, 0.12);
-  transition: transform 0.14s ease, background-color 0.16s ease;
+  box-shadow: 0 3px 0 #cfc0e6, 0 6px 14px rgba(105, 81, 138, 0.1);
+  transition: transform 0.12s ease, background 0.16s ease, box-shadow 0.12s ease;
+}
+
+.home-mini-icon {
+  width: 15px;
+  height: 15px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .home-mini-btn:hover {
-  background: #e8dff5;
+  background: linear-gradient(180deg, #ffffff 0%, #e4d9f5 100%);
   transform: translateY(-1px);
 }
 
 .home-mini-btn:active {
-  transform: scale(0.95);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #cfc0e6;
 }
 
 .coffee-full {
@@ -1821,7 +1872,7 @@ body.ads-removed .web-only-qr {
   height: 100%;
   min-height: 0;
   gap: 9px;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   border-radius: 0;
   border: none;
   box-shadow: none;
@@ -1869,13 +1920,24 @@ body.ads-removed .web-only-qr {
 }
 
 .gameover-card .continue-btn {
-  padding: 11px 18px;
-  font-size: 15px;
+  padding: 12px 20px;
+  font-size: 15.5px;
+  line-height: 1.2;
 }
 
 .gameover-card .btn-again {
-  padding: 12px 22px;
+  width: 100%;
+  margin-top: 0;
+  padding: 13px 22px;
   font-size: 18px;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  box-shadow: 0 5px 0 #dc5377, 0 10px 20px rgba(240, 96, 132, 0.28);
+}
+
+.gameover-card .btn-again:active {
+  transform: translateY(3px) scale(0.985);
+  box-shadow: 0 2px 0 #dc5377, 0 5px 12px rgba(240, 96, 132, 0.22);
 }
 
 .gameover-card .leaderboard-section {

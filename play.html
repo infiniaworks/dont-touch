@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.4.8" />
+  <link rel="stylesheet" href="styles.css?v=2.4.9" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -406,24 +406,28 @@
             <div class="leaderboard-list compact" id="gameOverLeaderboardList"></div>
           </div>
 
-          <button class="continue-btn hidden" id="continueBtn" type="button">
-            <span class="continue-icon" id="continueIcon" aria-hidden="true">▶</span>
-            <span id="continueLabel">Watch Ad to Continue</span>
-          </button>
-
-          <button class="primary-btn btn-again" id="restartBtn" type="button">
-            <span>PLAY AGAIN</span>
-          </button>
-
-          <div class="gameover-footer-row">
-            <button class="coffee-btn coffee-compact" id="coffeeBtnGameOver" type="button">
-              <span class="coffee-emoji" aria-hidden="true">☕</span>
-              <span id="coffeeLabelGameOver">No Ads · $2.99</span>
+          <div class="gameover-actions">
+            <button class="continue-btn hidden" id="continueBtn" type="button">
+              <span class="continue-icon" id="continueIcon" aria-hidden="true">▶</span>
+              <span id="continueLabel">Watch Ad to Continue</span>
             </button>
-            <button class="home-mini-btn" id="homeBtnGameOver" type="button">
-              <span aria-hidden="true">⌂</span>
-              <span>Home</span>
+
+            <button class="primary-btn btn-again" id="restartBtn" type="button">
+              <span>PLAY AGAIN</span>
             </button>
+
+            <div class="gameover-footer-row">
+              <button class="coffee-btn coffee-compact" id="coffeeBtnGameOver" type="button">
+                <span class="coffee-emoji" aria-hidden="true">☕</span>
+                <span id="coffeeLabelGameOver">No Ads · $2.99</span>
+              </button>
+              <button class="home-mini-btn" id="homeBtnGameOver" type="button">
+                <svg class="home-mini-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 10.6L12 4l8 6.6V19a1.8 1.8 0 0 1-1.8 1.8h-3.7v-5.3h-5v5.3H5.8A1.8 1.8 0 0 1 4 19v-8.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Home</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -514,13 +518,13 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.4.8"></script>
-  <script src="src/worlds.js?v=2.4.8"></script>
-  <script src="src/powerups.js?v=2.4.8"></script>
-  <script src="src/wardrobe.js?v=2.4.8"></script>
-  <script src="src/patterns.js?v=2.4.8"></script>
-  <script src="src/leaderboard.js?v=2.4.8"></script>
-  <script src="src/game.js?v=2.4.8"></script>
+  <script src="src/audio.js?v=2.4.9"></script>
+  <script src="src/worlds.js?v=2.4.9"></script>
+  <script src="src/powerups.js?v=2.4.9"></script>
+  <script src="src/wardrobe.js?v=2.4.9"></script>
+  <script src="src/patterns.js?v=2.4.9"></script>
+  <script src="src/leaderboard.js?v=2.4.9"></script>
+  <script src="src/game.js?v=2.4.9"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

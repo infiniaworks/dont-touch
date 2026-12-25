@@ -468,8 +468,24 @@
   const WALL_PAD = 10;
   const ORB_RADIUS = 19;
   const ORB_HIT_RADIUS = 14.5; // Slightly forgiving hitbox for fun near-misses
-  const HIT_PAUSE_DURATION = 0.28;
+  const HIT_PAUSE_DURATION = 0.62;
   const ADS_EVERY_N_RUNS = 3;
+
+  // Distinct clash scores awarded when Pip smashes obstacles during a power-up!
+  const SMASH_SCORES = {
+    pill: { pts: 2, color: '#ff6f96', badge: '' },
+    circle: { pts: 2, color: '#ff6f96', badge: '' },
+    diamond: { pts: 2, color: '#00a8cc', badge: '' },
+    triangle: { pts: 2, color: '#7b5ce6', badge: '' },
+    monster_blob: { pts: 3, color: '#1fa672', badge: '' },
+    monster_puffer: { pts: 4, color: '#e6557d', badge: '' },
+    monster_cyclops: { pts: 4, color: '#7b5ce6', badge: '' },
+    monster_bat: { pts: 5, color: '#0095c7', badge: '!' },
+    monster_jelly: { pts: 5, color: '#18a6a6', badge: '!' },
+    monster_kitsune: { pts: 6, color: '#e67822', badge: '✦' },
+    monster_yeti: { pts: 7, color: '#4668e0', badge: '❄' },
+    monster_slime_king: { pts: 8, color: '#d48c00', badge: '👑' },
+  };
 
   const POWERUP_CONFIG = {
     rainbow: { label: 'Rainbow', icon: '🌈', duration: 6.5, color: '#ff7fb8' },
@@ -835,6 +851,7 @@
 
       // Shake & feedback
       this.shakeMag = 0;
+      this.orbExplosion = null;
       this.toastTimer = 0;
       this.bonusGlow = 0;
 
@@ -2859,6 +2876,7 @@
       this.lastFrameTime = performance.now();
       this.orb.shocked = false;
       this.orb.auraFlash = 1;
+      this.orbExplosion = null;
       this.powerGraceTimer = 2.4; // Generous safe blinking shield on revive
       this.shakeMag = 0;
 
@@ -3593,6 +3611,7 @@
       this.orb.lookX = 0;
       this.orb.lookY = 0;
       this.orb.shocked = false;
+      this.orbExplosion = null;
       this.orb.trail = [];
       this.orb.auraFlash = 0;
 
@@ -3659,6 +3678,7 @@
       this.particles = [];
       this.floatingTexts = [];
       this.orb.shocked = false;
+      this.orbExplosion = null;
       this.orb.trail = [];
       this.pauseOverlay.classList.add('hidden');
       this.gameOverOverlay.classList.add('hidden');
@@ -3848,6 +3868,26 @@
       this.shakeMag = 11;
       this.pointerActive = false;
 
+      // Trigger juicy Pip bubble-starlight explosion!
+      this.orbExplosion = {
+        x: this.orb.x,
+        y: this.orb.y,
+        elapsed: 0,
+        duration: HIT_PAUSE_DURATION + 0.14,
+        shards: Array.from({ length: 12 }, (_, i) => {
+          const a = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+          const spd = 115 + Math.random() * 145;
+          return {
+            x: this.orb.x,
+            y: this.orb.y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd - 45,
+            r: 5 + Math.random() * 6.5,
+            color: i % 3 === 0 ? '#ff6f96' : i % 3 === 1 ? '#ffa6c2' : '#ffe3ed',
+          };
+        }),
+      };
+
       // Cheeky caught expression on the obstacle/monster that tagged the orb!
       if (hitOb) {
         hitOb.expr = 'caught';
@@ -3858,18 +3898,18 @@
         this.orb.x,
         this.orb.y,
         ['#ff8da6', '#ffd166', '#7bc6ff', '#b39af8', '#ffffff'],
-        24,
-        90,
-        280,
+        30,
+        95,
+        320,
         'star'
       );
       this._spawnBurst(
         this.orb.x,
         this.orb.y,
-        ['#ffccd8', '#fff5d6', '#ffffff'],
-        14,
-        40,
-        150,
+        ['#ff9dbd', '#ffccd8', '#fff5d6', '#ffffff'],
+        18,
+        45,
+        210,
         'circle'
       );
 
@@ -4061,6 +4101,19 @@
         this.toastTimer -= dt;
         if (this.toastTimer <= 0) {
           this.stageToast.classList.remove('show');
+        }
+      }
+
+      // Update Pip explosion shards & shockwave if active
+      if (this.orbExplosion) {
+        const ex = this.orbExplosion;
+        ex.elapsed += dt;
+        for (let i = 0; i < ex.shards.length; i++) {
+          const sh = ex.shards[i];
+          sh.vy += 380 * dt;
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.vx *= Math.exp(-1.5 * dt);
         }
       }
 
@@ -4444,12 +4497,17 @@
 
     _smashObstacle(ob, index, sourceType) {
       const pal = ob.color;
+      const meta = ob.isSpecial
+        ? { pts: 5, color: '#d48c00', badge: '★' }
+        : SMASH_SCORES[ob.kind] || { pts: 2, color: '#ff6f96', badge: '' };
+      const pts = meta.pts;
       this.obstacles.splice(index, 1);
       this.smashCombo += 1;
-      this.bonusScore += 2;
+      this.bonusScore += pts;
       this.totalScore = this.timeScore + this.bonusScore;
       this._updateScoreUI(this.totalScore, true);
-      this.shakeMag = Math.max(this.shakeMag, sourceType === 'laser' ? 3.5 : 5.5);
+      const bigHit = pts >= 6;
+      this.shakeMag = Math.max(this.shakeMag, bigHit ? 7.5 : sourceType === 'laser' ? 3.5 : 5.5);
 
       if (sourceType === 'laser') {
         if (this.laserSoundTimer <= 0) {
@@ -4459,24 +4517,26 @@
       } else {
         audio.playSmash(this.smashCombo);
       }
-      triggerHaptic('tap');
+      triggerHaptic(bigHit ? 'bonus' : 'tap');
 
       this._spawnBurst(
         ob.x,
         ob.y,
-        [pal.fill, pal.shine, '#ffffff', sourceType === 'rainbow' ? '#ffda66' : '#e0f7ff'],
-        14,
+        bigHit
+          ? [pal.fill, '#ffcb47', '#ffffff', '#ff8da6']
+          : [pal.fill, pal.shine, '#ffffff', sourceType === 'rainbow' ? '#ffda66' : '#e0f7ff'],
+        bigHit ? 20 : 14,
         65,
-        215,
+        bigHit ? 260 : 215,
         'star'
       );
       this.floatingTexts.push({
-        x: clamp(ob.x, 42, LOGICAL_W - 42),
+        x: clamp(ob.x, 46, LOGICAL_W - 46),
         y: ob.y - 12,
-        text: '+2',
-        life: 0.72,
-        maxLife: 0.72,
-        color: sourceType === 'rainbow' ? '#ff5ca8' : sourceType === 'giant' ? '#7b5ce6' : '#00a8cc',
+        text: meta.badge ? `+${pts} ${meta.badge}` : `+${pts}`,
+        life: bigHit ? 0.92 : 0.74,
+        maxLife: bigHit ? 0.92 : 0.74,
+        color: meta.color,
       });
     }
 
@@ -4876,9 +4936,10 @@
       // Collectible power-up orbs (Rainbow Star, Giant Ghost, Laser)
       this._renderPowerUps(ctx);
 
-      // Orb trail & player orb
+      // Orb trail & player orb (replaced by cute bubble explosion when popped on game over!)
       this._renderTrail(ctx);
       this._renderOrb(ctx);
+      this._renderOrbExplosion(ctx);
       this._renderPetExtras(ctx);
 
       // Confetti & sparkle particles
@@ -6512,7 +6573,61 @@
       }
     }
 
+    _renderOrbExplosion(ctx) {
+      const ex = this.orbExplosion;
+      if (!ex) return;
+      const p = clamp(ex.elapsed / ex.duration, 0, 1);
+      if (p >= 1) return;
+
+      ctx.save();
+      // 1. Expanding pastel pink & white shockwave rings
+      const ringR = 18 + Math.pow(p, 0.55) * 98;
+      ctx.globalAlpha = (1 - p) * 0.78;
+      ctx.strokeStyle = '#ff6f96';
+      ctx.lineWidth = Math.max(1.5, 8 * (1 - p));
+      ctx.beginPath();
+      ctx.arc(ex.x, ex.y, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = (1 - p) * 0.6;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1, 5 * (1 - p));
+      ctx.beginPath();
+      ctx.arc(ex.x, ex.y, ringR * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 2. Bright initial pop flash
+      if (p < 0.28) {
+        const fp = 1 - p / 0.28;
+        const fg = ctx.createRadialGradient(ex.x, ex.y, 4, ex.x, ex.y, 58 * (1 + p * 1.4));
+        fg.addColorStop(0, `rgba(255, 255, 255, ${fp * 0.95})`);
+        fg.addColorStop(0.55, `rgba(255, 166, 198, ${fp * 0.65})`);
+        fg.addColorStop(1, 'rgba(255, 166, 198, 0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(ex.x, ex.y, 58 * (1 + p * 1.4), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Flying pink bubble-shard droplets
+      for (let i = 0; i < ex.shards.length; i++) {
+        const sh = ex.shards[i];
+        ctx.globalAlpha = clamp((1 - p) * 1.25, 0, 1);
+        ctx.fillStyle = sh.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(sh.x, sh.y, sh.r * (1 - p * 0.45), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
     _renderOrb(ctx) {
+      if (this.orbExplosion && this.orbExplosion.elapsed > 0.04) return;
       const o = this.orb;
       const isRainbow = this.activePower && this.activePower.type === 'rainbow';
       const isGiant = this.activePower && this.activePower.type === 'giant';

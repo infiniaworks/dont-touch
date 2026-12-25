@@ -27,6 +27,7 @@ import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.ConsumeParams
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
@@ -50,6 +51,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         // Create this exact one-time (non-consumable) product in Google Play Console:
         // Monetize with Play -> Products -> In-app products -> Create product
         private const val SKU_REMOVE_ADS = "remove_ads_coffee"
+        // Consumable Coin Packs (100 Coins = $2.00 base rate) — create in Google Play Console:
+        private val COIN_SKUS = mapOf(
+            "coins_100" to 100,
+            "coins_250" to 250,
+            "coins_600" to 600,
+            "coins_1500" to 1500,
+        )
         private const val TAG_BILLING = "DontTouchBilling"
         private const val TAG_ADS = "DontTouchAds"
     }
@@ -62,6 +70,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private var billingClient: BillingClient? = null
     private var coffeeProductDetails: ProductDetails? = null
+    private val coinProductDetails = mutableMapOf<String, ProductDetails>()
     private var isBillingReady = false
 
     private val prefs by lazy {
@@ -214,25 +223,67 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         val client = billingClient ?: return
         if (!client.isReady) return
 
-        val product = QueryProductDetailsParams.Product.newBuilder()
-            .setProductId(SKU_REMOVE_ADS)
-            .setProductType(BillingClient.ProductType.INAPP)
-            .build()
+        val allIds = listOf(SKU_REMOVE_ADS) + COIN_SKUS.keys
+        val products = allIds.map { sku ->
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(sku)
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build()
+        }
 
         val params = QueryProductDetailsParams.newBuilder()
-            .setProductList(listOf(product))
+            .setProductList(products)
             .build()
 
         client.queryProductDetailsAsync(params) { result, productDetailsResult ->
             val detailsList = productDetailsResult.productDetailsList
             if (result.responseCode == BillingClient.BillingResponseCode.OK && detailsList.isNotEmpty()) {
-                coffeeProductDetails = detailsList.firstOrNull { it.productId == SKU_REMOVE_ADS }
-                Log.d(TAG_BILLING, "Loaded product: ${coffeeProductDetails?.name} (${getFormattedCoffeePrice()})")
-                notifyCoffeePriceToJs()
+                for (d in detailsList) {
+                    if (d.productId == SKU_REMOVE_ADS) {
+                        coffeeProductDetails = d
+                        Log.d(TAG_BILLING, "Loaded product: ${d.name} (${getFormattedCoffeePrice()})")
+                        notifyCoffeePriceToJs()
+                    } else if (COIN_SKUS.containsKey(d.productId)) {
+                        coinProductDetails[d.productId] = d
+                        notifyCoinPriceToJs(d.productId, d.oneTimePurchaseOfferDetails?.formattedPrice ?: "")
+                    }
+                }
             } else {
                 Log.w(TAG_BILLING, "Product query empty/failed: ${result.responseCode} ${result.debugMessage}")
             }
         }
+    }
+
+    private fun getFormattedCoinPrice(sku: String): String {
+        return coinProductDetails[sku]?.oneTimePurchaseOfferDetails?.formattedPrice ?: ""
+    }
+
+    private fun launchCoinPurchase(sku: String): Boolean {
+        val client = billingClient
+        if (client == null || !client.isReady) {
+            connectBilling()
+            notifyPurchaseError("Google Play Store is connecting. Please try again in a moment.")
+            return true
+        }
+        val details = coinProductDetails[sku]
+        if (details == null) {
+            queryCoffeeProduct()
+            notifyPurchaseError("Coin pack '$sku' isn't ready yet in Google Play Console.")
+            return true
+        }
+        runOnUiThread {
+            val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(details)
+                .build()
+            val flowParams = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(listOf(productParams))
+                .build()
+            val launchResult = client.launchBillingFlow(this, flowParams)
+            if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                notifyPurchaseError("Could not start Google Play payment (${launchResult.responseCode}).")
+            }
+        }
+        return true
     }
 
     private fun getFormattedCoffeePrice(): String {
@@ -294,6 +345,11 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     ) {
                         owned = true
                         acknowledgeIfNeeded(p)
+                    } else if (p.purchaseState == Purchase.PurchaseState.PURCHASED) {
+                        val coinSku = p.products.firstOrNull { COIN_SKUS.containsKey(it) }
+                        if (coinSku != null) {
+                            consumeCoinPurchase(p, coinSku)
+                        }
                     }
                 }
                 setAdsRemoved(owned)
@@ -327,6 +383,16 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private fun handlePurchase(purchase: Purchase) {
+        val coinSku = purchase.products.firstOrNull { COIN_SKUS.containsKey(it) }
+        if (coinSku != null) {
+            when (purchase.purchaseState) {
+                Purchase.PurchaseState.PURCHASED -> consumeCoinPurchase(purchase, coinSku)
+                Purchase.PurchaseState.PENDING -> notifyPurchaseError("Payment pending — coins will arrive once Google Play confirms it.")
+                else -> {}
+            }
+            return
+        }
+
         if (!purchase.products.contains(SKU_REMOVE_ADS)) return
 
         when (purchase.purchaseState) {
@@ -338,6 +404,44 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 notifyPurchaseError("Payment pending — ad-free mode will unlock once Google Play confirms it.")
             }
             else -> {}
+        }
+    }
+
+    private fun consumeCoinPurchase(purchase: Purchase, sku: String) {
+        val client = billingClient ?: return
+        val coins = COIN_SKUS[sku] ?: return
+        val consumeParams = ConsumeParams.newBuilder()
+            .setPurchaseToken(purchase.purchaseToken)
+            .build()
+        client.consumeAsync(consumeParams) { result, _ ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                Log.d(TAG_BILLING, "Consumed $sku (+$coins coins)")
+                notifyCoinsAddedToJs(coins, sku)
+            } else {
+                Log.w(TAG_BILLING, "Consume failed for $sku: ${result.debugMessage}")
+            }
+        }
+    }
+
+    private fun notifyCoinsAddedToJs(coins: Int, sku: String) {
+        val qSku = JSONObject.quote(sku)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.__dontTouchAddCoins) window.__dontTouchAddCoins($coins, $qSku);",
+                null
+            )
+        }
+    }
+
+    private fun notifyCoinPriceToJs(sku: String, price: String) {
+        if (price.isEmpty()) return
+        val qSku = JSONObject.quote(sku)
+        val qPrice = JSONObject.quote(price)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.__dontTouchSetCoinPrice) window.__dontTouchSetCoinPrice($qSku, $qPrice);",
+                null
+            )
         }
     }
 
@@ -608,6 +712,12 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         @JavascriptInterface
         fun purchaseRemoveAds(): Boolean = activity.launchCoffeePurchase()
+
+        @JavascriptInterface
+        fun getCoinPrice(sku: String): String = activity.getFormattedCoinPrice(sku)
+
+        @JavascriptInterface
+        fun purchaseCoins(sku: String): Boolean = activity.launchCoinPurchase(sku)
 
         @JavascriptInterface
         fun restorePurchases() {

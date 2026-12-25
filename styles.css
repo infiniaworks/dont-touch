@@ -2355,6 +2355,310 @@ body.ads-removed .web-only-qr {
   flex-shrink: 0;
 }
 
+/* ---- Coin Pill, Wardrobe Closet & Coin Shop ---- */
+.start-top-right {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.overlay-mute-inline {
+  position: static;
+}
+
+.coin-pill {
+  appearance: none;
+  border: 2px solid #ffffff;
+  background: linear-gradient(180deg, #fff8de 0%, #ffeab0 100%);
+  color: #704900;
+  font-family: var(--font-cute);
+  font-size: 13px;
+  font-weight: 700;
+  height: 40px;
+  padding: 0 11px 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  pointer-events: auto;
+  box-shadow: 0 6px 16px rgba(130, 96, 20, 0.16);
+  transition: transform 0.12s ease;
+}
+
+.coin-pill:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+
+.coin-pill:active {
+  transform: scale(0.95);
+}
+
+.coin-plus {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ff9c2a;
+  color: #ffffff;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.overlay-wardrobe {
+  padding: 0;
+  justify-content: stretch;
+  align-items: stretch;
+  background: linear-gradient(180deg, #fff6fb 0%, #f1ebff 100%);
+  z-index: 29;
+}
+
+.wardrobe-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.wardrobe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.wardrobe-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wardrobe-preview {
+  width: 100%;
+  height: 138px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #fff4eb 0%, #e7f5ff 100%);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 10px 24px rgba(105, 81, 138, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#wardrobeCanvas {
+  width: 220px;
+  height: 138px;
+  display: block;
+}
+
+.wardrobe-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.wardrobe-tab {
+  appearance: none;
+  border: 2px solid #ffffff;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 8px 4px;
+  border-radius: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background-color 0.16s ease;
+}
+
+.wardrobe-tab.active {
+  background: linear-gradient(180deg, #ff96b0 0%, #ff6f96 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 111, 150, 0.3);
+}
+
+.wardrobe-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  align-content: start;
+  padding-right: 3px;
+}
+
+.wardrobe-item {
+  appearance: none;
+  border: 2.5px solid #ffffff;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 18px;
+  padding: 11px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-family: var(--font-cute);
+  box-shadow: 0 5px 14px rgba(105, 81, 138, 0.08);
+  transition: transform 0.12s ease, border-color 0.16s ease;
+}
+
+.wardrobe-item:active {
+  transform: scale(0.96);
+}
+
+.wardrobe-item.is-equipped {
+  border-color: #ff6f96;
+  background: #fff1f6;
+  box-shadow: 0 6px 16px rgba(255, 111, 150, 0.22);
+}
+
+.wardrobe-item-icon {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.wardrobe-item-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+}
+
+.wardrobe-item-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-dark);
+}
+
+.wardrobe-item-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff2cf;
+  color: #8a5c00;
+  white-space: nowrap;
+}
+
+.wardrobe-item.is-owned .wardrobe-item-pill {
+  background: #e9fbf2;
+  color: #1f704e;
+}
+
+.wardrobe-item.is-equipped .wardrobe-item-pill {
+  background: #ff6f96;
+  color: #ffffff;
+}
+
+.wardrobe-status {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #d94c72;
+  flex-shrink: 0;
+}
+
+.wardrobe-done-btn {
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.coinshop-card {
+  max-width: 340px;
+  gap: 12px;
+  padding: 20px 18px;
+  z-index: 35;
+}
+
+.coinshop-desc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.coinpack-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coinpack-btn {
+  appearance: none;
+  width: 100%;
+  border: 2px solid #ffe7a6;
+  background: linear-gradient(135deg, #fffdf4 0%, #fff2cc 100%);
+  border-radius: 18px;
+  padding: 11px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-family: var(--font-cute);
+  box-shadow: 0 5px 14px rgba(155, 110, 18, 0.14);
+  transition: transform 0.12s ease;
+}
+
+.coinpack-btn:active {
+  transform: scale(0.97);
+}
+
+.coinpack-icon {
+  font-size: 24px;
+}
+
+.coinpack-meta {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+
+.coinpack-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-dark);
+}
+
+.coinpack-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #c27800;
+}
+
+.coinpack-price {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffbd4a 0%, #f29a1e 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#coinShopOverlay {
+  z-index: 35;
+}
+
 /* Reduced motion friendliness */
 @media (prefers-reduced-motion: reduce) {
   .title-block,

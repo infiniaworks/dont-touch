@@ -13,7 +13,27 @@
     fusePowerVariants: () => null,
     POWER_VARIANTS: [],
   };
+  const {
+    STRIPE_COIN_LINKS,
+    COIN_PACKS,
+    WARDROBE_ITEMS,
+    DEFAULT_EQUIPPED,
+    getItem: getWardrobeItem,
+    getItemsBySlot: getWardrobeSlot,
+    getCoinPack,
+  } = window.DT_Wardrobe || {
+    STRIPE_COIN_LINKS: {},
+    COIN_PACKS: [],
+    WARDROBE_ITEMS: [],
+    DEFAULT_EQUIPPED: { color: 'col_pink', hat: 'hat_none', outfit: 'outfit_none', eyes: 'eyes_classic' },
+    getItem: () => null,
+    getItemsBySlot: () => [],
+    getCoinPack: () => null,
+  };
   const STORAGE_WORLD_PROGRESS_KEY = 'dont_touch_world_progress_v1';
+  const STORAGE_COINS_KEY = 'dont_touch_coins_v1';
+  const STORAGE_OWNED_COSTUMES_KEY = 'dont_touch_owned_costumes_v1';
+  const STORAGE_EQUIPPED_COSTUME_KEY = 'dont_touch_equipped_costume_v1';
   const audio = window.DT_Audio;
   const onlineBoard = window.DT_Leaderboard;
 
@@ -666,6 +686,24 @@
       this.startMaxLevelValue = document.getElementById('startMaxLevelValue');
       this.finalCheckpointEl = document.getElementById('finalCheckpoint');
       this.storyBtnStart = document.getElementById('storyBtnStart');
+      this.closetBtnStart = document.getElementById('closetBtnStart');
+      this.coinBadgeStart = document.getElementById('coinBadgeStart');
+      this.coinBalanceStart = document.getElementById('coinBalanceStart');
+      this.wardrobeOverlay = document.getElementById('wardrobeOverlay');
+      this.wardrobeCanvas = document.getElementById('wardrobeCanvas');
+      this.wardrobeCtx = this.wardrobeCanvas ? this.wardrobeCanvas.getContext('2d') : null;
+      this.wardrobeGrid = document.getElementById('wardrobeGrid');
+      this.wardrobeStatus = document.getElementById('wardrobeStatus');
+      this.coinBadgeWardrobe = document.getElementById('coinBadgeWardrobe');
+      this.coinBalanceWardrobe = document.getElementById('coinBalanceWardrobe');
+      this.closeWardrobeBtn = document.getElementById('closeWardrobeBtn');
+      this.wardrobeDoneBtn = document.getElementById('wardrobeDoneBtn');
+      this.coinShopOverlay = document.getElementById('coinShopOverlay');
+      this.coinBalanceShop = document.getElementById('coinBalanceShop');
+      this.coinShopDesc = document.getElementById('coinShopDesc');
+      this.coinPackList = document.getElementById('coinPackList');
+      this.closeCoinShopBtn = document.getElementById('closeCoinShopBtn');
+      this.coinShopDoneBtn = document.getElementById('coinShopDoneBtn');
       this.storyLibraryOverlay = document.getElementById('storyLibraryOverlay');
       this.storyChapterList = document.getElementById('storyChapterList');
       this.storyLibProgress = document.getElementById('storyLibProgress');
@@ -1003,7 +1041,14 @@
       this._syncStartBestUI();
       this._syncAdsRemovedUI();
 
-      // Detect Stripe Payment Link return redirect on web (?coffee_paid=1)
+      // Coin Wallet & Pip's Wardrobe (welcome gift: 50 free coins!)
+      this.coins = this._loadCoins();
+      this.ownedCostumes = this._loadOwnedCostumes();
+      this.equippedCostume = this._loadEquippedCostume();
+      this.activeWardrobeSlot = 'color';
+      this.coinPrices = {};
+
+      // Detect Stripe Payment Link return redirect on web (?coffee_paid=1 or ?coins_paid=100/250/600/1500)
       if (!this.isAndroidApp) {
         try {
           const url = new URL(window.location.href);
@@ -1017,8 +1062,31 @@
             this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 24, 70, 230, 'star');
             this.openCoffeeModal();
           }
+          const paidCoins = parseInt(url.searchParams.get('coins_paid'), 10);
+          if (Number.isFinite(paidCoins) && paidCoins > 0 && paidCoins <= 5000) {
+            this.addCoins(paidCoins, 'stripe');
+            url.searchParams.delete('coins_paid');
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+          }
         } catch (_) {}
       }
+
+      // Bridge callbacks for Google Play Billing v8 consumable Coin Packs
+      window.__dontTouchAddCoins = (amount, sku) => {
+        const n = parseInt(amount, 10);
+        if (Number.isFinite(n) && n > 0) {
+          this.addCoins(n, sku || 'play');
+        }
+      };
+      window.__dontTouchSetCoinPrice = (sku, priceStr) => {
+        if (sku && priceStr) {
+          this.coinPrices[sku] = priceStr;
+          if (this.coinShopOverlay && !this.coinShopOverlay.classList.contains('hidden')) {
+            this._renderCoinPacks();
+          }
+        }
+      };
+      this._syncCoinUI();
 
       // Bridge callback from Android Google Play Billing / AdMob
       window.__dontTouchSetAdsRemoved = (owned) => {
@@ -1166,6 +1234,373 @@
 
     _pickRandomTheme() {
       this._applyLevelEnvironment(this.currentLevel);
+    }
+
+    // ---- Coin Wallet, Pip's Closet & Coin Shop (Play Billing v8 + Stripe) ----
+
+    _loadCoins() {
+      try {
+        const raw = localStorage.getItem(STORAGE_COINS_KEY);
+        if (raw === null) return 50; // Cute 50-coin welcome gift!
+        const val = parseInt(raw, 10);
+        return Number.isFinite(val) && val >= 0 ? val : 50;
+      } catch (_) {
+        return 50;
+      }
+    }
+
+    _saveCoins() {
+      try {
+        localStorage.setItem(STORAGE_COINS_KEY, String(Math.max(0, Math.floor(this.coins))));
+      } catch (_) {}
+    }
+
+    _loadOwnedCostumes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_OWNED_COSTUMES_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(['col_pink', 'hat_none', 'outfit_none', 'eyes_classic', ...(Array.isArray(arr) ? arr : [])]);
+      } catch (_) {
+        return new Set(['col_pink', 'hat_none', 'outfit_none', 'eyes_classic']);
+      }
+    }
+
+    _saveOwnedCostumes() {
+      try {
+        localStorage.setItem(STORAGE_OWNED_COSTUMES_KEY, JSON.stringify(Array.from(this.ownedCostumes)));
+      } catch (_) {}
+    }
+
+    _loadEquippedCostume() {
+      try {
+        const raw = localStorage.getItem(STORAGE_EQUIPPED_COSTUME_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return { ...DEFAULT_EQUIPPED, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+      } catch (_) {
+        return { ...DEFAULT_EQUIPPED };
+      }
+    }
+
+    _saveEquippedCostume() {
+      try {
+        localStorage.setItem(STORAGE_EQUIPPED_COSTUME_KEY, JSON.stringify(this.equippedCostume));
+      } catch (_) {}
+    }
+
+    _syncCoinUI() {
+      const txt = String(this.coins);
+      if (this.coinBalanceStart) this.coinBalanceStart.textContent = txt;
+      if (this.coinBalanceWardrobe) this.coinBalanceWardrobe.textContent = txt;
+      if (this.coinBalanceShop) this.coinBalanceShop.textContent = txt;
+    }
+
+    addCoins(amount, source = '') {
+      const n = Math.max(0, Math.floor(Number(amount) || 0));
+      if (!n) return;
+      this.coins += n;
+      this._saveCoins();
+      this._syncCoinUI();
+      if (source !== 'cp') {
+        audio.playNewBest();
+        triggerHaptic('bonus');
+        if (this.coinShopDesc) {
+          this.coinShopDesc.innerHTML = `🎉 <strong>+${n} Coins added!</strong> Balance: <strong>${this.coins} coins</strong>`;
+        }
+        this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb47', '#fff099', '#ff8da6', '#ffffff'], 18, 60, 190, 'star');
+        if (this.wardrobeOverlay && !this.wardrobeOverlay.classList.contains('hidden')) {
+          this._renderWardrobeGrid();
+        }
+      }
+    }
+
+    openWardrobe() {
+      if (!this.wardrobeOverlay) return;
+      this._syncCoinUI();
+      if (this.wardrobeStatus) this.wardrobeStatus.classList.add('hidden');
+      this._renderWardrobeGrid();
+      this.wardrobeOverlay.classList.remove('hidden');
+      this._renderWardrobePreview();
+    }
+
+    closeWardrobe() {
+      if (this.wardrobeOverlay) this.wardrobeOverlay.classList.add('hidden');
+    }
+
+    _renderWardrobeGrid() {
+      if (!this.wardrobeGrid) return;
+      const items = getWardrobeSlot(this.activeWardrobeSlot);
+      this.wardrobeGrid.innerHTML = items
+        .map((item) => {
+          const owned = item.price === 0 || this.ownedCostumes.has(item.id);
+          const equipped = this.equippedCostume[item.slot] === item.id;
+          const visual =
+            item.slot === 'color'
+              ? `<span class="wardrobe-item-swatch" style="background:linear-gradient(135deg,${item.light},${item.mid},${item.dark})"></span>`
+              : `<span class="wardrobe-item-icon">${item.icon}</span>`;
+          const pill = equipped ? 'Equipped' : owned ? 'Wear' : `🪙 ${item.price}`;
+          return `
+            <button type="button" class="wardrobe-item${owned ? ' is-owned' : ''}${equipped ? ' is-equipped' : ''}" data-item-id="${item.id}">
+              ${visual}
+              <span class="wardrobe-item-name">${item.name}</span>
+              <span class="wardrobe-item-pill">${pill}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      this.wardrobeGrid.querySelectorAll('.wardrobe-item[data-item-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-item-id');
+          const item = getWardrobeItem(id);
+          if (!item) return;
+          const owned = item.price === 0 || this.ownedCostumes.has(item.id);
+          if (owned) {
+            this.equippedCostume[item.slot] = item.id;
+            this._saveEquippedCostume();
+            audio.playPop();
+            triggerHaptic('tap');
+            if (this.wardrobeStatus) this.wardrobeStatus.classList.add('hidden');
+          } else if (this.coins >= item.price) {
+            this.coins -= item.price;
+            this.ownedCostumes.add(item.id);
+            this.equippedCostume[item.slot] = item.id;
+            this._saveCoins();
+            this._saveOwnedCostumes();
+            this._saveEquippedCostume();
+            this._syncCoinUI();
+            audio.playNewBest();
+            triggerHaptic('bonus');
+            if (this.wardrobeStatus) {
+              this.wardrobeStatus.textContent = `✨ Unlocked ${item.name}!`;
+              this.wardrobeStatus.style.color = '#1f8a60';
+              this.wardrobeStatus.classList.remove('hidden');
+            }
+          } else {
+            audio.playPop();
+            if (this.wardrobeStatus) {
+              this.wardrobeStatus.textContent = `Need ${item.price - this.coins} more coins! Tap + to buy.`;
+              this.wardrobeStatus.style.color = '#d94c72';
+              this.wardrobeStatus.classList.remove('hidden');
+            }
+            this.openCoinShop();
+          }
+          this._renderWardrobeGrid();
+          this._renderWardrobePreview();
+        });
+      });
+    }
+
+    _renderWardrobePreview() {
+      const ctx = this.wardrobeCtx;
+      if (!ctx || !this.wardrobeCanvas) return;
+      const W = this.wardrobeCanvas.width;
+      const H = this.wardrobeCanvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(W * 0.5, H * 0.78, 46, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.translate(W * 0.5, H * 0.52 + Math.sin(this.globalTime * 3) * 4);
+      ctx.scale(2.05, 2.05);
+      const savedState = this.state;
+      this.state = 'preview';
+      this._renderOrbBodyAtOrigin(ctx, ORB_RADIUS);
+      this.state = savedState;
+      ctx.restore();
+    }
+
+    openCoinShop() {
+      if (!this.coinShopOverlay) return;
+      this._syncCoinUI();
+      if (this.coinShopDesc) {
+        this.coinShopDesc.innerHTML = `Balance: <strong>${this.coins} coins</strong> · 100 Coins = $2.00<br />Unlock cute &amp; rare costumes for Pip!`;
+      }
+      this._renderCoinPacks();
+      this.coinShopOverlay.classList.remove('hidden');
+    }
+
+    closeCoinShop() {
+      if (this.coinShopOverlay) this.coinShopOverlay.classList.add('hidden');
+    }
+
+    _renderCoinPacks() {
+      if (!this.coinPackList) return;
+      this.coinPackList.innerHTML = COIN_PACKS.map((p) => {
+        const displayPrice = this.coinPrices[p.sku] || p.price;
+        return `
+          <button type="button" class="coinpack-btn" data-sku="${p.sku}">
+            <span class="coinpack-icon">🪙</span>
+            <span class="coinpack-meta">
+              <span class="coinpack-title">${p.label}</span>
+              <span class="coinpack-badge">${p.badge}</span>
+            </span>
+            <span class="coinpack-price">${displayPrice}</span>
+          </button>
+        `;
+      }).join('');
+      this.coinPackList.querySelectorAll('.coinpack-btn[data-sku]').forEach((btn) => {
+        btn.addEventListener('click', () => this.buyCoinPack(btn.getAttribute('data-sku')));
+      });
+    }
+
+    buyCoinPack(sku) {
+      const pack = getCoinPack(sku);
+      if (!pack) return;
+      triggerHaptic('tap');
+      audio.playPop();
+
+      // 1. On Android app: Google Play Billing v8 consumable purchase!
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.purchaseCoins === 'function') {
+          if (window.AndroidBridge.purchaseCoins(pack.sku)) return;
+        }
+      } catch (_) {}
+
+      // 2. On Website: open Stripe Payment Link when configured!
+      const stripeUrl = STRIPE_COIN_LINKS[pack.sku];
+      if (stripeUrl && stripeUrl.startsWith('https://')) {
+        window.open(stripeUrl, '_blank', 'noopener');
+        if (this.coinShopDesc) {
+          this.coinShopDesc.innerHTML = `Opening secure <strong>Stripe checkout</strong> for <strong>${pack.label}</strong> (${pack.price})…`;
+        }
+        return;
+      }
+
+      if (this.coinShopDesc) {
+        this.coinShopDesc.innerHTML = `Stripe link for <strong>${pack.sku}</strong> (${pack.price}) isn't added yet. See <code>COIN_SHOP_SETUP.md</code>!`;
+      }
+    }
+
+    _renderOrbBodyAtOrigin(ctx, r) {
+      const colItem = getWardrobeItem(this.equippedCostume.color) || { light: '#fff9fc', mid: '#ffb7cd', dark: '#ff779d', blush: 'rgba(255, 102, 145, 0.45)' };
+      const bodyGrad = ctx.createRadialGradient(-r * 0.32, -r * 0.35, 3, 0, 0, r);
+      bodyGrad.addColorStop(0, colItem.light);
+      bodyGrad.addColorStop(0.52, colItem.mid);
+      bodyGrad.addColorStop(1, colItem.dark);
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.ellipse(-6, -8, 4.6, 2.6, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = colItem.blush;
+      ctx.beginPath();
+      ctx.ellipse(-9, 3, 2.8, 1.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(9, 3, 2.8, 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      this._renderPipCostumeLayer(ctx, r, 0);
+    }
+
+    _renderPipCostumeLayer(ctx, r, fx = 0) {
+      const hat = this.equippedCostume.hat;
+      const outfit = this.equippedCostume.outfit;
+      const eyes = this.equippedCostume.eyes;
+
+      ctx.save();
+      ctx.fillStyle = '#602e4b';
+      ctx.strokeStyle = '#602e4b';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 2;
+      if (eyes === 'eyes_shades') {
+        ctx.fillStyle = '#332844';
+        drawRoundedRect(ctx, -12 + fx, -4.5, 10, 6.8, 2.5); ctx.fill();
+        drawRoundedRect(ctx, 2 + fx, -4.5, 10, 6.8, 2.5); ctx.fill();
+        ctx.fillRect(-2 + fx, -2.5, 4, 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fillRect(-10 + fx, -3, 3, 2); ctx.fillRect(4 + fx, -3, 3, 2);
+      } else if (eyes === 'eyes_heart') {
+        ctx.fillStyle = '#ff3b7a';
+        for (const hx of [-6, 6]) {
+          ctx.beginPath();
+          ctx.arc(hx - 1.5 + fx, -2, 2.1, 0, Math.PI * 2);
+          ctx.arc(hx + 1.5 + fx, -2, 2.1, 0, Math.PI * 2);
+          ctx.lineTo(hx + fx, 3.2); ctx.closePath(); ctx.fill();
+        }
+      } else if (eyes === 'eyes_halo') {
+        ctx.fillStyle = '#ffcb47';
+        drawStar(ctx, -6 + fx, -1.5, 4, 4.8, 1.9, 0.2); ctx.fill();
+        drawStar(ctx, 6 + fx, -1.5, 4, 4.8, 1.9, -0.2); ctx.fill();
+      } else if (eyes === 'eyes_sparkle') {
+        ctx.beginPath();
+        ctx.arc(-5.6 + fx, -1.2, 2.7, 0, Math.PI * 2);
+        ctx.arc(5.6 + fx, -1.2, 2.7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-6.4 + fx, -2.2, 1.1, 0, Math.PI * 2);
+        ctx.arc(4.8 + fx, -2.2, 1.1, 0, Math.PI * 2); ctx.fill();
+      } else if (this.state === 'preview') {
+        ctx.beginPath();
+        ctx.arc(-5.6 + fx, -1.2, 2.4, 0, Math.PI * 2);
+        ctx.arc(5.6 + fx, -1.2, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+      if (this.state === 'preview') {
+        ctx.strokeStyle = '#602e4b'; ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.arc(fx, 2.6, 2.8, 0.2, Math.PI - 0.2); ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      if (outfit === 'outfit_bowtie') {
+        ctx.fillStyle = '#5c4178';
+        ctx.beginPath(); ctx.moveTo(0, r * 0.52); ctx.lineTo(-7.5, r * 0.34); ctx.lineTo(-7.5, r * 0.72); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, r * 0.52); ctx.lineTo(7.5, r * 0.34); ctx.lineTo(7.5, r * 0.72); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffcb47'; ctx.beginPath(); ctx.arc(0, r * 0.52, 2.6, 0, Math.PI * 2); ctx.fill();
+      } else if (outfit === 'outfit_scarf') {
+        ctx.fillStyle = '#ff6f8e'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+        drawRoundedRect(ctx, -13, r * 0.38, 26, 6.2, 3); ctx.fill(); ctx.stroke();
+        drawRoundedRect(ctx, 4, r * 0.55, 6, 10, 2.5); ctx.fill();
+      } else if (outfit === 'outfit_collar') {
+        ctx.fillStyle = '#48b0d8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-13, r * 0.38); ctx.lineTo(0, r * 0.85); ctx.lineTo(13, r * 0.38); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (outfit === 'outfit_cape' || outfit === 'outfit_royal') {
+        ctx.fillStyle = outfit === 'outfit_royal' ? '#9e5cf5' : '#ff5e7d'; ctx.strokeStyle = '#ffcb47'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-14, r * 0.42); ctx.quadraticCurveTo(0, r * 1.15, 14, r * 0.42); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(0, -r + 2);
+      if (hat === 'hat_sprout') {
+        ctx.strokeStyle = '#4e9f5d'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -8); ctx.stroke();
+        ctx.fillStyle = '#7de08b';
+        ctx.beginPath(); ctx.ellipse(-6, -10, 6.5, 3.6, -0.45, 0, Math.PI * 2); ctx.ellipse(6, -10, 6.5, 3.6, 0.45, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_sakura') {
+        ctx.translate(9, 2); ctx.fillStyle = '#ff98c0';
+        for (let i = 0; i < 5; i++) {
+          const a = (i * Math.PI * 2) / 5 - Math.PI * 0.5;
+          ctx.beginPath(); ctx.arc(Math.cos(a) * 5, Math.sin(a) * 5, 3.8, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_bow') {
+        ctx.translate(6, 1); ctx.fillStyle = '#ff6aa8';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-9, -6); ctx.lineTo(-9, 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(9, -6); ctx.lineTo(9, 5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe875'; ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_sailor') {
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#389cb5'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(0, -4, 12, 6, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#3ab0c4'; drawRoundedRect(ctx, -12, -4, 24, 4, 2); ctx.fill();
+        ctx.fillStyle = '#ffda66'; ctx.beginPath(); ctx.arc(0, -6.5, 2.2, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_beanie') {
+        ctx.fillStyle = '#6e82e8'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, 1, 12, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; drawRoundedRect(ctx, -13, -2, 26, 5.5, 2.5); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -12, 4.4, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_crown') {
+        ctx.fillStyle = '#ffcb47'; ctx.strokeStyle = '#fff9df'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(-9, 2); ctx.lineTo(-10, -8); ctx.lineTo(-4, -3); ctx.lineTo(0, -11); ctx.lineTo(4, -3); ctx.lineTo(10, -8); ctx.lineTo(9, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (hat === 'hat_wings') {
+        ctx.strokeStyle = '#ffe170'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, -8, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
     }
 
     _loadWorldProgress() {
@@ -3049,9 +3484,32 @@
     reviveRun() {
       this._closeRewardAdOverlay();
       this._closeAdOverlay();
+      if (this.pauseOverlay) this.pauseOverlay.classList.add('hidden');
       this.continueUsed = true;
+      this.isSuspended = false;
       this.state = 'playing';
+      this.hitTimer = 0;
       this.lastFrameTime = performance.now();
+
+      // CRITICAL FIX: Reset ALL stuck pointer/capture/keyboard drag state after AdMob / Game Over!
+      this.pointerActive = false;
+      this.pointerId = null;
+      this.dragStartPtr = null;
+      this.dragStartOrb = null;
+      this.keys = { left: false, right: false, up: false, down: false };
+
+      const minX = WALL_PAD + ORB_RADIUS;
+      const maxX = LOGICAL_W - WALL_PAD - ORB_RADIUS;
+      const minY = 96 + ORB_RADIUS;
+      const maxY = Math.max(minY + 40, (this.logicalH || 700) - 28 - ORB_RADIUS);
+      const safeX = Number.isFinite(this.orb.x) ? clamp(this.orb.x, minX, maxX) : LOGICAL_W * 0.5;
+      const safeY = Number.isFinite(this.orb.y) ? clamp(this.orb.y, minY, maxY) : (this.logicalH || 700) * 0.72;
+      this.orb.x = safeX;
+      this.orb.y = safeY;
+      this.orb.targetX = safeX;
+      this.orb.targetY = safeY;
+      this.orb.vx = 0;
+      this.orb.vy = 0;
       this.orb.shocked = false;
       this.orb.auraFlash = 1;
       this.orbExplosion = null;
@@ -3059,9 +3517,12 @@
       this.shakeMag = 0;
 
       // Gently clear nearby obstacles so player never dies instantly on revive!
+      const isHoriz = this.activeWorld && this.activeWorld.routeMode === 'horizontal';
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
         const ob = this.obstacles[i];
-        if (Math.hypot(ob.x - this.orb.x, ob.y - this.orb.y) < 185 || ob.y > this.orb.y - 60) {
+        const tooClose = Math.hypot(ob.x - this.orb.x, ob.y - this.orb.y) < 190;
+        const pastBehind = isHoriz ? ob.x < this.orb.x + 80 : ob.y > this.orb.y - 60;
+        if (tooClose || pastBehind) {
           this._spawnBurst(ob.x, ob.y, [ob.color.fill, '#ffffff'], 6, 35, 110, 'circle');
           this.obstacles.splice(i, 1);
         }
@@ -3070,6 +3531,7 @@
       // Keep exact score/time/bonus unchanged — ZERO points added for watching an ad!
       this.gameOverOverlay.classList.add('hidden');
       this.hud.classList.remove('hidden');
+      audio.resume();
       audio.startMusic(this.currentLevel);
       audio.playPowerUp();
       triggerHaptic('bonus');
@@ -3285,6 +3747,43 @@
           this.closeStoryLibrary();
         });
       }
+
+      // Pip's Closet & Coin Shop bindings
+      if (this.closetBtnStart) {
+        this.closetBtnStart.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          this.openWardrobe();
+        });
+      }
+      if (this.closeWardrobeBtn) {
+        this.closeWardrobeBtn.addEventListener('click', () => this.closeWardrobe());
+      }
+      if (this.wardrobeDoneBtn) {
+        this.wardrobeDoneBtn.addEventListener('click', () => this.closeWardrobe());
+      }
+      if (this.coinBadgeStart) {
+        this.coinBadgeStart.addEventListener('click', () => this.openCoinShop());
+      }
+      if (this.coinBadgeWardrobe) {
+        this.coinBadgeWardrobe.addEventListener('click', () => this.openCoinShop());
+      }
+      if (this.closeCoinShopBtn) {
+        this.closeCoinShopBtn.addEventListener('click', () => this.closeCoinShop());
+      }
+      if (this.coinShopDoneBtn) {
+        this.coinShopDoneBtn.addEventListener('click', () => this.closeCoinShop());
+      }
+      document.querySelectorAll('.wardrobe-tab[data-slot]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const slot = tab.getAttribute('data-slot');
+          if (!slot) return;
+          this.activeWardrobeSlot = slot;
+          document.querySelectorAll('.wardrobe-tab').forEach((t) => t.classList.toggle('active', t === tab));
+          audio.playPop();
+          this._renderWardrobeGrid();
+        });
+      });
 
       if (this.storyNextBtn) {
         this.storyNextBtn.addEventListener('click', () => {
@@ -3639,6 +4138,9 @@
 
       const endPointer = (e) => {
         if (this.pointerId !== null && e.pointerId !== this.pointerId) return;
+        if (this.canvas.releasePointerCapture) {
+          try { this.canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
         this.pointerActive = false;
         this.pointerId = null;
         this.dragStartPtr = null;
@@ -3711,6 +4213,10 @@
       }
       this.orb.x = clamp(this.orb.x, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
       this.orb.targetX = clamp(this.orb.targetX, WALL_PAD + ORB_RADIUS, LOGICAL_W - WALL_PAD - ORB_RADIUS);
+      if (this.wardrobeOverlay && !this.wardrobeOverlay.classList.contains('hidden')) {
+        this._renderWardrobePreview();
+      }
+
       if (this.map && this.map.open) {
         this._resizeWorldMap();
       }
@@ -3900,6 +4406,14 @@
     }
 
     handleBackPress() {
+      if (this.coinShopOverlay && !this.coinShopOverlay.classList.contains('hidden')) {
+        this.closeCoinShop();
+        return true;
+      }
+      if (this.wardrobeOverlay && !this.wardrobeOverlay.classList.contains('hidden')) {
+        this.closeWardrobe();
+        return true;
+      }
       if (this.levelSelectOverlay && !this.levelSelectOverlay.classList.contains('hidden')) {
         this.closeLevelSelect();
         return true;
@@ -4062,6 +4576,10 @@
       this.orb.shocked = true;
       this.shakeMag = 11;
       this.pointerActive = false;
+      this.pointerId = null;
+      this.dragStartPtr = null;
+      this.dragStartOrb = null;
+      this.keys = { left: false, right: false, up: false, down: false };
 
       // Trigger juicy Pip bubble-starlight explosion!
       this.orbExplosion = {
@@ -4175,6 +4693,10 @@
           this.storyAutoFill.style.width = `${pct}%`;
         }
         this._renderStorySketch();
+      }
+
+      if (this.wardrobeOverlay && !this.wardrobeOverlay.classList.contains('hidden')) {
+        this._renderWardrobePreview();
       }
 
       if (this.map && this.map.open) {
@@ -7734,9 +8256,10 @@
         bodyGrad.addColorStop(0.55, '#ffe07d');
         bodyGrad.addColorStop(1, '#ffb838');
       } else {
-        bodyGrad.addColorStop(0, '#fff9fc');
-        bodyGrad.addColorStop(0.5, '#ffb7cd');
-        bodyGrad.addColorStop(1, '#ff779d');
+        const colItem = (this.equippedCostume && getWardrobeItem(this.equippedCostume.color)) || { light: '#fff9fc', mid: '#ffb7cd', dark: '#ff779d' };
+        bodyGrad.addColorStop(0, colItem.light);
+        bodyGrad.addColorStop(0.5, colItem.mid);
+        bodyGrad.addColorStop(1, colItem.dark);
       }
       ctx.fillStyle = bodyGrad;
       ctx.beginPath();
@@ -7919,8 +8442,13 @@
         ctx.stroke();
       }
 
+      // Render equipped Pip Costume (hat, outfit, custom eyes!)
+      if (!o.shocked && this.equippedCostume) {
+        this._renderPipCostumeLayer(ctx, o.radius, fx);
+      }
+
       // Cute golden crown on Pip once Lv. 999 Journey is completed!
-      if (this.currentLevel >= MAX_LEVEL && !o.shocked) {
+      if (this.currentLevel >= MAX_LEVEL && !o.shocked && (!this.equippedCostume || this.equippedCostume.hat === 'hat_none')) {
         ctx.save();
         ctx.fillStyle = '#ffcb47';
         ctx.strokeStyle = '#fff9df';

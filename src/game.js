@@ -1,6 +1,19 @@
 /* Don't Touch — Cute & Simple Hyper-Casual Arcade Game */
 (function () {
   const { STAGES, getStageForTime, getLevelProfile, getSmoothInterval, PatternSpawner } = window.DT_Patterns;
+  const { WORLDS, ROUTE_LABELS, CREATURE_STYLES, getWorldByIndex, getWorldWeather } = window.DT_Worlds || {
+    WORLDS: [{ id: 'pastel_sky', index: 0, name: 'Pastel Sky', shortName: 'Sky', icon: '☁️', maxLevel: 999, routeMode: 'vertical', skyTop: '#ffefe6', skyBot: '#dff1ff', accent: '#ff8da6', islandTop: '#a8e3a8', islandRim: '#76c27e', weatherPool: ['sunny'] }],
+    ROUTE_LABELS: { vertical: { name: 'Vertical', icon: '⬇️' }, horizontal: { name: 'Horizontal', icon: '➡️' }, pan_route: { name: 'Panning', icon: '🎥' }, tilt_3d: { name: '3D Route', icon: '🧭' } },
+    CREATURE_STYLES: {},
+    getWorldByIndex: () => ({ id: 'pastel_sky', index: 0, name: 'Pastel Sky', shortName: 'Sky', icon: '☁️', maxLevel: 999, routeMode: 'vertical', skyTop: '#ffefe6', skyBot: '#dff1ff', accent: '#ff8da6', islandTop: '#a8e3a8', islandRim: '#76c27e', weatherPool: ['sunny'] }),
+    getWorldWeather: () => 'sunny',
+  };
+  const { pickPowerVariant, fusePowerVariants, POWER_VARIANTS } = window.DT_PowerUps || {
+    pickPowerVariant: () => null,
+    fusePowerVariants: () => null,
+    POWER_VARIANTS: [],
+  };
+  const STORAGE_WORLD_PROGRESS_KEY = 'dont_touch_world_progress_v1';
   const audio = window.DT_Audio;
   const onlineBoard = window.DT_Leaderboard;
 
@@ -677,6 +690,9 @@
       this.worldMapCanvas = document.getElementById('worldMapCanvas');
       this.worldMapCtx = this.worldMapCanvas ? this.worldMapCanvas.getContext('2d') : null;
       this.mapTownTitle = document.getElementById('mapTownTitle');
+      this.mapRouteBadge = document.getElementById('mapRouteBadge');
+      this.mapMaxCapHint = document.getElementById('mapMaxCapHint');
+      this.worldSwitchBar = document.getElementById('worldSwitchBar');
       this.mapPlayBtnLabel = document.getElementById('mapPlayBtnLabel');
       this.mapJumpMaxBtn = document.getElementById('mapJumpMaxBtn');
       this.closeLevelSelectBtn = document.getElementById('closeLevelSelectBtn');
@@ -819,6 +835,17 @@
       this.globalTime = 0;
       this.hasDragged = false;
       this.newBestAchieved = false;
+
+      // Per-world progress & active world (World 1: Pastel Sky + 10 post-999 worlds!)
+      this.worldProgress = this._loadWorldProgress();
+      this.worldIndex = 0;
+      this.activeWorld = getWorldByIndex(0);
+      this.camPanX = 0;
+      this.camTilt = 0;
+      this.novaTimer = 0;
+      this.novaRings = [];
+      this.twinAngle = 0;
+      this.routeScroll = 0;
 
       // Sky color interpolation & checkpoint/max-level journey progression
       this.checkpointLevel = this._loadCheckpoint();
@@ -1141,12 +1168,121 @@
       this._applyLevelEnvironment(this.currentLevel);
     }
 
+    _loadWorldProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_WORLD_PROGRESS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    _saveWorldProgress() {
+      try {
+        localStorage.setItem(STORAGE_WORLD_PROGRESS_KEY, JSON.stringify(this.worldProgress || {}));
+      } catch (_) {}
+    }
+
+    _getWorldMaxCap() {
+      return this.activeWorld ? this.activeWorld.maxLevel : MAX_LEVEL;
+    }
+
+    _saveActiveWorldState() {
+      if (!this.activeWorld) return;
+      this.worldProgress[this.activeWorld.id] = {
+        checkpoint: this.checkpointLevel,
+        max: this.maxReachedLevel,
+        selected: this.selectedStartLevel,
+      };
+      this._saveWorldProgress();
+      if (this.activeWorld.index === 0) {
+        this._saveCheckpoint(this.checkpointLevel);
+        this._saveInt(STORAGE_MAX_LEVEL_KEY, this.maxReachedLevel);
+        this._saveInt(STORAGE_SELECTED_LEVEL_KEY, this.selectedStartLevel);
+      }
+    }
+
+    selectWorld(idx) {
+      // Persist current world first
+      this._saveActiveWorldState();
+      const w = getWorldByIndex(idx);
+      this.worldIndex = w.index;
+      this.activeWorld = w;
+
+      if (w.index === 0) {
+        this.checkpointLevel = this._loadCheckpoint();
+        this.maxReachedLevel = Math.max(this.checkpointLevel, this._loadInt(STORAGE_MAX_LEVEL_KEY, 0));
+        this.selectedStartLevel = clamp(this._loadInt(STORAGE_SELECTED_LEVEL_KEY, this.checkpointLevel), 0, this.maxReachedLevel);
+      } else {
+        const st = this.worldProgress[w.id] || { checkpoint: 0, max: 0, selected: 0 };
+        this.checkpointLevel = clamp(st.checkpoint || 0, 0, w.maxLevel);
+        this.maxReachedLevel = clamp(st.max || 0, 0, w.maxLevel);
+        this.selectedStartLevel = clamp(st.selected || 0, 0, this.maxReachedLevel);
+      }
+      this.currentLevel = this.selectedStartLevel;
+      this._applyLevelEnvironment(this.currentLevel);
+      this._syncLevelUI();
+      if (this.map.open) {
+        this._renderWorldSwitchBar();
+        this._buildWorldMapNodes();
+        this._syncMapSelectionUI(this.selectedStartLevel);
+        this._focusMapOnLevel(this.selectedStartLevel, true, false);
+        this._renderWorldMap();
+      }
+    }
+
+    _renderWorldSwitchBar() {
+      if (!this.worldSwitchBar) return;
+      this.worldSwitchBar.innerHTML = WORLDS.map((w) => {
+        const active = w.index === this.worldIndex;
+        const rt = ROUTE_LABELS[w.routeMode] || ROUTE_LABELS.vertical;
+        return `<button type="button" class="world-pill${active ? ' is-active' : ''}" data-world-idx="${w.index}"><span>${w.icon}</span><span>${w.shortName}</span><span class="world-pill-badge">${rt.icon}</span></button>`;
+      }).join('');
+      this.worldSwitchBar.querySelectorAll('.world-pill[data-world-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-world-idx'), 10);
+          if (!Number.isFinite(idx)) return;
+          triggerHaptic('tap');
+          audio.playPop();
+          this.selectWorld(idx);
+        });
+      });
+      const activeEl = this.worldSwitchBar.querySelector('.world-pill.is-active');
+      if (activeEl && activeEl.scrollIntoView) {
+        activeEl.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
     _applyLevelEnvironment(lv) {
-      const town = getTownForLevel(lv);
-      const weather = getLevelWeather(lv, town);
+      const w = this.activeWorld || getWorldByIndex(0);
+      const town =
+        w.index === 0
+          ? getTownForLevel(lv)
+          : {
+              id: w.id,
+              name: w.name,
+              min: 0,
+              max: w.maxLevel,
+              skyTop: w.skyTop,
+              skyBot: w.skyBot,
+              islandTop: w.islandTop,
+              islandRim: w.islandRim,
+              accent: w.accent,
+              pathCol: '#ffffff',
+              icon: w.icon,
+              creatureStyle: w.creatureStyle,
+            };
+      const weather =
+        w.index === 0
+          ? getLevelWeather(lv, town)
+          : (() => {
+              const wt = getWorldWeather(w, lv);
+              return { type: wt, ...(WEATHER_META[wt] || WEATHER_META.sunny) };
+            })();
       this.activeTown = town;
       this.activeWeather = weather;
-      // Blend town's signature sky slightly with the active weather tint for cold/hot/rainy feel
+      // Blend world/town sky slightly with active weather tint for cold/hot/rainy feel
       const tTop = lerpColorRgb(hexToRgb(town.skyTop), hexToRgb(weather.topTint), weather.alpha);
       const tBot = lerpColorRgb(hexToRgb(town.skyBot), hexToRgb(weather.botTint), weather.alpha);
       const toHex = (c) =>
@@ -1213,22 +1349,25 @@
 
     _buildWorldMapNodes() {
       const m = this.map;
+      const w = this.activeWorld || getWorldByIndex(0);
+      const cap = w.maxLevel || MAX_LEVEL;
       const maxLv = Math.max(0, this.maxReachedLevel);
       const stepY = m.nodeStepY;
       const W = Math.max(280, m.width);
       const centerX = W * 0.5;
       const swing = Math.min(108, W * 0.27);
+      const interval = cap > 999 ? 10 : CHECKPOINT_INTERVAL;
 
       const levelSet = new Set();
-      for (let lv = 0; lv <= MAX_LEVEL; lv += CHECKPOINT_INTERVAL) {
+      for (let lv = 0; lv <= cap; lv += interval) {
         levelSet.add(lv);
       }
-      levelSet.add(MAX_LEVEL);
-      if (maxLv > 0) levelSet.add(maxLv);
-      if (this.selectedStartLevel >= 0 && this.selectedStartLevel <= MAX_LEVEL) {
+      levelSet.add(cap);
+      if (maxLv > 0) levelSet.add(Math.min(cap, maxLv));
+      if (this.selectedStartLevel >= 0 && this.selectedStartLevel <= cap) {
         levelSet.add(this.selectedStartLevel);
       }
-      if (m.previewLv >= 0 && m.previewLv <= MAX_LEVEL) {
+      if (m.previewLv >= 0 && m.previewLv <= cap) {
         levelSet.add(m.previewLv);
       }
 
@@ -1239,8 +1378,22 @@
 
       for (let i = 0; i < sorted.length; i++) {
         const lv = sorted[i];
-        const town = getTownForLevel(lv);
-        const isTownStart = MAP_TOWNS.some((t) => t.min === lv);
+        const town =
+          w.index === 0
+            ? getTownForLevel(lv)
+            : {
+                id: w.id,
+                name: w.name,
+                min: 0,
+                max: cap,
+                skyTop: w.skyTop,
+                skyBot: w.skyBot,
+                islandTop: w.islandTop,
+                islandRim: w.islandRim,
+                accent: w.accent,
+                icon: w.icon,
+              };
+        const isTownStart = w.index === 0 ? MAP_TOWNS.some((t) => t.min === lv) : lv === 0 || lv % 200 === 0;
         if (i > 0) {
           y -= stepY + (isTownStart ? 42 : 0);
         }
@@ -1248,7 +1401,7 @@
           ? centerX
           : centerX + swayOffsets[i % swayOffsets.length] * swing;
         const unlocked = lv <= maxLv;
-        const isCheckpoint = lv % CHECKPOINT_INTERVAL === 0 || lv === MAX_LEVEL;
+        const isCheckpoint = lv % interval === 0 || lv === cap;
         const isCurrentMax = lv === maxLv && maxLv > 0;
         const prof = getLevelProfile(lv);
         nodes.push({
@@ -1260,8 +1413,8 @@
           unlocked,
           isCheckpoint,
           isCurrentMax,
-          isFinale: lv === MAX_LEVEL,
-          label: lv === MAX_LEVEL ? 'Heartlight Star' : prof.featuredLabel,
+          isFinale: lv === cap,
+          label: lv === cap ? (w.index === 0 ? 'Heartlight Star' : `${w.name} Crown`) : prof.featuredLabel,
         });
       }
 
@@ -1341,10 +1494,18 @@
         m.pipHop = 0;
         m.pipHopActive = true;
       }
-      const town = getTownForLevel(lv);
+      const w = this.activeWorld || getWorldByIndex(0);
+      const town = w.index === 0 ? getTownForLevel(lv) : { id: w.id, name: w.name, icon: w.icon };
+      const rt = ROUTE_LABELS[w.routeMode] || ROUTE_LABELS.vertical;
       m.activeTownId = town.id;
       if (this.mapTownTitle) {
         this.mapTownTitle.textContent = `${town.icon} ${town.name}`;
+      }
+      if (this.mapRouteBadge) {
+        this.mapRouteBadge.textContent = `${rt.icon} ${rt.name}`;
+      }
+      if (this.mapMaxCapHint) {
+        this.mapMaxCapHint.textContent = String(w.maxLevel);
       }
     }
 
@@ -1354,8 +1515,10 @@
 
     openLevelSelect() {
       if (!this.levelSelectOverlay) return;
+      const w = this.activeWorld || getWorldByIndex(0);
       const maxLv = Math.max(0, this.maxReachedLevel);
       if (this.levelMaxHint) this.levelMaxHint.textContent = String(maxLv);
+      if (this.mapMaxCapHint) this.mapMaxCapHint.textContent = String(w.maxLevel);
       if (this.levelPickInput) {
         this.levelPickInput.max = String(maxLv);
         this.levelPickInput.value = String(clamp(this.selectedStartLevel, 0, maxLv));
@@ -1372,6 +1535,7 @@
       this.map.pops = [];
       this.map.previewLv = clamp(this.selectedStartLevel, 0, maxLv);
       this.levelSelectOverlay.classList.remove('hidden');
+      this._renderWorldSwitchBar();
       this._resizeWorldMap();
       this._buildWorldMapNodes();
       this._syncMapSelectionUI(this.map.previewLv);
@@ -1697,16 +1861,24 @@
       ctx.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
-      // 1. Smoothly blended sky gradient based on camera altitude across the 7 Town Realms
-      const progress = clamp((m.maxCamY - m.camY) / Math.max(1, m.maxCamY - m.minCamY), 0, 1);
-      const townFloat = progress * (MAP_TOWNS.length - 1);
-      const idxA = Math.floor(townFloat);
-      const idxB = Math.min(MAP_TOWNS.length - 1, idxA + 1);
-      const blendT = townFloat - idxA;
-      const townA = MAP_TOWNS[idxA];
-      const townB = MAP_TOWNS[idxB];
-      const topRgb = lerpColorRgb(hexToRgb(townA.skyTop), hexToRgb(townB.skyTop), blendT);
-      const botRgb = lerpColorRgb(hexToRgb(townA.skyBot), hexToRgb(townB.skyBot), blendT);
+      // 1. Smoothly blended sky gradient (7 towns in World 1, dedicated world sky in Worlds 2–11)
+      const w = this.activeWorld || getWorldByIndex(0);
+      let topRgb, botRgb, townA;
+      if (w.index === 0) {
+        const progress = clamp((m.maxCamY - m.camY) / Math.max(1, m.maxCamY - m.minCamY), 0, 1);
+        const townFloat = progress * (MAP_TOWNS.length - 1);
+        const idxA = Math.floor(townFloat);
+        const idxB = Math.min(MAP_TOWNS.length - 1, idxA + 1);
+        const blendT = townFloat - idxA;
+        townA = MAP_TOWNS[idxA];
+        const townB = MAP_TOWNS[idxB];
+        topRgb = lerpColorRgb(hexToRgb(townA.skyTop), hexToRgb(townB.skyTop), blendT);
+        botRgb = lerpColorRgb(hexToRgb(townA.skyBot), hexToRgb(townB.skyBot), blendT);
+      } else {
+        townA = { id: w.id };
+        topRgb = hexToRgb(w.skyTop);
+        botRgb = hexToRgb(w.skyBot);
+      }
 
       const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
       skyGrad.addColorStop(0, rgbCss(topRgb));
@@ -3779,28 +3951,28 @@
       }
 
       // Advance run level from chosen starting level (+1 Lv per 40 pts). Checkpoints save every 5 levels!
-      const runLv = Math.min(MAX_LEVEL, this.selectedStartLevel + Math.floor(score / POINTS_PER_LEVEL));
+      const worldCap = this._getWorldMaxCap();
+      const runLv = Math.min(worldCap, this.selectedStartLevel + Math.floor(score / POINTS_PER_LEVEL));
       if (runLv > this.maxReachedLevel) {
         this.maxReachedLevel = runLv;
-        this._saveInt(STORAGE_MAX_LEVEL_KEY, runLv);
+        this._saveActiveWorldState();
       }
       if (runLv > this.currentLevel) {
         const prevTownId = this.activeTown ? this.activeTown.id : '';
         this.currentLevel = runLv;
         this._applyLevelEnvironment(runLv);
-        audio.setMusicLevel(runLv);
+        audio.setMusicLevel(runLv + this.worldIndex * 111);
         const prof = getLevelProfile(runLv);
         const enteredNewTown = this.activeTown && this.activeTown.id !== prevTownId;
 
         const reachedCp =
-          runLv >= MAX_LEVEL
-            ? MAX_LEVEL
+          runLv >= worldCap
+            ? worldCap
             : Math.floor(runLv / CHECKPOINT_INTERVAL) * CHECKPOINT_INTERVAL;
         if (reachedCp > this.checkpointLevel) {
           this.checkpointLevel = reachedCp;
           this.selectedStartLevel = reachedCp;
-          this._saveCheckpoint(this.checkpointLevel);
-          this._saveInt(STORAGE_SELECTED_LEVEL_KEY, reachedCp);
+          this._saveActiveWorldState();
           audio.playCheckpoint();
           this._spawnBurst(this.orb.x, this.orb.y, ['#5dd8a8', '#ffcb57', '#ffffff'], 16, 55, 180, 'star');
           this.stageToast.textContent = `🚩 Checkpoint Lv. ${reachedCp} · ${this.activeTown.icon} ${this.activeTown.name}`;
@@ -3808,8 +3980,11 @@
           this.stageToast.classList.add('show');
           this.toastTimer = 2.6;
         } else {
-          const newCh = STORY_CHAPTERS.find((c) => c.unlockLv === runLv && c.id !== 'intro' && c.id !== 'close_book');
-          const milestone = MILESTONE_LINES[runLv];
+          const newCh =
+            this.worldIndex === 0
+              ? STORY_CHAPTERS.find((c) => c.unlockLv === runLv && c.id !== 'intro' && c.id !== 'close_book')
+              : null;
+          const milestone = this.worldIndex === 0 ? MILESTONE_LINES[runLv] : null;
           this.stageToast.textContent = newCh
             ? `📖 Chapter Unlocked: ${newCh.title}!`
             : milestone
@@ -3824,9 +3999,9 @@
 
         this._syncLevelUI();
 
-        if (runLv >= MAX_LEVEL && !this.endingSeen) {
+        if (runLv >= worldCap && this.worldIndex === 0 && !this.endingSeen) {
           this.checkpointLevel = MAX_LEVEL;
-          this._saveCheckpoint(MAX_LEVEL);
+          this._saveActiveWorldState();
           this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb57', '#ff8da6', '#7bc6ff', '#ffffff'], 28, 80, 250, 'star');
           this.state = 'paused';
           this.pointerActive = false;
@@ -4228,59 +4403,167 @@
         }
       }
 
-      const targetScale = this.activePower && this.activePower.type === 'giant' ? 2.12 : 1;
+      const targetScale = this._hasPowerEffect('giant')
+        ? 2.12
+        : this._hasPowerEffect('shrink')
+        ? 0.62
+        : 1;
       this.orbScale = lerp(this.orbScale, targetScale, 1 - Math.exp(-10 * dt));
 
-      // Spawn collectible power-up bonuses (Rainbow, Giant Ghost, Laser)
+      const routeMode = (this.activeWorld && this.activeWorld.routeMode) || 'vertical';
+      const isHoriz = routeMode === 'horizontal';
+      this.routeScroll += dt * (isHoriz ? 165 : 130);
+      this.twinAngle += dt * 4.8;
+
+      // Dynamic Camera Panning / 3D Tilt banking!
+      if (routeMode === 'pan_route') {
+        this.camPanX = Math.sin(this.globalTime * 0.42) * 24;
+        this.camTilt = lerp(this.camTilt, Math.sin(this.globalTime * 0.42) * 0.025, 1 - Math.exp(-6 * dt));
+      } else if (routeMode === 'tilt_3d') {
+        this.camPanX = lerp(this.camPanX, (this.orb.x - LOGICAL_W * 0.5) * -0.09, 1 - Math.exp(-7 * dt));
+        this.camTilt = lerp(this.camTilt, clamp(this.orb.vx / 2600, -0.08, 0.08), 1 - Math.exp(-8 * dt));
+      } else {
+        this.camPanX = lerp(this.camPanX, 0, 1 - Math.exp(-8 * dt));
+        this.camTilt = lerp(this.camTilt, 0, 1 - Math.exp(-8 * dt));
+      }
+
+      // Spawn collectible power-up bonuses from ALL 108 unique variants!
       this.powerupSpawnTimer -= dt;
       if (this.powerupSpawnTimer <= 0) {
-        const type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+        const variant = pickPowerVariant(this.worldIndex || 0, this.currentLevel || 0) || {
+          type: POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)],
+          icon: '🌈',
+          color: '#ff7fb8',
+          tint: '#ffffff',
+          name: 'Rainbow',
+        };
         this.powerups.push({
-          type,
-          x: 52 + Math.random() * (LOGICAL_W - 104),
-          y: -36,
+          ...variant,
+          x: isHoriz ? LOGICAL_W + 36 : 52 + Math.random() * (LOGICAL_W - 104),
+          y: isHoriz ? 120 + Math.random() * (this.logicalH - 180) : -36,
           r: 21,
           speed: 132 + Math.random() * 28,
           phase: Math.random() * Math.PI * 2,
+          dir: isHoriz ? 'left' : 'down',
         });
-        this.powerupSpawnTimer = 11.5 + Math.random() * 4.5;
+        this.powerupSpawnTimer = this.activePower ? 6.8 + Math.random() * 3.5 : 9.0 + Math.random() * 3.8;
       }
 
-      // Update collectible power-ups
+      // Update collectible power-ups (with Magnet pull!)
+      const hasMagnet = this._hasPowerEffect('magnet');
       for (let i = this.powerups.length - 1; i >= 0; i--) {
         const pu = this.powerups[i];
-        pu.y += pu.speed * dt;
+        if (pu.dir === 'left') pu.x -= pu.speed * dt;
+        else pu.y += pu.speed * dt;
         pu.phase += dt * 4.5;
+        if (hasMagnet) {
+          const dx = this.orb.x - pu.x;
+          const dy = this.orb.y - pu.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 4 && d < 240) {
+            pu.x += (dx / d) * 290 * dt;
+            pu.y += (dy / d) * 290 * dt;
+          }
+        }
         const collectDist = Math.hypot(this.orb.x - pu.x, this.orb.y - pu.y);
         if (collectDist < pu.r + ORB_RADIUS * Math.max(1, this.orbScale * 0.72) + 8) {
-          this._activatePowerUp(pu.type, pu.x, pu.y);
+          this._activatePowerUp(pu, pu.x, pu.y);
           this.powerups.splice(i, 1);
           continue;
         }
-        if (pu.y > this.logicalH + 60) {
+        if (pu.y > this.logicalH + 60 || pu.x < -60) {
           this.powerups.splice(i, 1);
         }
       }
 
-      // Laser Beam auto-zaps obstacles directly above the orb!
+      // Nova Shockwave Pulses!
+      if (this._hasPowerEffect('nova')) {
+        this.novaTimer -= dt;
+        if (this.novaTimer <= 0) {
+          this.novaTimer = 1.35;
+          this.novaRings.push({ x: this.orb.x, y: this.orb.y, r: 16, maxR: 138, life: 0.42, maxLife: 0.42, color: this.activePower.color || '#ffa94d' });
+          audio.playPop();
+          for (let i = this.obstacles.length - 1; i >= 0; i--) {
+            const ob = this.obstacles[i];
+            if (Math.hypot(ob.x - this.orb.x, ob.y - this.orb.y) < 132) {
+              this._smashObstacle(ob, i, 'nova');
+            }
+          }
+        }
+      }
+      for (let i = this.novaRings.length - 1; i >= 0; i--) {
+        const nr = this.novaRings[i];
+        nr.life -= dt;
+        const p = 1 - Math.max(0, nr.life / nr.maxLife);
+        nr.r = 16 + p * (nr.maxR - 16);
+        if (nr.life <= 0) this.novaRings.splice(i, 1);
+      }
+
+      // Orbiting Twin Buddy smashes obstacles on contact!
+      if (this._hasPowerEffect('twin')) {
+        const tx = this.orb.x + Math.cos(this.twinAngle) * 48;
+        const ty = this.orb.y + Math.sin(this.twinAngle) * 48;
+        for (let i = this.obstacles.length - 1; i >= 0; i--) {
+          if (distanceToObstacle(tx, ty, this.obstacles[i]) < 18) {
+            this._smashObstacle(this.obstacles[i], i, 'twin');
+          }
+        }
+      }
+
+      // Rocket WIDE Shooter Cone blasts every obstacle in front of Pip!
+      if (this._hasPowerEffect('rocket')) {
+        const reach = 128;
+        for (let i = this.obstacles.length - 1; i >= 0; i--) {
+          const ob = this.obstacles[i];
+          const dx = ob.x - this.orb.x;
+          const dy = ob.y - this.orb.y;
+          const obR = ob.kind === 'pill' ? Math.max(ob.w, ob.h) * 0.36 : ob.r || 22;
+          if (isHoriz) {
+            if (dx > -4 && dx < reach + obR) {
+              const coneHalf = 28 + (Math.max(0, dx) / reach) * 62;
+              if (Math.abs(dy) < coneHalf + obR) {
+                this._smashObstacle(ob, i, 'rocket');
+              }
+            }
+          } else {
+            if (dy < 4 && -dy < reach + obR) {
+              const coneHalf = 28 + (Math.max(0, -dy) / reach) * 62;
+              if (Math.abs(dx) < coneHalf + obR) {
+                this._smashObstacle(ob, i, 'rocket');
+              }
+            }
+          }
+        }
+      }
+
+      // Laser Beam auto-zaps obstacles upward (vertical) or rightward (horizontal run)!
       this.laserHitY = null;
       this.laserSoundTimer = Math.max(0, this.laserSoundTimer - dt);
-      if (this.activePower && this.activePower.type === 'laser') {
+      if (this._hasPowerEffect('laser')) {
         const beamHalfW = 14;
         let closestObIdx = -1;
-        let closestY = -999;
+        let closestMetric = isHoriz ? 9999 : -999;
         for (let i = 0; i < this.obstacles.length; i++) {
           const ob = this.obstacles[i];
-          if (ob.y > this.orb.y - 6 || ob.y < -30) continue;
-          const halfObW = ob.kind === 'pill' ? ob.w * 0.5 : (ob.r || 24);
-          if (Math.abs(ob.x - this.orb.x) < halfObW + beamHalfW && ob.y > closestY) {
-            closestY = ob.y;
-            closestObIdx = i;
+          if (isHoriz) {
+            if (ob.x < this.orb.x + 6 || ob.x > LOGICAL_W + 40) continue;
+            const halfObH = ob.kind === 'pill' ? ob.h * 0.5 : (ob.r || 24);
+            if (Math.abs(ob.y - this.orb.y) < halfObH + beamHalfW && ob.x < closestMetric) {
+              closestMetric = ob.x;
+              closestObIdx = i;
+            }
+          } else {
+            if (ob.y > this.orb.y - 6 || ob.y < -30) continue;
+            const halfObW = ob.kind === 'pill' ? ob.w * 0.5 : (ob.r || 24);
+            if (Math.abs(ob.x - this.orb.x) < halfObW + beamHalfW && ob.y > closestMetric) {
+              closestMetric = ob.y;
+              closestObIdx = i;
+            }
           }
         }
         if (closestObIdx >= 0) {
           const hitOb = this.obstacles[closestObIdx];
-          this.laserHitY = hitOb.y;
+          this.laserHitY = isHoriz ? hitOb.x : hitOb.y;
           this._smashObstacle(hitOb, closestObIdx, 'laser');
         }
       }
@@ -4292,7 +4575,7 @@
         this.orb.trail.push({
           x: this.orb.x + (Math.random() - 0.5) * 8,
           y: this.orb.y + 4,
-          r: 7 + Math.random() * 5,
+          r: (7 + Math.random() * 5) * Math.max(0.65, Math.min(1.4, this.orbScale)),
           life: 0.34,
           maxLife: 0.34,
         });
@@ -4300,7 +4583,8 @@
       for (let i = this.orb.trail.length - 1; i >= 0; i--) {
         const tr = this.orb.trail[i];
         tr.life -= dt;
-        tr.y += 110 * dt;
+        if (isHoriz) tr.x -= 130 * dt;
+        else tr.y += 110 * dt;
         if (tr.life <= 0) this.orb.trail.splice(i, 1);
       }
 
@@ -4309,30 +4593,63 @@
         this._markDragged();
       }
 
-      // Spawn obstacles (unique difficulty, patterns & featured monsters per level!)
+      // Spawn obstacles (vertical OR horizontal runner depending on world routeMode!)
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        const pattern = this.spawner.spawn(this.elapsed, this.currentLevel);
+        const pattern = this.spawner.spawn(this.elapsed, this.currentLevel + this.worldIndex * 10);
         for (const ob of pattern.obstacles) {
+          if (isHoriz) {
+            ob.dir = 'left';
+            ob.vx = ob.speed * 0.92;
+            ob.x = LOGICAL_W + 52 + Math.random() * 70;
+            ob.y = clamp(120 + (ob.y < 0 ? Math.random() : 0.5) * (this.logicalH - 190), 116, this.logicalH - 68);
+            ob.baseY = ob.y;
+            ob.swayAmp = ob.swayAmp ? Math.min(34, ob.swayAmp * 0.6) : 0;
+          }
           this.obstacles.push(ob);
         }
-        if (pattern.gate) {
+        if (pattern.gate && !isHoriz) {
           this.bonusGates.push(pattern.gate);
         }
-        this.spawnTimer = getSmoothInterval(this.elapsed, this.currentLevel) * (pattern.cooldownMult || 1);
+        this.spawnTimer = getSmoothInterval(this.elapsed, this.currentLevel) * (pattern.cooldownMult || 1) * (isHoriz ? 0.88 : 1);
       }
 
-      // Update obstacles & check collisions
+      // Update obstacles & check collisions (with Freeze slow-mo & Vortex push!)
+      const hasFreeze = this._hasPowerEffect('freeze');
+      const hasVortex = this._hasPowerEffect('vortex');
+      const freezeMult = hasFreeze ? 0.48 : 1;
+      const isSmasher = this._hasPowerEffect('rainbow') || this._hasPowerEffect('giant') || this._hasPowerEffect('rocket');
+
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
         const ob = this.obstacles[i];
-        ob.y += ob.speed * dt;
-
-        if (ob.swayAmp) {
-          ob.swayPhase = (ob.swayPhase || 0) + (ob.swaySpeed || 1.6) * dt;
-          ob.x = clamp(ob.baseX + Math.sin(ob.swayPhase) * ob.swayAmp, 24, LOGICAL_W - 24);
+        if (ob.dir === 'left') {
+          ob.x -= (ob.vx || ob.speed) * freezeMult * dt;
+          if (ob.swayAmp) {
+            ob.swayPhase = (ob.swayPhase || 0) + (ob.swaySpeed || 1.6) * freezeMult * dt;
+            ob.y = clamp(ob.baseY + Math.sin(ob.swayPhase) * ob.swayAmp, 110, this.logicalH - 54);
+          }
+        } else {
+          ob.y += ob.speed * freezeMult * dt;
+          if (ob.swayAmp) {
+            ob.swayPhase = (ob.swayPhase || 0) + (ob.swaySpeed || 1.6) * freezeMult * dt;
+            ob.x = clamp(ob.baseX + Math.sin(ob.swayPhase) * ob.swayAmp, 24, LOGICAL_W - 24);
+          }
+        }
+        if (hasVortex) {
+          const dx = ob.x - this.orb.x;
+          const dy = ob.y - this.orb.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 8 && d < 125) {
+            ob.x += (dx / d) * 165 * dt;
+            ob.y += (dy / d) * 95 * dt;
+          }
         }
         if (ob.rotSpeed) {
-          ob.angle = (ob.angle || 0) + ob.rotSpeed * dt;
+          ob.angle = (ob.angle || 0) + ob.rotSpeed * freezeMult * dt;
+        }
+        if (ob.x < -90) {
+          this.obstacles.splice(i, 1);
+          continue;
         }
         if (
           ob.kind === 'circle' ||
@@ -4354,8 +4671,11 @@
         }
 
         const dist = distanceToObstacle(this.orb.x, this.orb.y, ob);
-        const isSmasher = this.activePower && (this.activePower.type === 'rainbow' || this.activePower.type === 'giant');
-        const effectiveHitR = isSmasher ? ORB_RADIUS * this.orbScale * 0.94 : this.orb.hitRadius;
+        const effectiveHitR = isSmasher
+          ? ORB_RADIUS * this.orbScale * 0.94
+          : this._hasPowerEffect('shrink')
+          ? this.orb.hitRadius * 0.62
+          : this.orb.hitRadius;
 
         if (dist < effectiveHitR) {
           if (isSmasher) {
@@ -4364,6 +4684,21 @@
           }
           if (this.powerGraceTimer > 0) {
             // Safe blinking grace window right as power-up ends
+            continue;
+          }
+          // Shield power-up blocks 1 fatal clash with a shockwave blast!
+          if (this.activePower && (this.activePower.shieldCharges || 0) > 0) {
+            this.activePower.shieldCharges -= 1;
+            if (this.activePower.shieldCharges <= 0 && this.activePower.effects) {
+              this.activePower.effects = this.activePower.effects.filter((k) => k !== 'shield');
+            }
+            this.powerGraceTimer = 1.6;
+            this.shakeMag = 8;
+            audio.playPowerUp();
+            triggerHaptic('bonus');
+            this.novaRings.push({ x: this.orb.x, y: this.orb.y, r: 18, maxR: 150, life: 0.45, maxLife: 0.45, color: '#5dd8a8' });
+            this.obstacles.splice(i, 1);
+            this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: '🛡️ BLOCKED!', life: 0.95, maxLife: 0.95, color: '#1f8a60' });
             continue;
           }
           this._triggerCollision(ob);
@@ -4481,37 +4816,75 @@
       }
     }
 
-    _activatePowerUp(type, x, y) {
-      const cfg = POWERUP_CONFIG[type];
-      if (!cfg) return;
-      this.activePower = { type, timer: cfg.duration, duration: cfg.duration };
+    _hasPowerEffect(key) {
+      if (!this.activePower) return false;
+      const effects = this.activePower.effects;
+      if (Array.isArray(effects)) return effects.includes(key);
+      return this.activePower.type === key;
+    }
+
+    _activatePowerUp(variantOrType, x, y) {
+      const incoming =
+        variantOrType && typeof variantOrType === 'object'
+          ? variantOrType
+          : pickPowerVariant(this.worldIndex || 0, this.currentLevel || 0) || {
+              id: variantOrType,
+              type: variantOrType,
+              name: POWERUP_CONFIG[variantOrType]?.label || variantOrType,
+              shortName: POWERUP_CONFIG[variantOrType]?.label || variantOrType,
+              icon: POWERUP_CONFIG[variantOrType]?.icon || '✨',
+              color: POWERUP_CONFIG[variantOrType]?.color || '#ff7fb8',
+              duration: POWERUP_CONFIG[variantOrType]?.duration || 6.5,
+              scoreMult: 1.5,
+            };
+
+      const wasActive = Boolean(this.activePower);
+      const fused = fusePowerVariants(this.activePower, incoming) || {
+        ...incoming,
+        timer: incoming.duration || 6.5,
+        effects: [incoming.type],
+        isFusion: false,
+      };
+      this.activePower = fused;
       this.powerGraceTimer = 0;
-      this.smashCombo = 0;
+      if (!wasActive) {
+        this.smashCombo = 0;
+        this.novaTimer = 0.25;
+      }
       this.orb.auraFlash = 1;
-      this.shakeMag = Math.max(this.shakeMag, 4.5);
+      this.shakeMag = Math.max(this.shakeMag, fused.isFusion ? 8.0 : 4.5);
 
-      this.powerIcon.textContent = cfg.icon;
-      this.powerName.textContent = cfg.label;
+      this.powerIcon.textContent = fused.icon;
+      this.powerName.textContent = fused.isFusion
+        ? `${fused.name} ${fused.scoreMult}×`
+        : fused.name;
       this.powerBarFill.style.width = '100%';
-      this.powerPill.className = `power-pill ${type}`;
+      this.powerPill.className = `power-pill ${fused.type}${fused.isFusion ? ' is-fusion' : ''}`;
 
-      audio.playPowerUp();
-      triggerHaptic('bonus');
+      if (fused.isFusion) {
+        audio.playNewBest();
+        triggerHaptic('bonus');
+        this.stageToast.textContent = `⚗️ FUSION! ${fused.name} · ${fused.scoreMult}× PTS!`;
+        this.stageToast.style.color = '#d97706';
+        this.stageToast.classList.add('show');
+        this.toastTimer = 2.0;
+        this.novaRings.push({ x: this.orb.x, y: this.orb.y, r: 16, maxR: 165, life: 0.45, maxLife: 0.45, color: fused.color });
+      } else {
+        audio.playPowerUp();
+        triggerHaptic('bonus');
+      }
 
-      const colors =
-        type === 'rainbow'
-          ? ['#ff6fa8', '#ffd166', '#6ee0b2', '#7bc6ff', '#b39af8']
-          : type === 'giant'
-          ? ['#ffffff', '#dfd3ff', '#b39af8', '#9bd2ff']
-          : ['#45e3ff', '#fff099', '#ffffff', '#ff8da6'];
-      this._spawnBurst(x, y, colors, 20, 75, 220, 'star');
+      const colors = fused.isFusion
+        ? [fused.color, '#ffcb47', '#ffffff', '#ff7fb8', '#78f5e6']
+        : [fused.color, fused.tint || '#ffffff', '#ffffff', '#ffda66'];
+      this._spawnBurst(x, y, colors, fused.isFusion ? 28 : 20, 75, fused.isFusion ? 260 : 220, 'star');
       this.floatingTexts.push({
-        x: clamp(x, 76, LOGICAL_W - 76),
+        x: clamp(x, 82, LOGICAL_W - 82),
         y: y - 28,
-        text: `${cfg.icon} ${cfg.label}!`,
-        life: 1.05,
-        maxLife: 1.05,
-        color: type === 'rainbow' ? '#ff5ca8' : type === 'giant' ? '#7b5ce6' : '#00a8cc',
+        text: fused.isFusion ? `⚗️ ${fused.name}!` : `${fused.icon} ${fused.name}!`,
+        life: fused.isFusion ? 1.35 : 1.05,
+        maxLife: fused.isFusion ? 1.35 : 1.05,
+        color: fused.isFusion ? '#d97706' : fused.color,
       });
     }
 
@@ -4520,13 +4893,14 @@
       const meta = ob.isSpecial
         ? { pts: 5, color: '#d48c00', badge: '★' }
         : SMASH_SCORES[ob.kind] || { pts: 2, color: '#ff6f96', badge: '' };
-      const pts = meta.pts;
+      const mult = this.activePower ? Math.max(1, this.activePower.scoreMult || 1) : 1;
+      const pts = Math.round(meta.pts * mult);
       this.obstacles.splice(index, 1);
       this.smashCombo += 1;
       this.bonusScore += pts;
       this.totalScore = this.timeScore + this.bonusScore;
       this._updateScoreUI(this.totalScore, true);
-      const bigHit = pts >= 6;
+      const bigHit = pts >= 8;
       this.shakeMag = Math.max(this.shakeMag, bigHit ? 7.5 : sourceType === 'laser' ? 3.5 : 5.5);
 
       if (sourceType === 'laser') {
@@ -4544,7 +4918,7 @@
         ob.y,
         bigHit
           ? [pal.fill, '#ffcb47', '#ffffff', '#ff8da6']
-          : [pal.fill, pal.shine, '#ffffff', sourceType === 'rainbow' ? '#ffda66' : '#e0f7ff'],
+          : [pal.fill, pal.shine, '#ffffff', '#e0f7ff'],
         bigHit ? 20 : 14,
         65,
         bigHit ? 260 : 215,
@@ -4913,7 +5287,7 @@
       ctx.save();
       ctx.scale(this.dpr * this.scale, this.dpr * this.scale);
 
-      // Gentle hit screen shake
+      // Gentle hit screen shake + dynamic camera pan/3D tilt!
       if (this.shakeMag > 0.2) {
         const sx = (Math.random() - 0.5) * this.shakeMag;
         const sy = (Math.random() - 0.5) * this.shakeMag;
@@ -4925,19 +5299,45 @@
       bg.addColorStop(0, rgbCss(this.skyTopRgb));
       bg.addColorStop(1, rgbCss(this.skyBottomRgb));
       ctx.fillStyle = bg;
-      ctx.fillRect(-16, -16, LOGICAL_W + 32, this.logicalH + 32);
+      ctx.fillRect(-40, -40, LOGICAL_W + 80, this.logicalH + 80);
+
+      // Subtle camera transform for Panning Route & 3D Tilt Route worlds!
+      const routeMode = (this.activeWorld && this.activeWorld.routeMode) || 'vertical';
+      if (this.state === 'playing' && (Math.abs(this.camPanX) > 0.2 || Math.abs(this.camTilt) > 0.001)) {
+        ctx.save();
+        ctx.translate(LOGICAL_W * 0.5 + this.camPanX * 0.5, this.logicalH * 0.5);
+        ctx.rotate(this.camTilt);
+        ctx.translate(-LOGICAL_W * 0.5, -this.logicalH * 0.5);
+      }
 
       // Subtle bonus celebration flash tint
       if (this.bonusGlow > 0.01) {
         ctx.fillStyle = `rgba(255, 224, 128, ${this.bonusGlow * 0.22})`;
-        ctx.fillRect(0, 0, LOGICAL_W, this.logicalH);
+        ctx.fillRect(-40, -40, LOGICAL_W + 80, this.logicalH + 80);
       }
 
-      // Ambient cute puffy clouds + town realm scenery & ornaments
+      // Ambient clouds + world/town scenery + 3D depth grid / horizontal speedlines
       this._renderClouds(ctx);
-      this._renderTownEnvironment(ctx);
+      if (this.activeWorld && this.activeWorld.index > 0) {
+        this._renderWorldAmbient(ctx, this.activeWorld);
+      } else {
+        this._renderTownEnvironment(ctx);
+      }
+      if (routeMode === 'tilt_3d' && this.state === 'playing') {
+        this._render3DRouteOverlay(ctx, this.activeWorld);
+      } else if (routeMode === 'horizontal' && this.state === 'playing') {
+        this._renderHorizontalLines(ctx, this.activeWorld);
+      }
       this._renderTwinkles(ctx);
       this._renderWeather(ctx);
+
+      // Subtle freeze frost overlay when Freeze power-up is active
+      if (this._hasPowerEffect('freeze')) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(180, 232, 255, 0.2)';
+        ctx.fillRect(-40, -40, LOGICAL_W + 80, this.logicalH + 80);
+        ctx.restore();
+      }
 
       // Subtle play boundary glow rails (very soft & cute)
       this._renderArenaRails(ctx);
@@ -4945,7 +5345,19 @@
       // Special bonus gate guides (behind obstacles)
       this._renderBonusGates(ctx);
 
-      // Cute laser beam shooting up when laser power-up is active
+      // Nova shockwave pulse rings
+      for (const nr of this.novaRings) {
+        ctx.save();
+        ctx.globalAlpha = clamp(nr.life / nr.maxLife, 0, 1) * 0.72;
+        ctx.strokeStyle = nr.color;
+        ctx.lineWidth = 6 * (nr.life / nr.maxLife) + 2;
+        ctx.beginPath();
+        ctx.arc(nr.x, nr.y, nr.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Cute laser beam shooting up (vertical) or right (horizontal run)!
       this._renderLaserBeam(ctx);
 
       // Obstacles
@@ -4953,14 +5365,21 @@
         this._renderObstacle(ctx, ob);
       }
 
-      // Collectible power-up orbs (Rainbow Star, Giant Ghost, Laser)
+      // Collectible power-up orbs (108 unique variants!)
       this._renderPowerUps(ctx);
 
-      // Orb trail & player orb (replaced by cute bubble explosion when popped on game over!)
+      // Orb trail, ALL 12 power-up custom visual effects & player orb
       this._renderTrail(ctx);
+      if (this.state === 'playing' && this.activePower) {
+        this._renderAllPowerEffects(ctx, routeMode === 'horizontal');
+      }
       this._renderOrb(ctx);
       this._renderOrbExplosion(ctx);
       this._renderPetExtras(ctx);
+
+      if (this.state === 'playing' && (Math.abs(this.camPanX) > 0.2 || Math.abs(this.camTilt) > 0.001)) {
+        ctx.restore();
+      }
 
       // Confetti & sparkle particles
       this._renderParticles(ctx);
@@ -4968,6 +5387,238 @@
       // Floating "+5" score pops
       this._renderFloatingTexts(ctx);
 
+      ctx.restore();
+    }
+
+    _render3DRouteOverlay(ctx, world) {
+      const H = this.logicalH || 740;
+      const vpX = LOGICAL_W * 0.5 + this.camPanX * 0.9;
+      const vpY = 82;
+      ctx.save();
+      ctx.strokeStyle = world.accent || 'rgba(255,255,255,0.6)';
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 1.6;
+      // Converging 3D lane lines radiating from horizon vanishing point
+      for (let i = -5; i <= 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(vpX, vpY);
+        ctx.lineTo(vpX + i * 105, H + 40);
+        ctx.stroke();
+      }
+      // Scrolling horizontal perspective depth rungs accelerating downward!
+      const scroll = (this.routeScroll * 0.012) % 1;
+      for (let j = 0; j < 7; j++) {
+        const d = ((j + scroll) / 7);
+        const y = vpY + Math.pow(d, 2.2) * (H - vpY + 20);
+        ctx.globalAlpha = 0.08 + d * 0.22;
+        ctx.beginPath();
+        ctx.moveTo(-40, y);
+        ctx.lineTo(LOGICAL_W + 40, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    _renderHorizontalLines(ctx, world) {
+      const H = this.logicalH || 740;
+      ctx.save();
+      ctx.strokeStyle = world.accent || '#ffffff';
+      ctx.globalAlpha = 0.2;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([18, 22]);
+      ctx.lineDashOffset = this.routeScroll;
+      for (let r = 1; r <= 4; r++) {
+        const y = (H / 5) * r + 14;
+        ctx.beginPath();
+        ctx.moveTo(-20, y);
+        ctx.lineTo(LOGICAL_W + 20, y);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    _renderWorldAmbient(ctx, world) {
+      const H = this.logicalH || 740;
+      const t = this.globalTime;
+      const id = world.id;
+      ctx.save();
+
+      if (id === 'coral_lagoon') {
+        // Soft sunlit ocean caustics + swaying kelp fronds & glowing reefs
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        for (let i = 0; i < 4; i++) {
+          const sx = 55 + i * 95 + Math.sin(t * 0.8 + i) * 18;
+          ctx.beginPath();
+          ctx.moveTo(sx - 24, 0);
+          ctx.lineTo(sx + 24, 0);
+          ctx.lineTo(sx - 40, H);
+          ctx.lineTo(sx - 105, H);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255, 148, 130, 0.32)';
+        ctx.beginPath();
+        ctx.arc(65, H - 16, 48, Math.PI, 0);
+        ctx.arc(328, H - 12, 54, Math.PI, 0);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(54, 184, 152, 0.42)';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        for (const kx of [26, 48, 355, 378]) {
+          ctx.beginPath();
+          ctx.moveTo(kx, H);
+          ctx.quadraticCurveTo(kx + Math.sin(t * 1.8 + kx) * 12, H - 62, kx - Math.sin(t * 1.8 + kx) * 8, H - 118);
+          ctx.stroke();
+        }
+      } else if (id === 'emerald_canopy') {
+        // Hanging jungle vines + glowing golden fireflies
+        ctx.strokeStyle = 'rgba(58, 148, 86, 0.34)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        for (const vx of [24, 72, 336, 376]) {
+          const sway = Math.sin(t * 1.2 + vx) * 10;
+          ctx.beginPath();
+          ctx.moveTo(vx, -10);
+          ctx.quadraticCurveTo(vx + sway, 95, vx - sway * 0.5, 175);
+          ctx.stroke();
+        }
+        for (let i = 0; i < 8; i++) {
+          const fx = (i * 57 + Math.sin(t * 0.9 + i) * 26 + LOGICAL_W) % LOGICAL_W;
+          const fy = 120 + ((i * 83 + Math.cos(t * 0.7 + i * 2) * 32) % (H - 180));
+          ctx.fillStyle = `rgba(255, 240, 128, ${0.35 + Math.sin(t * 4 + i) * 0.25})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (id === 'frost_nebula') {
+        // Cosmic icy crystal rings + shimmering frost nebula
+        ctx.strokeStyle = 'rgba(130, 248, 232, 0.26)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(LOGICAL_W * 0.5, 110, 74 + Math.sin(t * 1.4) * 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+        for (let i = 0; i < 3; i++) {
+          const cx = 80 + i * 120;
+          ctx.beginPath();
+          ctx.moveTo(cx - 55, H);
+          ctx.lineTo(cx, H - 108 - (i % 2) * 34);
+          ctx.lineTo(cx + 55, H);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (id === 'amber_canyon') {
+        // Warm stepped sandstone mesas + golden sunset disk
+        ctx.fillStyle = 'rgba(255, 232, 165, 0.45)';
+        ctx.beginPath();
+        ctx.arc(LOGICAL_W * 0.5, 155, 58, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(222, 134, 72, 0.28)';
+        ctx.fillRect(-20, H - 96, 120, 110);
+        ctx.fillRect(300, H - 122, 120, 135);
+        ctx.fillStyle = 'rgba(196, 108, 52, 0.22)';
+        ctx.fillRect(85, H - 64, 240, 80);
+      } else if (id === 'neon_breeze') {
+        // Pastel synthwave city skyline silhouettes scrolling horizontally!
+        const shift = (this.routeScroll * 0.25) % 80;
+        ctx.fillStyle = 'rgba(105, 82, 196, 0.24)';
+        for (let i = -1; i < 7; i++) {
+          const bx = i * 80 - shift;
+          const bh = 90 + ((i * 37) & 63);
+          ctx.fillRect(bx, H - bh, 58, bh);
+          ctx.fillStyle = 'rgba(66, 230, 255, 0.35)';
+          ctx.fillRect(bx + 10, H - bh + 14, 12, 6);
+          ctx.fillRect(bx + 32, H - bh + 28, 14, 6);
+          ctx.fillStyle = 'rgba(105, 82, 196, 0.24)';
+        }
+      } else if (id === 'sugar_galaxy') {
+        // Floating pastel macaron planets with cream rings
+        const planets = [
+          { x: 64, y: 170, r: 28, c: '#ff96d5' },
+          { x: 334, y: 245, r: 22, c: '#9be8ff' },
+          { x: 96, y: H - 165, r: 34, c: '#d8b4ff' },
+        ];
+        for (const p of planets) {
+          ctx.save();
+          ctx.globalAlpha = 0.36;
+          ctx.translate(p.x, p.y + Math.sin(t + p.x) * 6);
+          ctx.fillStyle = p.c;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r * 1.5, p.r * 0.34, -0.25, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (id === 'ember_peaks') {
+        // Cozy glowing volcano peaks + rising warm embers
+        ctx.fillStyle = 'rgba(196, 88, 72, 0.3)';
+        ctx.beginPath();
+        ctx.moveTo(-20, H);
+        ctx.lineTo(120, H - 155);
+        ctx.lineTo(250, H - 72);
+        ctx.lineTo(340, H - 140);
+        ctx.lineTo(LOGICAL_W + 20, H);
+        ctx.closePath();
+        ctx.fill();
+        for (let i = 0; i < 10; i++) {
+          const ex = (i * 43 + Math.sin(t + i) * 18) % LOGICAL_W;
+          const ey = H - ((t * 54 + i * 71) % (H + 40));
+          ctx.fillStyle = 'rgba(255, 206, 92, 0.5)';
+          ctx.beginPath();
+          ctx.arc(ex, ey, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (id === 'clockwork_skies') {
+        // Rotating soft brass clockwork gears in the corners!
+        const drawGear = (gx, gy, gr, teeth, dir) => {
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(t * 0.35 * dir);
+          ctx.fillStyle = 'rgba(204, 152, 72, 0.22)';
+          ctx.strokeStyle = 'rgba(255, 240, 196, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, gr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          for (let i = 0; i < teeth; i++) {
+            ctx.rotate((Math.PI * 2) / teeth);
+            ctx.fillRect(-5, -gr - 8, 10, 10);
+          }
+          ctx.restore();
+        };
+        drawGear(24, 185, 42, 8, 1);
+        drawGear(382, H - 140, 56, 10, -1);
+      } else if (id === 'astral_express') {
+        // Horizontal glowing starlight cloud-railway lines
+        ctx.strokeStyle = 'rgba(255, 232, 130, 0.35)';
+        ctx.lineWidth = 3;
+        const railY = H - 78;
+        ctx.beginPath();
+        ctx.moveTo(-20, railY);
+        ctx.lineTo(LOGICAL_W + 20, railY);
+        ctx.moveTo(-20, railY + 14);
+        ctx.lineTo(LOGICAL_W + 20, railY + 14);
+        ctx.stroke();
+      } else if (id === 'mythic_prism') {
+        // Iridescent diagonal rainbow prism rays!
+        const hues = [330, 42, 165, 210, 275];
+        for (let i = 0; i < hues.length; i++) {
+          ctx.fillStyle = `hsla(${(hues[i] + t * 22) % 360}, 95%, 78%, 0.14)`;
+          ctx.beginPath();
+          ctx.moveTo(i * 95 - 40, -20);
+          ctx.lineTo(i * 95 + 32, -20);
+          ctx.lineTo(i * 95 - 120, H + 20);
+          ctx.lineTo(i * 95 - 190, H + 20);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
       ctx.restore();
     }
 
@@ -5966,6 +6617,94 @@
       ctx.translate(ob.kind === 'monster_bat' ? 0 : 0, topY + 2);
       ctx.scale(scale, scale);
 
+      if (town.creatureStyle && CREATURE_STYLES[town.creatureStyle]) {
+        const cs = CREATURE_STYLES[town.creatureStyle];
+        if (cs.hat === 'shell') {
+          ctx.fillStyle = cs.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 1, 11, Math.PI, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (cs.hat === 'mushroom') {
+          ctx.fillStyle = cs.color;
+          ctx.beginPath();
+          ctx.ellipse(0, -1, 14, 7.5, 0, Math.PI, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = cs.accent;
+          ctx.beginPath();
+          ctx.arc(-5, -5, 2.2, 0, Math.PI * 2);
+          ctx.arc(4, -6, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (cs.hat === 'crystal') {
+          ctx.fillStyle = cs.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-8, 1); ctx.lineTo(-4, -10); ctx.lineTo(0, -3); ctx.lineTo(4, -12); ctx.lineTo(8, 1); ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (cs.hat === 'visor') {
+          ctx.fillStyle = cs.color;
+          drawRoundedRect(ctx, -12, -4, 24, 6, 3);
+          ctx.fill();
+          ctx.fillStyle = cs.accent;
+          ctx.fillRect(-8, -2, 8, 2);
+        } else if (cs.hat === 'halo_candy') {
+          ctx.strokeStyle = cs.color;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.ellipse(0, -6, 11, 3.6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (cs.hat === 'flame') {
+          ctx.fillStyle = cs.color;
+          ctx.beginPath();
+          ctx.moveTo(-7, 1); ctx.quadraticCurveTo(0, -15, 7, 1); ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = cs.accent;
+          ctx.beginPath();
+          ctx.moveTo(-3.5, 1); ctx.quadraticCurveTo(0, -9, 3.5, 1); ctx.closePath();
+          ctx.fill();
+        } else if (cs.hat === 'gear') {
+          ctx.fillStyle = cs.color;
+          ctx.strokeStyle = '#fff5d1';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(0, -4, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (cs.hat === 'bandana') {
+          ctx.fillStyle = cs.color;
+          drawRoundedRect(ctx, -12, -2, 24, 5.5, 2.5);
+          ctx.fill();
+          ctx.fillStyle = cs.accent;
+          ctx.beginPath();
+          ctx.arc(0, 0.5, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (cs.hat === 'star_cap') {
+          ctx.fillStyle = cs.accent;
+          ctx.beginPath();
+          ctx.arc(0, 1, 11, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = cs.color;
+          drawStar(ctx, 0, -9, 4, 5.5, 2.2, 0);
+          ctx.fill();
+        } else if (cs.hat === 'prism_crown') {
+          ctx.fillStyle = cs.color;
+          ctx.strokeStyle = cs.accent;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-10, 1); ctx.lineTo(-6, -9); ctx.lineTo(0, -13); ctx.lineTo(6, -9); ctx.lineTo(10, 1); ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
+
       if (town.id === 'peach') {
         // Cute green leaf sprout!
         ctx.strokeStyle = '#4e9f5d';
@@ -6487,6 +7226,257 @@
       ctx.restore();
     }
 
+    _renderAllPowerEffects(ctx, isHoriz) {
+      const x = this.orb.x;
+      const y = this.orb.y;
+      const t = this.globalTime;
+      const r = ORB_RADIUS * this.orbScale;
+
+      // 1. ROCKET — Wide Blazing Forward Shooter Cone + Rear Thruster Exhaust Flame!
+      if (this._hasPowerEffect('rocket')) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (isHoriz) ctx.rotate(Math.PI * 0.5); // Rotate upward cone to shoot right!
+        const flicker = 0.9 + Math.sin(t * 42) * 0.1;
+        const reach = 128 * flicker;
+        const g = ctx.createLinearGradient(0, -10, 0, -reach);
+        g.addColorStop(0, 'rgba(255, 250, 200, 0.88)');
+        g.addColorStop(0.35, 'rgba(255, 165, 65, 0.62)');
+        g.addColorStop(0.75, 'rgba(255, 102, 102, 0.3)');
+        g.addColorStop(1, 'rgba(255, 102, 102, 0)');
+        // Wide fan shooter cone
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-22, -r * 0.35);
+        ctx.lineTo(-86 * flicker, -reach);
+        ctx.quadraticCurveTo(0, -reach - 18, 86 * flicker, -reach);
+        ctx.lineTo(22, -r * 0.35);
+        ctx.closePath();
+        ctx.fill();
+
+        // Moving curved blaster wave ribs inside the wide cone
+        ctx.strokeStyle = 'rgba(255, 248, 210, 0.72)';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 3; k++) {
+          const p = ((t * 3.8 + k / 3) % 1);
+          const wy = -r * 0.6 - p * (reach - 16);
+          const hw = 20 + p * 58;
+          ctx.globalAlpha = (1 - p) * 0.82;
+          ctx.beginPath();
+          ctx.moveTo(-hw, wy + 8);
+          ctx.quadraticCurveTo(0, wy - 10, hw, wy + 8);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Rear rocket booster flame tail behind Pip
+        const tailLen = 28 + Math.sin(t * 50) * 10;
+        ctx.fillStyle = 'rgba(255, 128, 64, 0.82)';
+        ctx.beginPath();
+        ctx.moveTo(-10, r * 0.75);
+        ctx.lineTo(0, r * 0.75 + tailLen);
+        ctx.lineTo(10, r * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff9c4';
+        ctx.beginPath();
+        ctx.moveTo(-5, r * 0.75);
+        ctx.lineTo(0, r * 0.75 + tailLen * 0.58);
+        ctx.lineTo(5, r * 0.75);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. MAGNET — Contracting crimson pull rings pulling inward toward Pip!
+      if (this._hasPowerEffect('magnet')) {
+        ctx.save();
+        for (let k = 0; k < 3; k++) {
+          const p = 1 - ((t * 1.4 + k / 3) % 1); // Shrinks inward 1 -> 0
+          const mr = r + 14 + p * 74;
+          ctx.globalAlpha = Math.sin(p * Math.PI) * 0.52;
+          ctx.strokeStyle = k % 2 === 0 ? '#ff6f8e' : '#ff9cb8';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 10]);
+          ctx.beginPath();
+          ctx.arc(x, y, mr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 3. SHIELD — Double-lined glowing emerald dome bubble + glint!
+      if ((this.activePower.shieldCharges || 0) > 0) {
+        const sr = r + 13 + Math.sin(t * 6) * 2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(93, 216, 168, 0.16)';
+        ctx.strokeStyle = '#4ad4a0';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(x, y, sr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(x, y, sr - 4, -Math.PI * 0.8 + Math.sin(t * 2) * 0.25, -Math.PI * 0.25 + Math.sin(t * 2) * 0.25);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. FREEZE — Orbiting frost crystals + icy halo ring!
+      if (this._hasPowerEffect('freeze')) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(130, 224, 255, 0.7)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#e8faff';
+        for (let i = 0; i < 6; i++) {
+          const a = t * 1.6 + (i * Math.PI * 2) / 6;
+          drawStar(ctx, x + Math.cos(a) * (r + 18), y + Math.sin(a) * (r + 18), 6, 6.5, 2.5, a);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 5. NOVA — Charging amber radial pulse aura!
+      if (this._hasPowerEffect('nova')) {
+        const pulse = (t * 2.2) % 1;
+        ctx.save();
+        ctx.globalAlpha = (1 - pulse) * 0.55;
+        ctx.strokeStyle = '#ff9c42';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 8 + pulse * 44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. VORTEX — 3-arm spinning cyan spiral cyclone!
+      if (this._hasPowerEffect('vortex')) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(t * 4.2);
+        ctx.strokeStyle = 'rgba(92, 188, 255, 0.65)';
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        for (let arm = 0; arm < 3; arm++) {
+          ctx.save();
+          ctx.rotate((arm * Math.PI * 2) / 3);
+          ctx.beginPath();
+          for (let s = 0; s <= 14; s++) {
+            const frac = s / 14;
+            const ang = frac * Math.PI * 1.15;
+            const rr = r + 6 + frac * 46;
+            const px = Math.cos(ang) * rr;
+            const py = Math.sin(ang) * rr;
+            if (s === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // 7. RAINBOW — Spinning concentric prism aura!
+      if (this._hasPowerEffect('rainbow')) {
+        ctx.save();
+        const hue = this.rainbowHue % 360;
+        ctx.strokeStyle = `hsla(${hue}, 95%, 68%, 0.78)`;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 10 + Math.sin(t * 8) * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `hsla(${(hue + 140) % 360}, 95%, 72%, 0.55)`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 18, t * 3, t * 3 + Math.PI * 1.4);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8. GIANT — Orbiting spectral lilac ghost wisps!
+      if (this._hasPowerEffect('giant')) {
+        ctx.save();
+        for (let i = 0; i < 4; i++) {
+          const a = t * 2.4 + (i * Math.PI * 2) / 4;
+          ctx.fillStyle = 'rgba(205, 185, 255, 0.45)';
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(a) * (r + 8), y + Math.sin(a) * (r + 8), 8 + Math.sin(t * 6 + i) * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 9. SHRINK (MICRO) — Sleek emerald speed rings!
+      if (this._hasPowerEffect('shrink')) {
+        ctx.save();
+        ctx.strokeStyle = '#4ad4a0';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(x, y, r + 8, -t * 5, -t * 5 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 10. GOLD (MIDAS) — Shimmering golden crown aura + spinning stars + multiplier pill!
+      if (this._hasPowerEffect('gold')) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 203, 71, 0.78)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 14 + Math.sin(t * 5) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffcb47';
+        for (let i = 0; i < 4; i++) {
+          const a = -t * 2.2 + (i * Math.PI) / 2;
+          drawStar(ctx, x + Math.cos(a) * (r + 16), y + Math.sin(a) * (r + 16), 4, 6.5, 2.6, a);
+          ctx.fill();
+        }
+        ctx.font = '700 11px Fredoka, ui-rounded, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        const multTxt = `${this.activePower.scoreMult || 2}×`;
+        ctx.strokeText(multTxt, x, y + r + 24);
+        ctx.fillStyle = '#c47b00';
+        ctx.fillText(multTxt, x, y + r + 24);
+        ctx.restore();
+      }
+
+      // 11. TWIN — Cute smiling orbiting mini-Pip clone!
+      if (this._hasPowerEffect('twin')) {
+        const tx = x + Math.cos(this.twinAngle) * 48;
+        const ty = y + Math.sin(this.twinAngle) * 48;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(212, 140, 255, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 48, this.twinAngle - 1.0, this.twinAngle);
+        ctx.stroke();
+        ctx.fillStyle = '#d48cff';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#50286b';
+        ctx.beginPath();
+        ctx.arc(tx - 3.8, ty - 1.5, 1.9, 0, Math.PI * 2);
+        ctx.arc(tx + 3.8, ty - 1.5, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     _renderPowerUps(ctx) {
       for (const pu of this.powerups) {
         const pulse = 1 + Math.sin(pu.phase) * 0.11;
@@ -6494,78 +7484,92 @@
         ctx.translate(pu.x, pu.y);
         ctx.scale(pulse, pulse);
 
+        const col = pu.color || '#ff7fb8';
         // Glowing soft aura ring
-        const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, pu.r * 1.9);
+        const aura = ctx.createRadialGradient(0, 0, 5, 0, 0, pu.r * 1.9);
         if (pu.type === 'rainbow') {
-          aura.addColorStop(0, `hsla(${(this.rainbowHue + pu.phase * 40) % 360}, 100%, 72%, 0.7)`);
-          aura.addColorStop(1, 'rgba(255,255,255,0)');
-        } else if (pu.type === 'giant') {
-          aura.addColorStop(0, 'rgba(182, 156, 255, 0.65)');
-          aura.addColorStop(1, 'rgba(182, 156, 255, 0)');
+          aura.addColorStop(0, `hsla(${(this.rainbowHue + pu.phase * 40) % 360}, 100%, 72%, 0.72)`);
         } else {
-          aura.addColorStop(0, 'rgba(69, 227, 255, 0.68)');
-          aura.addColorStop(1, 'rgba(69, 227, 255, 0)');
+          aura.addColorStop(0, col);
         }
+        aura.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = 0.65;
         ctx.fillStyle = aura;
         ctx.beginPath();
         ctx.arc(0, 0, pu.r * 1.9, 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = 1;
 
-        // Crisp round candy capsule
+        // Crisp round candy capsule with tier tint ring
         ctx.fillStyle =
           pu.type === 'rainbow'
-            ? `hsl(${(this.rainbowHue + pu.phase * 35) % 360}, 95%, 78%)`
-            : pu.type === 'giant'
-            ? '#f0e9ff'
-            : '#d9f8ff';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3;
+            ? `hsl(${(this.rainbowHue + pu.phase * 35) % 360}, 95%, 80%)`
+            : pu.tint || '#fff9fc';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.arc(0, 0, pu.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        // Crisp inner icon
-        ctx.font = '20px sans-serif';
+        // Crisp inner icon + tiny tier crown/star badge
+        ctx.font = '19px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(POWERUP_CONFIG[pu.type].icon, 0, 1);
-
+        ctx.fillText(pu.icon || (POWERUP_CONFIG[pu.type] && POWERUP_CONFIG[pu.type].icon) || '✨', 0, 1);
+        if (pu.badge) {
+          ctx.font = '11px sans-serif';
+          ctx.fillText(pu.badge, pu.r * 0.72, -pu.r * 0.68);
+        }
         ctx.restore();
       }
     }
 
     _renderLaserBeam(ctx) {
-      if (!this.activePower || this.activePower.type !== 'laser' || this.state !== 'playing') return;
-      const topY = this.laserHitY !== null ? this.laserHitY : -10;
-      const botY = this.orb.y - 12;
+      if (!this._hasPowerEffect('laser') || this.state !== 'playing') return;
+      const isHoriz = this.activeWorld && this.activeWorld.routeMode === 'horizontal';
       const flicker = 0.85 + Math.sin(this.globalTime * 48) * 0.15;
 
       ctx.save();
-      // Wide outer cyan sparkle glow
-      const wOuter = 24 * flicker;
-      const grad = ctx.createLinearGradient(this.orb.x - wOuter, 0, this.orb.x + wOuter, 0);
-      grad.addColorStop(0, 'rgba(69, 227, 255, 0)');
-      grad.addColorStop(0.5, 'rgba(69, 227, 255, 0.52)');
-      grad.addColorStop(1, 'rgba(69, 227, 255, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(this.orb.x - wOuter, topY, wOuter * 2, botY - topY);
-
-      // Bright crisp inner beam core
-      ctx.fillStyle = '#fffef0';
-      ctx.globalAlpha = 0.92;
-      ctx.fillRect(this.orb.x - 4.5 * flicker, topY, 9 * flicker, botY - topY);
-
-      // Glowing muzzle orb on top of player
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#8ef0ff';
-      ctx.beginPath();
-      ctx.arc(this.orb.x, botY, 10 * flicker, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(this.orb.x, botY, 5.5, 0, Math.PI * 2);
-      ctx.fill();
+      if (isHoriz) {
+        const leftX = this.orb.x + 12;
+        const rightX = this.laserHitY !== null ? this.laserHitY : LOGICAL_W + 20;
+        const hOuter = 22 * flicker;
+        const grad = ctx.createLinearGradient(0, this.orb.y - hOuter, 0, this.orb.y + hOuter);
+        grad.addColorStop(0, 'rgba(69, 227, 255, 0)');
+        grad.addColorStop(0.5, this._hasPowerEffect('rainbow') ? `hsla(${this.rainbowHue}, 95%, 65%, 0.6)` : 'rgba(69, 227, 255, 0.54)');
+        grad.addColorStop(1, 'rgba(69, 227, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(leftX, this.orb.y - hOuter, rightX - leftX, hOuter * 2);
+        ctx.fillStyle = '#fffef0';
+        ctx.fillRect(leftX, this.orb.y - 4.5 * flicker, rightX - leftX, 9 * flicker);
+        ctx.fillStyle = '#8ef0ff';
+        ctx.beginPath();
+        ctx.arc(leftX, this.orb.y, 10 * flicker, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const topY = this.laserHitY !== null ? this.laserHitY : -10;
+        const botY = this.orb.y - 12;
+        const wOuter = 24 * flicker;
+        const grad = ctx.createLinearGradient(this.orb.x - wOuter, 0, this.orb.x + wOuter, 0);
+        grad.addColorStop(0, 'rgba(69, 227, 255, 0)');
+        grad.addColorStop(0.5, this._hasPowerEffect('rainbow') ? `hsla(${this.rainbowHue}, 95%, 65%, 0.6)` : 'rgba(69, 227, 255, 0.52)');
+        grad.addColorStop(1, 'rgba(69, 227, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(this.orb.x - wOuter, topY, wOuter * 2, botY - topY);
+        ctx.fillStyle = '#fffef0';
+        ctx.globalAlpha = 0.92;
+        ctx.fillRect(this.orb.x - 4.5 * flicker, topY, 9 * flicker, botY - topY);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#8ef0ff';
+        ctx.beginPath();
+        ctx.arc(this.orb.x, botY, 10 * flicker, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(this.orb.x, botY, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 

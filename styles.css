@@ -583,6 +583,73 @@ body.ads-removed .web-ad-bottom {
   font-weight: 700;
   color: #7c67c9;
   letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Horizontal scrollable 11-World Selector Bar */
+.world-switch-bar {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  box-sizing: border-box;
+  margin-bottom: auto;
+}
+
+.world-switch-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.world-pill {
+  flex: 0 0 auto;
+  appearance: none;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: rgba(255, 252, 249, 0.84);
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(92, 68, 122, 0.12);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.12s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.world-pill:hover {
+  transform: translateY(-1px);
+  background: #ffffff;
+}
+
+.world-pill.is-active {
+  background: linear-gradient(180deg, #ff96b0 0%, #ff6f96 100%);
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 5px 14px rgba(255, 111, 150, 0.35);
+}
+
+.world-pill-badge {
+  font-size: 9px;
+  opacity: 0.85;
+}
+
+/* Fusion glowing power pill */
+.power-pill.is-fusion {
+  background: linear-gradient(90deg, rgba(255, 232, 160, 0.96) 0%, rgba(255, 212, 238, 0.96) 100%);
+  border-color: #ffcb47;
+  box-shadow: 0 0 14px rgba(255, 200, 75, 0.55);
 }
 
 .map-bottom-dock {

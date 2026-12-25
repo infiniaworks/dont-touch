@@ -1,0 +1,243 @@
+/* 11 Unique Worlds for Don't Touch (Pastel Sky + 10 Post-999 Worlds, 999–1999 levels each)
+ * Each world has its own ambient palette, weather pool, creature costume set, and camera/route mode:
+ *  - 'vertical'   : Classic vertical descent dodging
+ *  - 'horizontal' : Side-scrolling horizontal runner (obstacles stream right -> left)
+ *  - 'pan_route'  : Smoothly panning curved canyon/sky route camera
+ *  - 'tilt_3d'    : Pseudo-3D perspective tilt camera with depth grid & speed lines
+ */
+(function () {
+  const ROUTE_LABELS = {
+    vertical: { name: 'Vertical Sky', icon: '⬇️' },
+    horizontal: { name: 'Horizontal Run', icon: '➡️' },
+    pan_route: { name: 'Panning Route', icon: '🎥' },
+    tilt_3d: { name: '3D Tilt Route', icon: '🧭' },
+  };
+
+  const WORLDS = [
+    {
+      id: 'pastel_sky',
+      index: 0,
+      name: 'Pastel Sky',
+      shortName: 'Sky',
+      icon: '☁️',
+      maxLevel: 999,
+      routeMode: 'vertical',
+      skyTop: '#ffefe6',
+      skyBot: '#dff1ff',
+      accent: '#ff8da6',
+      islandTop: '#a8e3a8',
+      islandRim: '#76c27e',
+      creatureStyle: 'pastel',
+      weatherPool: ['sunny', 'petals', 'windy', 'cloudy', 'rainy', 'snowy', 'starfall'],
+      tagline: 'Classic cloud towns from Peach Meadow to Heartlight Castle',
+    },
+    {
+      id: 'coral_lagoon',
+      index: 1,
+      name: 'Coral Lagoon',
+      shortName: 'Lagoon',
+      icon: '🌊',
+      maxLevel: 999,
+      routeMode: 'horizontal',
+      skyTop: '#bdf2ee',
+      skyBot: '#6bcbe0',
+      accent: '#ff9685',
+      islandTop: '#ffe3a8',
+      islandRim: '#e0b363',
+      creatureStyle: 'coral',
+      weatherPool: ['sea_breeze', 'sea_breeze', 'rainy', 'sunny', 'windy'],
+      tagline: 'Side-scrolling ocean sprint past glowing reefs & sea critters',
+    },
+    {
+      id: 'emerald_canopy',
+      index: 2,
+      name: 'Emerald Canopy',
+      shortName: 'Canopy',
+      icon: '🌿',
+      maxLevel: 999,
+      routeMode: 'pan_route',
+      skyTop: '#d7f7dc',
+      skyBot: '#8cd6a4',
+      accent: '#ffd166',
+      islandTop: '#7fd18b',
+      islandRim: '#4a9e5c',
+      creatureStyle: 'forest',
+      weatherPool: ['windy', 'rainy', 'sunny', 'cloudy', 'petals'],
+      tagline: 'Panning jungle route woven with glowing fireflies & vines',
+    },
+    {
+      id: 'frost_nebula',
+      index: 3,
+      name: 'Frost Nebula',
+      shortName: 'Frost',
+      icon: '❄️',
+      maxLevel: 999,
+      routeMode: 'tilt_3d',
+      skyTop: '#d6e3ff',
+      skyBot: '#a7b2f5',
+      accent: '#78f5e6',
+      islandTop: '#eaf4ff',
+      islandRim: '#8ca9f0',
+      creatureStyle: 'frost',
+      weatherPool: ['snowy', 'snowy', 'starfall', 'windy', 'cloudy'],
+      tagline: '3D cosmic frost tunnel beneath shimmering aurora grids',
+    },
+    {
+      id: 'amber_canyon',
+      index: 4,
+      name: 'Amber Canyon',
+      shortName: 'Canyon',
+      icon: '🏜️',
+      maxLevel: 999,
+      routeMode: 'pan_route',
+      skyTop: '#ffe8c2',
+      skyBot: '#f5b887',
+      accent: '#e07a3d',
+      islandTop: '#f2c18d',
+      islandRim: '#c78348',
+      creatureStyle: 'canyon',
+      weatherPool: ['sunny', 'windy', 'sunny', 'cloudy', 'starfall'],
+      tagline: 'Winding sunlit mesa path with drifting golden sands',
+    },
+    {
+      id: 'neon_breeze',
+      index: 5,
+      name: 'Neon Breeze',
+      shortName: 'Neon',
+      icon: '🌆',
+      maxLevel: 999,
+      routeMode: 'horizontal',
+      skyTop: '#dfd4ff',
+      skyBot: '#ffaed8',
+      accent: '#42e6ff',
+      islandTop: '#c4b8ff',
+      islandRim: '#7f6ae6',
+      creatureStyle: 'cyber',
+      weatherPool: ['starfall', 'windy', 'rainy', 'cloudy', 'starfall'],
+      tagline: 'High-speed horizontal synthwave skyline & cyber drones',
+    },
+    {
+      id: 'sugar_galaxy',
+      index: 6,
+      name: 'Sugar Galaxy',
+      shortName: 'Sugar',
+      icon: '🍬',
+      maxLevel: 999,
+      routeMode: 'vertical',
+      skyTop: '#ffe0f4',
+      skyBot: '#dcd6ff',
+      accent: '#ff70c8',
+      islandTop: '#ffd1ec',
+      islandRim: '#e085bc',
+      creatureStyle: 'candy_space',
+      weatherPool: ['petals', 'starfall', 'sunny', 'cloudy', 'petals'],
+      tagline: 'Cotton-candy nebula dotted with floating macaron worlds',
+    },
+    {
+      id: 'ember_peaks',
+      index: 7,
+      name: 'Ember Peaks',
+      shortName: 'Ember',
+      icon: '🌋',
+      maxLevel: 999,
+      routeMode: 'tilt_3d',
+      skyTop: '#ffd9cc',
+      skyBot: '#f29a8a',
+      accent: '#ffbd4a',
+      islandTop: '#f5b09a',
+      islandRim: '#c76152',
+      creatureStyle: 'ember',
+      weatherPool: ['windy', 'sunny', 'starfall', 'cloudy', 'windy'],
+      tagline: '3D sunset volcano route lit by warm rising embers',
+    },
+    {
+      id: 'clockwork_skies',
+      index: 8,
+      name: 'Clockwork Skies',
+      shortName: 'Clock',
+      icon: '⚙️',
+      maxLevel: 999,
+      routeMode: 'pan_route',
+      skyTop: '#f5ead6',
+      skyBot: '#d9c3a5',
+      accent: '#d99a36',
+      islandTop: '#e8d5b5',
+      islandRim: '#b39162',
+      creatureStyle: 'clockwork',
+      weatherPool: ['cloudy', 'windy', 'sunny', 'rainy', 'starfall'],
+      tagline: 'Panning sky-citadel of brass gears & drifting airships',
+    },
+    {
+      id: 'astral_express',
+      index: 9,
+      name: 'Astral Express',
+      shortName: 'Astral',
+      icon: '🚄',
+      maxLevel: 999,
+      routeMode: 'horizontal',
+      skyTop: '#cdd6ff',
+      skyBot: '#f7d8ff',
+      accent: '#ffdf6b',
+      islandTop: '#dfe5ff',
+      islandRim: '#8d9ce8',
+      creatureStyle: 'astral',
+      weatherPool: ['starfall', 'starfall', 'snowy', 'windy', 'petals'],
+      tagline: 'Horizontal starlight railway dashing across the milky way',
+    },
+    {
+      id: 'mythic_prism',
+      index: 10,
+      name: 'Mythic Prism',
+      shortName: 'Prism',
+      icon: '💎',
+      maxLevel: 1999,
+      routeMode: 'tilt_3d',
+      skyTop: '#fff4de',
+      skyBot: '#d9f4ff',
+      accent: '#ff85d8',
+      islandTop: '#f4e3ff',
+      islandRim: '#c48df0',
+      creatureStyle: 'prism',
+      weatherPool: ['starfall', 'petals', 'snowy', 'sea_breeze', 'sunny'],
+      tagline: '3D crystal finale spanning 1,999 radiant prismatic levels',
+    },
+  ];
+
+  // Creature costume / visual metadata per post-999 world
+  const CREATURE_STYLES = {
+    coral: { hat: 'shell', color: '#ff9685', accent: '#fff4d9', label: 'Reef' },
+    forest: { hat: 'mushroom', color: '#ff7d66', accent: '#fff3db', label: 'Sprout' },
+    frost: { hat: 'crystal', color: '#8ef5ff', accent: '#ffffff', label: 'Glacier' },
+    canyon: { hat: 'bandana', color: '#e67838', accent: '#ffe188', label: 'Nomad' },
+    cyber: { hat: 'visor', color: '#42e6ff', accent: '#ff73d0', label: 'Synth' },
+    candy_space: { hat: 'halo_candy', color: '#ff7cd0', accent: '#fff280', label: 'Sweet' },
+    ember: { hat: 'flame', color: '#ff9a38', accent: '#ffe97a', label: 'Ember' },
+    clockwork: { hat: 'gear', color: '#d99a36', accent: '#fff0c4', label: 'Brass' },
+    astral: { hat: 'star_cap', color: '#ffdf6b', accent: '#a8b8ff', label: 'Astral' },
+    prism: { hat: 'prism_crown', color: '#ff85d8', accent: '#75f5eb', label: 'Prism' },
+  };
+
+  function getWorldByIndex(idx) {
+    const i = Math.max(0, Math.min(WORLDS.length - 1, Math.floor(Number(idx) || 0)));
+    return WORLDS[i];
+  }
+
+  function getWorldById(id) {
+    return WORLDS.find((w) => w.id === id) || WORLDS[0];
+  }
+
+  function getWorldWeather(world, lv) {
+    const pool = world && world.weatherPool ? world.weatherPool : ['sunny', 'cloudy', 'windy'];
+    const h = Math.abs((lv * 37 + (world ? world.index : 0) * 19 + (lv >> 1) * 11) % pool.length);
+    return pool[h];
+  }
+
+  window.DT_Worlds = {
+    WORLDS,
+    ROUTE_LABELS,
+    CREATURE_STYLES,
+    getWorldByIndex,
+    getWorldById,
+    getWorldWeather,
+  };
+})();

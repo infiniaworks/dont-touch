@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.2.3" />
+  <link rel="stylesheet" href="styles.css?v=2.3.1" />
   <script>
     // Load Google AdSense + H5 Games API only on web (never inside offline Android app or when ad-free)
     (function () {
@@ -159,7 +159,7 @@
           </button>
           <div class="map-title-pill">
             <span class="map-title-main" id="mapTownTitle">Peach Meadow</span>
-            <span class="map-title-sub">Lv. 0–<span id="levelMaxHint">0</span> / 999</span>
+            <span class="map-title-sub"><span id="mapRouteBadge">⬇️ Vertical</span> · Lv. 0–<span id="levelMaxHint">0</span> / <span id="mapMaxCapHint">999</span></span>
           </div>
           <button class="icon-btn map-home-focus" id="mapJumpMaxBtn" type="button" title="Jump to latest" aria-label="Jump to latest level">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -167,6 +167,8 @@
             </svg>
           </button>
         </header>
+
+        <nav class="world-switch-bar" id="worldSwitchBar" aria-label="Choose world"></nav>
 
         <footer class="map-bottom-dock">
           <div class="map-jump-row">
@@ -432,10 +434,12 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.2.3"></script>
-  <script src="src/patterns.js?v=2.2.3"></script>
-  <script src="src/leaderboard.js?v=2.2.3"></script>
-  <script src="src/game.js?v=2.2.3"></script>
+  <script src="src/audio.js?v=2.3.1"></script>
+  <script src="src/worlds.js?v=2.3.1"></script>
+  <script src="src/powerups.js?v=2.3.1"></script>
+  <script src="src/patterns.js?v=2.3.1"></script>
+  <script src="src/leaderboard.js?v=2.3.1"></script>
+  <script src="src/game.js?v=2.3.1"></script>
   <script>
     // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
     window.addEventListener('load', function () {

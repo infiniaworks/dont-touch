@@ -153,7 +153,7 @@
   }
 
   function getLevelProfile(level) {
-    const lv = Math.max(0, Math.min(999, Math.floor(level || 0)));
+    const lv = Math.max(0, Math.min(1999, Math.floor(level || 0)));
     let seed = (lv * 2654435761 + 1597334677) >>> 0;
     const rng = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;

@@ -1,11 +1,11 @@
 /* Pip's Wardrobe (Colors, Hats, Outfits, Eyes) & Coin Shop Packs (100 Coins = Rp35.000) */
 (function () {
-  // Replace these 4 URLs with your live Stripe Payment Links (see COIN_SHOP_SETUP.md)
+  // Live Stripe Payment Links (IDR — Coin price product)
   const STRIPE_COIN_LINKS = {
-    coins_100: '', // e.g. 'https://buy.stripe.com/xxxx' (100 Coins — Rp35.000)
-    coins_250: '', // e.g. 'https://buy.stripe.com/xxxx' (250 Coins — Rp75.000)
-    coins_600: '', // e.g. 'https://buy.stripe.com/xxxx' (600 Coins — Rp165.000)
-    coins_1500: '', // e.g. 'https://buy.stripe.com/xxxx' (1,500 Coins — Rp335.000)
+    coins_100: 'https://buy.stripe.com/eVq28rg7a7nVeegasz2kw02', // 100 Coins — Rp35.000
+    coins_250: 'https://buy.stripe.com/7sYfZh7AE0Zxgmo6cj2kw04', // 250 Coins — Rp75.000
+    coins_600: 'https://buy.stripe.com/00wdR93ko5fNfik1W32kw05', // 600 Coins — Rp165.000
+    coins_1500: 'https://buy.stripe.com/6oUeVd4os0Zxeeg44b2kw03', // 1,500 Coins — Rp335.000
   };
 
   const COIN_PACKS = [

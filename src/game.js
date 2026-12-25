@@ -2317,6 +2317,14 @@
       }
     }
 
+    _clearStoryAutoTimer() {
+      if (this.storyAutoTimer) {
+        clearTimeout(this.storyAutoTimer);
+        this.storyAutoTimer = null;
+      }
+      audio.stopSpeech();
+    }
+
     openStoryLibrary() {
       if (!this.storyLibraryOverlay || !this.storyChapterList) return;
       const unlockedMax = Math.max(this.maxReachedLevel, this.checkpointLevel);
@@ -2354,6 +2362,7 @@
           audio.playPop();
           this.closeStoryLibrary();
           this._openStory(ch.mode, false, {
+            chapterId: ch.id,
             pages: ch.pages,
             townId: ch.townId,
             unlockLv: ch.unlockLv,
@@ -2380,6 +2389,7 @@
         : INTRO_STORY;
       this.activeStory = {
         mode,
+        chapterId: opts.chapterId || mode,
         pages,
         idx: 0,
         startAfter,
@@ -2413,11 +2423,7 @@
       this.storyAutoDuration = Math.max(4.6, Math.min(8.5, page.text.length * 0.055 + 1.8));
       if (this.storyAutoFill) this.storyAutoFill.style.width = '0%';
       if (this.storyVoicePill) {
-        this.storyVoicePill.textContent = audio.isMuted()
-          ? '🔇 Auto'
-          : (s.mode === 'intro' || (s.mode === 'ending' && s.idx < ENDING_STORY.length))
-          ? '🔊 Voice'
-          : '📖 Auto';
+        this.storyVoicePill.textContent = audio.isMuted() ? '🔇 Auto' : '🔊 Voice';
       }
       this.storyBadge.textContent = page.badge;
       this.storyEmoji.textContent = page.emoji;
@@ -2445,18 +2451,17 @@
         }, delayMs);
       };
 
-      // Use bundled neural Ava voiceover MP3s for intro & ending pages; smooth auto-advance timer for town chapters!
-      let spoken = false;
-      if (s.mode === 'intro' && s.idx < 3) {
-        spoken = audio.playVoiceFile(`assets/audio/intro-${s.idx}.mp3`, () => {
-          if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
-        });
-      } else if (s.mode === 'ending' && s.idx < 3) {
-        spoken = audio.playVoiceFile(`assets/audio/ending-${s.idx}.mp3`, () => {
-          if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
-        });
+      // Every single story chapter & page uses the same soft neural Ava voiceover!
+      let voiceFile = null;
+      if (s.mode === 'ending' && s.idx >= ENDING_STORY.length) {
+        voiceFile = `assets/audio/close_book-${s.idx - ENDING_STORY.length}.mp3`;
+      } else {
+        voiceFile = `assets/audio/${s.chapterId || s.mode}-${s.idx}.mp3`;
       }
-      scheduleAdvance(spoken ? 14000 : Math.round(this.storyAutoDuration * 1000));
+      const spoken = audio.playVoiceFile(voiceFile, () => {
+        if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
+      });
+      scheduleAdvance(spoken ? 16000 : Math.round(this.storyAutoDuration * 1000));
     }
 
     _advanceStory() {
@@ -2485,13 +2490,14 @@
       if (s.mode === 'intro') {
         this.storySeen = true;
         this._saveFlag(STORAGE_STORY_SEEN_KEY, true);
-        if (s.startAfter) {
-          // Open the Level Map so the player chooses where to start (never auto-launch into last level!)
-          this.openLevelSelect();
-        }
       } else if (s.mode === 'ending' || s.mode === 'close_book') {
         this.endingSeen = true;
         this._saveFlag(STORAGE_ENDING_SEEN_KEY, true);
+      }
+      if (s.startAfter) {
+        // Open the Level Map so the player chooses where to start (never auto-launch into last level!)
+        this.openLevelSelect();
+      } else if (s.mode === 'ending' || s.mode === 'close_book') {
         this.goToMenu();
       }
     }
@@ -3069,7 +3075,21 @@
 
       this.playBtn.addEventListener('click', () => {
         triggerHaptic('tap');
-        this._openStory('intro', true);
+        const lv = this.selectedStartLevel || 0;
+        // Open the latest Story Chapter matching the player's current level (instead of always Prologue!)
+        let chapter = STORY_CHAPTERS[0];
+        for (let i = 0; i < STORY_CHAPTERS.length; i++) {
+          const ch = STORY_CHAPTERS[i];
+          if (ch.id === 'close_book') continue;
+          if (lv >= ch.unlockLv) chapter = ch;
+        }
+        this._openStory(chapter.mode, true, {
+          chapterId: chapter.id,
+          pages: chapter.id === 'ending' ? undefined : chapter.pages,
+          townId: chapter.townId,
+          unlockLv: chapter.unlockLv,
+          fromPlayBtn: true,
+        });
       });
 
       if (this.storyBtnStart) {

@@ -1578,6 +1578,40 @@ body.ads-removed .web-ad-bottom {
 }
 
 /* ---- 4-Player Versus Multiplayer UI ---- */
+.start-main-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: min(320px, 88%);
+  align-items: stretch;
+}
+
+.start-main-btns .primary-btn {
+  width: 100%;
+  padding: 15px 12px;
+  font-size: 19px;
+  letter-spacing: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 0 #dc5377, 0 12px 22px rgba(240, 96, 132, 0.3);
+}
+
+.start-main-btns .primary-btn:active {
+  transform: translateY(4px) scale(0.98);
+  box-shadow: 0 2px 0 #dc5377, 0 5px 12px rgba(240, 96, 132, 0.24);
+}
+
+.start-main-btns .versus-main-btn {
+  background: linear-gradient(180deg, #98a8ff 0%, #7a83f7 62%, #636ce8 100%);
+  box-shadow: 0 6px 0 #4750bf, 0 12px 22px rgba(99, 108, 232, 0.32);
+}
+
+.start-main-btns .versus-main-btn:active {
+  transform: translateY(4px) scale(0.98);
+  box-shadow: 0 2px 0 #4750bf, 0 5px 12px rgba(99, 108, 232, 0.24);
+}
+
 .start-sub-row {
   display: inline-flex;
   align-items: center;

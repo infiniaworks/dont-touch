@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.6.0" />
+  <link rel="stylesheet" href="styles.css?v=2.6.1" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -167,28 +167,27 @@
             </button>
           </div>
 
-          <button class="primary-btn" id="playBtn" type="button">
-            <span>PLAY</span>
-          </button>
+          <div class="start-main-btns">
+            <button class="primary-btn" id="playBtn" type="button">
+              <span>PLAY</span>
+            </button>
+            <button class="primary-btn versus-main-btn" id="versusBtnStart" type="button" title="Compete with up to 4 friends!">
+              <span>VERSUS</span>
+            </button>
+          </div>
 
           <button class="coffee-btn" id="coffeeBtnStart" type="button">
             <span class="coffee-emoji" aria-hidden="true">☕</span>
             <span id="coffeeLabelStart">Buy Coffee · Remove Ads</span>
           </button>
 
-          <div class="start-sub-row">
-            <button class="versus-pill" id="versusBtnStart" type="button" title="Compete with up to 4 friends!">
-              <span aria-hidden="true">⚔️</span>
-              <span>Versus</span>
-            </button>
-            <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
-              <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
-              <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
-              </svg>
-              <span id="cloudLabelStart">Save Progress</span>
-            </button>
-          </div>
+          <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
+            <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
+            <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
+            </svg>
+            <span id="cloudLabelStart">Save Progress</span>
+          </button>
 
           <p class="start-tip">Touch &amp; drag anywhere to move</p>
         </div>
@@ -712,15 +711,15 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.6.0"></script>
-  <script src="src/worlds.js?v=2.6.0"></script>
-  <script src="src/powerups.js?v=2.6.0"></script>
-  <script src="src/wardrobe.js?v=2.6.0"></script>
-  <script src="src/patterns.js?v=2.6.0"></script>
-  <script src="src/leaderboard.js?v=2.6.0"></script>
-  <script src="src/cloudsave.js?v=2.6.0"></script>
-  <script src="src/versus.js?v=2.6.0"></script>
-  <script src="src/game.js?v=2.6.0"></script>
+  <script src="src/audio.js?v=2.6.1"></script>
+  <script src="src/worlds.js?v=2.6.1"></script>
+  <script src="src/powerups.js?v=2.6.1"></script>
+  <script src="src/wardrobe.js?v=2.6.1"></script>
+  <script src="src/patterns.js?v=2.6.1"></script>
+  <script src="src/leaderboard.js?v=2.6.1"></script>
+  <script src="src/cloudsave.js?v=2.6.1"></script>
+  <script src="src/versus.js?v=2.6.1"></script>
+  <script src="src/game.js?v=2.6.1"></script>
   <script>
     // Push only visible web AdSense slots (handles position:fixed & flex, skips offline Android APK)
     (function () {

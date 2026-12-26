@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fff3eb" />
   <title>Don't Touch — Cute Arcade Dodging Game</title>
   <link rel="icon" type="image/png" href="store-assets/icon-512.png" />
-  <link rel="stylesheet" href="landing.css?v=1.5.5" />
+  <link rel="stylesheet" href="landing.css?v=1.5.6" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9045780182822407"
      crossorigin="anonymous"></script>
 </head>
@@ -188,15 +188,24 @@
     </div>
   </aside>
   <script>
-    window.addEventListener('load', function () {
-      var slots = document.querySelectorAll('ins.adsbygoogle');
-      window.adsbygoogle = window.adsbygoogle || [];
-      slots.forEach(function (el) {
-        if (el.offsetParent !== null && !el.getAttribute('data-adsbygoogle-status')) {
-          try { window.adsbygoogle.push({}); } catch (_) {}
-        }
-      });
-    });
+    (function () {
+      function pushVisibleAds() {
+        var slots = document.querySelectorAll('ins.adsbygoogle');
+        window.adsbygoogle = window.adsbygoogle || [];
+        slots.forEach(function (el) {
+          var rect = el.getBoundingClientRect();
+          var isVisible = el.getClientRects().length > 0 && rect.width >= 100 && rect.height >= 40;
+          if (isVisible && !el.getAttribute('data-adsbygoogle-status')) {
+            try { window.adsbygoogle.push({}); } catch (_) {}
+          }
+        });
+      }
+      if (document.readyState === 'complete') {
+        pushVisibleAds();
+      } else {
+        window.addEventListener('load', pushVisibleAds);
+      }
+    })();
   </script>
 </body>
 </html>

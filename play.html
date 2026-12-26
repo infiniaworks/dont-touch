@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.4.12" />
+  <link rel="stylesheet" href="styles.css?v=2.4.13" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -515,28 +515,37 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.4.12"></script>
-  <script src="src/worlds.js?v=2.4.12"></script>
-  <script src="src/powerups.js?v=2.4.12"></script>
-  <script src="src/wardrobe.js?v=2.4.12"></script>
-  <script src="src/patterns.js?v=2.4.12"></script>
-  <script src="src/leaderboard.js?v=2.4.12"></script>
-  <script src="src/game.js?v=2.4.12"></script>
+  <script src="src/audio.js?v=2.4.13"></script>
+  <script src="src/worlds.js?v=2.4.13"></script>
+  <script src="src/powerups.js?v=2.4.13"></script>
+  <script src="src/wardrobe.js?v=2.4.13"></script>
+  <script src="src/patterns.js?v=2.4.13"></script>
+  <script src="src/leaderboard.js?v=2.4.13"></script>
+  <script src="src/game.js?v=2.4.13"></script>
   <script>
-    // Push only visible web AdSense slots (avoids hidden slot width=0 error & skips offline Android app)
-    window.addEventListener('load', function () {
-      if (window.AndroidBridge) return;
-      try {
-        if (localStorage.getItem('dont_touch_ads_removed_v1') === '1') return;
-      } catch (_) {}
-      var slots = document.querySelectorAll('ins.adsbygoogle');
-      window.adsbygoogle = window.adsbygoogle || [];
-      slots.forEach(function (el) {
-        if (el.offsetParent !== null && !el.getAttribute('data-adsbygoogle-status')) {
-          try { window.adsbygoogle.push({}); } catch (_) {}
-        }
-      });
-    });
+    // Push only visible web AdSense slots (handles position:fixed & flex, skips offline Android APK)
+    (function () {
+      function pushVisibleAds() {
+        if (window.AndroidBridge) return;
+        try {
+          if (localStorage.getItem('dont_touch_ads_removed_v1') === '1') return;
+        } catch (_) {}
+        var slots = document.querySelectorAll('ins.adsbygoogle');
+        window.adsbygoogle = window.adsbygoogle || [];
+        slots.forEach(function (el) {
+          var rect = el.getBoundingClientRect();
+          var isVisible = el.getClientRects().length > 0 && rect.width >= 100 && rect.height >= 40;
+          if (isVisible && !el.getAttribute('data-adsbygoogle-status')) {
+            try { window.adsbygoogle.push({}); } catch (_) {}
+          }
+        });
+      }
+      if (document.readyState === 'complete') {
+        pushVisibleAds();
+      } else {
+        window.addEventListener('load', pushVisibleAds);
+      }
+    })();
   </script>
 </body>
 </html>

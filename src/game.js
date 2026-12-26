@@ -1946,6 +1946,40 @@
       return this.activeWorld ? this.activeWorld.maxLevel : MAX_LEVEL;
     }
 
+    _getWorldProgressStats(world) {
+      if (!world) return { checkpoint: 0, max: 0, selected: 0 };
+      const saved = (this.worldProgress && this.worldProgress[world.id]) || {};
+      const isCurrent = this.activeWorld && this.activeWorld.index === world.index;
+      if (world.index === 0) {
+        const legacyCp = this._loadCheckpoint();
+        const legacyMax = this._loadInt(STORAGE_MAX_LEVEL_KEY, 0);
+        const legacySel = this._loadInt(STORAGE_SELECTED_LEVEL_KEY, legacyCp);
+        const checkpoint = Math.max(legacyCp, Number(saved.checkpoint) || 0, isCurrent ? (this.checkpointLevel || 0) : 0);
+        const max = Math.max(checkpoint, legacyMax, Number(saved.max) || 0, isCurrent ? (this.maxReachedLevel || 0) : 0);
+        const selected = Math.max(0, Math.min(max, isCurrent ? (this.selectedStartLevel || 0) : (Number(saved.selected) || legacySel || checkpoint)));
+        return { checkpoint, max, selected };
+      }
+      const checkpoint = Math.max(Number(saved.checkpoint) || 0, isCurrent ? (this.checkpointLevel || 0) : 0);
+      const max = Math.max(checkpoint, Number(saved.max) || 0, isCurrent ? (this.maxReachedLevel || 0) : 0);
+      const selected = Math.max(0, Math.min(max, isCurrent ? (this.selectedStartLevel || 0) : (Number(saved.selected) || checkpoint)));
+      return { checkpoint, max, selected };
+    }
+
+    _isWorldCompleted(world) {
+      if (!world) return false;
+      const cap = Number(world.maxLevel) || MAX_LEVEL;
+      const stats = this._getWorldProgressStats(world);
+      return stats.max >= cap;
+    }
+
+    _findNextUncompletedWorld() {
+      const list = Array.isArray(WORLDS) && WORLDS.length ? WORLDS : [getWorldByIndex(0)];
+      for (let i = 0; i < list.length; i += 1) {
+        if (!this._isWorldCompleted(list[i])) return list[i];
+      }
+      return null;
+    }
+
     _saveActiveWorldState() {
       if (!this.activeWorld) return;
       this.worldProgress[this.activeWorld.id] = {
@@ -3914,11 +3948,11 @@
       }
       if (this.cloudLabelStart) {
         if (this.cloudSyncBusy && loggedIn) {
-          this.cloudLabelStart.textContent = `☁️ Syncing @${this.cloudSession.displayName}…`;
+          this.cloudLabelStart.textContent = `Syncing @${this.cloudSession.displayName}…`;
         } else if (loggedIn) {
-          this.cloudLabelStart.textContent = `☁️ @${this.cloudSession.displayName} · Synced`;
+          this.cloudLabelStart.textContent = `@${this.cloudSession.displayName} · Synced`;
         } else {
-          this.cloudLabelStart.textContent = '☁️ Save Progress';
+          this.cloudLabelStart.textContent = 'Save Progress';
         }
       }
       if (this.cloudSaveBtnGameOver) {
@@ -4431,21 +4465,44 @@
 
       this.playBtn.addEventListener('click', () => {
         triggerHaptic('tap');
-        const w = this.activeWorld || getWorldByIndex(0);
-        // Worlds 2–11 play their dedicated World Story Chapter with soft Ava voiceover!
-        if (w.index > 0 && WORLD_STORIES && WORLD_STORIES[w.id]) {
-          const ws = WORLD_STORIES[w.id];
-          this._openStory('chapter', true, {
-            chapterId: ws.id,
-            pages: ws.pages,
-            townId: w.id,
-            unlockLv: 0,
-            fromPlayBtn: true,
-          });
+        const nextUncompleted = this._findNextUncompletedWorld();
+        if (!nextUncompleted) {
+          // Every world is already complete — skip the opening story and open the World Map!
+          audio.playPop();
+          this.openLevelSelect();
           return;
         }
-        const lv = this.selectedStartLevel || 0;
-        // World 1 plays the latest Story Chapter matching the player's current level!
+
+        const currentWorld = this.activeWorld || getWorldByIndex(0);
+        // Stay on current world if still unfinished; otherwise jump story to the next unfinished world!
+        const targetWorld = this._isWorldCompleted(currentWorld) ? nextUncompleted : currentWorld;
+        if (!this.activeWorld || targetWorld.index !== this.activeWorld.index) {
+          this.selectWorld(targetWorld.index);
+        }
+
+        const prog = this._getWorldProgressStats(targetWorld);
+        const lv = Math.max(this.selectedStartLevel || 0, prog.checkpoint || 0);
+
+        if (targetWorld.index > 0) {
+          const ws = (typeof getWorldCheckpointStory === 'function' ? getWorldCheckpointStory(targetWorld, lv) : null)
+            || (WORLD_STORIES && WORLD_STORIES[targetWorld.id]);
+          if (ws) {
+            this._openStory('chapter', true, {
+              chapterId: ws.id,
+              pages: ws.pages,
+              townId: targetWorld.id,
+              unlockLv: ws.unlockLv || 0,
+              fromPlayBtn: true,
+            });
+            return;
+          }
+          // Fallback if world has no story defined
+          audio.playPop();
+          this.openLevelSelect();
+          return;
+        }
+
+        // World 1 plays the latest Story Chapter matching the player's progress!
         let chapter = STORY_CHAPTERS[0];
         for (let i = 0; i < STORY_CHAPTERS.length; i++) {
           const ch = STORY_CHAPTERS[i];

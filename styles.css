@@ -1266,8 +1266,9 @@ body.ads-removed .web-ad-bottom {
 /* ---- Cloud Journey Save UI ---- */
 .cloud-save-pill {
   appearance: none;
-  border: 1.5px solid rgba(167, 146, 242, 0.35);
-  background: rgba(255, 255, 255, 0.86);
+  pointer-events: auto;
+  border: 1.5px solid rgba(167, 146, 242, 0.38);
+  background: rgba(255, 255, 255, 0.92);
   color: var(--ink-dark);
   font-family: var(--font-cute);
   font-size: 12.5px;
@@ -1296,6 +1297,18 @@ body.ads-removed .web-ad-bottom {
   background: linear-gradient(180deg, #effcf5 0%, #dcf7e9 100%);
   border-color: #a6e3c2;
   color: #1c6b4a;
+}
+
+.cloud-save-icon {
+  width: 15px;
+  height: 15px;
+  color: #5ea6ee;
+  flex-shrink: 0;
+  display: block;
+}
+
+.cloud-save-pill.is-synced .cloud-save-icon {
+  color: #24a876;
 }
 
 .cloud-dot {
@@ -1834,6 +1847,7 @@ body.ads-removed .web-only-qr {
 .overlay-start .icon-btn,
 .overlay-start .primary-btn,
 .overlay-start .coffee-btn,
+.overlay-start .cloud-save-pill,
 .overlay-start .best-badge {
   pointer-events: auto;
 }

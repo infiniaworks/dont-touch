@@ -804,6 +804,41 @@
       this.restoreCoffeeBtn = document.getElementById('restoreCoffeeBtn');
       this.closeCoffeeBtn = document.getElementById('closeCoffeeBtn');
 
+      // Cloud Journey Save elements
+      this.cloudSave = window.DT_CloudSave || null;
+      this.cloudSaveBtnStart = document.getElementById('cloudSaveBtnStart');
+      this.cloudDotStart = document.getElementById('cloudDotStart');
+      this.cloudLabelStart = document.getElementById('cloudLabelStart');
+      this.cloudSaveBtnGameOver = document.getElementById('cloudSaveBtnGameOver');
+      this.cloudSaveOverlay = document.getElementById('cloudSaveOverlay');
+      this.closeCloudSaveBtn = document.getElementById('closeCloudSaveBtn');
+      this.cloudCloseDoneBtn = document.getElementById('cloudCloseDoneBtn');
+      this.cloudAuthView = document.getElementById('cloudAuthView');
+      this.cloudAccountView = document.getElementById('cloudAccountView');
+      this.cloudTabSignup = document.getElementById('cloudTabSignup');
+      this.cloudTabLogin = document.getElementById('cloudTabLogin');
+      this.cloudAuthForm = document.getElementById('cloudAuthForm');
+      this.cloudUsernameInput = document.getElementById('cloudUsernameInput');
+      this.cloudPasswordInput = document.getElementById('cloudPasswordInput');
+      this.cloudPwToggleBtn = document.getElementById('cloudPwToggleBtn');
+      this.cloudStatus = document.getElementById('cloudStatus');
+      this.cloudSubmitBtn = document.getElementById('cloudSubmitBtn');
+      this.cloudSubmitLabel = document.getElementById('cloudSubmitLabel');
+      this.cloudUserDisplay = document.getElementById('cloudUserDisplay');
+      this.cloudLastSync = document.getElementById('cloudLastSync');
+      this.cloudStatBest = document.getElementById('cloudStatBest');
+      this.cloudStatLevel = document.getElementById('cloudStatLevel');
+      this.cloudStatCoins = document.getElementById('cloudStatCoins');
+      this.cloudStatLooks = document.getElementById('cloudStatLooks');
+      this.cloudAccountStatus = document.getElementById('cloudAccountStatus');
+      this.cloudSyncNowBtn = document.getElementById('cloudSyncNowBtn');
+      this.cloudSyncNowLabel = document.getElementById('cloudSyncNowLabel');
+      this.cloudLogoutBtn = document.getElementById('cloudLogoutBtn');
+      this.cloudAuthMode = 'signup';
+      this.cloudSession = this.cloudSave ? this.cloudSave.loadSession() : null;
+      this.cloudSyncTimer = null;
+      this.cloudSyncBusy = false;
+
       this.adOverlay = document.getElementById('adOverlay');
       this.closeAdBtn = document.getElementById('closeAdBtn');
       this.closeAdLabel = document.getElementById('closeAdLabel');
@@ -1176,6 +1211,7 @@
       try {
         localStorage.setItem(STORAGE_BEST_KEY, String(score));
       } catch (_) {}
+      this._scheduleCloudSync(2500);
     }
 
     _loadCheckpoint() {
@@ -1235,6 +1271,7 @@
       try {
         localStorage.setItem(key, val ? '1' : '0');
       } catch (_) {}
+      this._scheduleCloudSync(2500);
     }
 
     _levelFromXp(xp) {
@@ -1262,6 +1299,7 @@
       try {
         localStorage.setItem(STORAGE_COINS_KEY, String(Math.max(0, Math.floor(this.coins))));
       } catch (_) {}
+      this._scheduleCloudSync(2500);
     }
 
     _loadOwnedCostumes() {
@@ -1278,6 +1316,7 @@
       try {
         localStorage.setItem(STORAGE_OWNED_COSTUMES_KEY, JSON.stringify(Array.from(this.ownedCostumes)));
       } catch (_) {}
+      this._scheduleCloudSync(2500);
     }
 
     _loadEquippedCostume() {
@@ -1294,6 +1333,7 @@
       try {
         localStorage.setItem(STORAGE_EQUIPPED_COSTUME_KEY, JSON.stringify(this.equippedCostume));
       } catch (_) {}
+      this._scheduleCloudSync(2500);
     }
 
     _syncCoinUI() {
@@ -1899,6 +1939,7 @@
       try {
         localStorage.setItem(STORAGE_WORLD_PROGRESS_KEY, JSON.stringify(this.worldProgress || {}));
       } catch (_) {}
+      this._scheduleCloudSync(3000);
     }
 
     _getWorldMaxCap() {
@@ -3463,6 +3504,7 @@
       try {
         localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(this.history.slice(0, MAX_HISTORY_ENTRIES)));
       } catch (_) {}
+      this._scheduleCloudSync(2500);
     }
 
     _loadNickname() {
@@ -3477,6 +3519,7 @@
       try {
         localStorage.setItem(STORAGE_NICKNAME_KEY, name);
       } catch (_) {}
+      this._scheduleCloudSync(2500);
     }
 
     _escapeHtml(str) {
@@ -3643,6 +3686,345 @@
       try {
         localStorage.setItem(STORAGE_ADS_REMOVED_KEY, owned ? '1' : '0');
       } catch (_) {}
+      this._scheduleCloudSync(1500);
+    }
+
+    // ---- Cloud Journey Save (Username + Password -> Google Firebase Firestore) ----
+
+    _bindCloudSaveEvents() {
+      const open = () => {
+        triggerHaptic('tap');
+        audio.playPop();
+        this.openCloudSave();
+      };
+      if (this.cloudSaveBtnStart) this.cloudSaveBtnStart.addEventListener('click', open);
+      if (this.cloudSaveBtnGameOver) this.cloudSaveBtnGameOver.addEventListener('click', open);
+      if (this.closeCloudSaveBtn) this.closeCloudSaveBtn.addEventListener('click', () => this.closeCloudSave());
+      if (this.cloudCloseDoneBtn) this.cloudCloseDoneBtn.addEventListener('click', () => this.closeCloudSave());
+
+      if (this.cloudTabSignup) {
+        this.cloudTabSignup.addEventListener('click', () => this._setCloudAuthMode('signup'));
+      }
+      if (this.cloudTabLogin) {
+        this.cloudTabLogin.addEventListener('click', () => this._setCloudAuthMode('login'));
+      }
+      if (this.cloudPwToggleBtn && this.cloudPasswordInput) {
+        this.cloudPwToggleBtn.addEventListener('click', () => {
+          const showing = this.cloudPasswordInput.type === 'text';
+          this.cloudPasswordInput.type = showing ? 'password' : 'text';
+          this.cloudPwToggleBtn.textContent = showing ? '👁' : '🙈';
+        });
+      }
+      if (this.cloudAuthForm) {
+        this.cloudAuthForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          this._submitCloudAuth();
+        });
+      }
+      if (this.cloudSyncNowBtn) {
+        this.cloudSyncNowBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          this._performCloudSync(true);
+        });
+      }
+      if (this.cloudLogoutBtn) {
+        this.cloudLogoutBtn.addEventListener('click', () => {
+          if (this.cloudSave) this.cloudSave.logout();
+          this.cloudSession = null;
+          if (this.cloudSyncTimer) {
+            clearTimeout(this.cloudSyncTimer);
+            this.cloudSyncTimer = null;
+          }
+          this._setCloudStatus(this.cloudAccountStatus, '', '');
+          this._syncCloudUI();
+          this.openCloudSave();
+        });
+      }
+    }
+
+    _setCloudAuthMode(mode) {
+      this.cloudAuthMode = mode === 'login' ? 'login' : 'signup';
+      const isSignup = this.cloudAuthMode === 'signup';
+      if (this.cloudTabSignup) {
+        this.cloudTabSignup.classList.toggle('active', isSignup);
+        this.cloudTabSignup.setAttribute('aria-selected', String(isSignup));
+      }
+      if (this.cloudTabLogin) {
+        this.cloudTabLogin.classList.toggle('active', !isSignup);
+        this.cloudTabLogin.setAttribute('aria-selected', String(!isSignup));
+      }
+      if (this.cloudSubmitLabel) {
+        this.cloudSubmitLabel.textContent = isSignup ? 'CREATE & SAVE' : 'LOG IN & RESTORE';
+      }
+      if (this.cloudPasswordInput) {
+        this.cloudPasswordInput.autocomplete = isSignup ? 'new-password' : 'current-password';
+      }
+      this._setCloudStatus(this.cloudStatus, '', '');
+    }
+
+    _setCloudStatus(el, msg, kind) {
+      if (!el) return;
+      if (!msg) {
+        el.textContent = '';
+        el.className = 'cloud-status hidden';
+        return;
+      }
+      el.textContent = msg;
+      el.className = `cloud-status${kind ? ` is-${kind}` : ''}`;
+    }
+
+    _formatCloudTime(iso) {
+      if (!iso) return 'Synced';
+      try {
+        const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+        if (diffSec < 15) return 'Synced just now';
+        if (diffSec < 60) return `Synced ${diffSec}s ago`;
+        const mins = Math.floor(diffSec / 60);
+        if (mins < 60) return `Synced ${mins}m ago`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `Synced ${hrs}h ago`;
+        return `Synced ${new Date(iso).toLocaleDateString()}`;
+      } catch (_) {
+        return 'Synced';
+      }
+    }
+
+    _buildJourneySnapshot() {
+      if (this.activeWorld) {
+        this.worldProgress[this.activeWorld.id] = {
+          checkpoint: this.checkpointLevel,
+          max: this.maxReachedLevel,
+          selected: this.selectedStartLevel,
+        };
+      }
+      const w1 = (this.worldProgress && this.worldProgress.pastel_sky) || {
+        checkpoint: this.checkpointLevel,
+        max: this.maxReachedLevel,
+        selected: this.selectedStartLevel,
+      };
+      const maxLevelOverall = Math.max(
+        this.maxReachedLevel || 0,
+        ...Object.values(this.worldProgress || {}).map((w) => Number(w && w.max) || 0)
+      );
+      return {
+        bestScore: Math.max(0, Math.floor(Number(this.bestScore) || 0)),
+        checkpointLevel: Math.max(0, Math.floor(Number(w1.checkpoint) || 0)),
+        maxReachedLevel: Math.max(0, Math.floor(Number(w1.max) || 0)),
+        selectedStartLevel: Math.max(0, Math.floor(Number(w1.selected) || 0)),
+        maxLevelOverall,
+        worldIndex: Math.max(0, Math.floor(Number(this.worldIndex) || 0)),
+        worldProgress: this.worldProgress || {},
+        storySeen: Boolean(this._loadFlag(STORAGE_STORY_SEEN_KEY)),
+        endingSeen: Boolean(this._loadFlag(STORAGE_ENDING_SEEN_KEY)),
+        coins: Math.max(0, Math.floor(Number(this.coins) || 0)),
+        ownedCostumes: Array.from(this.ownedCostumes || []),
+        equippedCostume: this.equippedCostume ? { ...this.equippedCostume } : { ...DEFAULT_EQUIPPED },
+        adsRemoved: Boolean(this.adsRemoved),
+        nickname: this.savedNickname || '',
+        history: Array.isArray(this.history) ? this.history.slice(0, MAX_HISTORY_ENTRIES) : [],
+      };
+    }
+
+    _applyJourneySnapshot(journey) {
+      if (!journey || typeof journey !== 'object') return;
+      this.bestScore = Math.max(this.bestScore || 0, Math.floor(Number(journey.bestScore) || 0));
+      try { localStorage.setItem(STORAGE_BEST_KEY, String(this.bestScore)); } catch (_) {}
+
+      if (journey.worldProgress && typeof journey.worldProgress === 'object') {
+        this.worldProgress = { ...this.worldProgress, ...journey.worldProgress };
+        try { localStorage.setItem(STORAGE_WORLD_PROGRESS_KEY, JSON.stringify(this.worldProgress)); } catch (_) {}
+      }
+
+      const w1 = (this.worldProgress && this.worldProgress.pastel_sky) || {};
+      const cp1 = Math.max(Number(journey.checkpointLevel) || 0, Number(w1.checkpoint) || 0);
+      const max1 = Math.max(cp1, Number(journey.maxReachedLevel) || 0, Number(w1.max) || 0);
+      const sel1 = Math.max(0, Math.min(max1, Number(journey.selectedStartLevel) || Number(w1.selected) || cp1));
+      this._saveCheckpoint(cp1);
+      this._saveInt(STORAGE_MAX_LEVEL_KEY, max1);
+      this._saveInt(STORAGE_SELECTED_LEVEL_KEY, sel1);
+
+      if (this.activeWorld && this.activeWorld.index === 0) {
+        this.checkpointLevel = cp1;
+        this.maxReachedLevel = max1;
+        this.selectedStartLevel = sel1;
+      } else if (this.activeWorld && this.worldProgress[this.activeWorld.id]) {
+        const aw = this.worldProgress[this.activeWorld.id];
+        this.checkpointLevel = Number(aw.checkpoint) || 0;
+        this.maxReachedLevel = Math.max(this.checkpointLevel, Number(aw.max) || 0);
+        this.selectedStartLevel = Math.max(0, Math.min(this.maxReachedLevel, Number(aw.selected) || this.checkpointLevel));
+      }
+
+      if (journey.storySeen) {
+        this.storySeen = true;
+        try { localStorage.setItem(STORAGE_STORY_SEEN_KEY, '1'); } catch (_) {}
+      }
+      if (journey.endingSeen) {
+        this.endingSeen = true;
+        try { localStorage.setItem(STORAGE_ENDING_SEEN_KEY, '1'); } catch (_) {}
+      }
+
+      if (Number.isFinite(Number(journey.coins))) {
+        this.coins = Math.max(0, Math.floor(Number(journey.coins)));
+        try { localStorage.setItem(STORAGE_COINS_KEY, String(this.coins)); } catch (_) {}
+      }
+
+      if (Array.isArray(journey.ownedCostumes)) {
+        this.ownedCostumes = new Set(['col_pink', 'hat_none', 'outfit_none', 'eyes_classic', ...journey.ownedCostumes]);
+        try { localStorage.setItem(STORAGE_OWNED_COSTUMES_KEY, JSON.stringify(Array.from(this.ownedCostumes))); } catch (_) {}
+      }
+
+      if (journey.equippedCostume && typeof journey.equippedCostume === 'object') {
+        this.equippedCostume = { ...DEFAULT_EQUIPPED, ...journey.equippedCostume };
+        try { localStorage.setItem(STORAGE_EQUIPPED_COSTUME_KEY, JSON.stringify(this.equippedCostume)); } catch (_) {}
+      }
+
+      if (journey.adsRemoved) {
+        this.adsRemoved = true;
+        try { localStorage.setItem(STORAGE_ADS_REMOVED_KEY, '1'); } catch (_) {}
+      }
+
+      if (journey.nickname && !this.savedNickname) {
+        this.savedNickname = onlineBoard ? onlineBoard.sanitizeName(journey.nickname) : String(journey.nickname).slice(0, 18);
+        try { localStorage.setItem(STORAGE_NICKNAME_KEY, this.savedNickname); } catch (_) {}
+      }
+
+      if (Array.isArray(journey.history)) {
+        this.history = journey.history.slice(0, MAX_HISTORY_ENTRIES);
+        try { localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(this.history)); } catch (_) {}
+      }
+
+      this._syncStartBestUI();
+      this._syncCoinUI();
+      this._syncAdsRemovedUI();
+      if (this.wardrobeOverlay && !this.wardrobeOverlay.classList.contains('hidden')) {
+        this._renderWardrobeGrid();
+      }
+      this._syncCloudUI();
+    }
+
+    _syncCloudUI() {
+      const loggedIn = Boolean(this.cloudSession && this.cloudSession.usernameKey);
+      if (this.cloudSaveBtnStart) {
+        this.cloudSaveBtnStart.classList.toggle('is-synced', loggedIn);
+      }
+      if (this.cloudDotStart) {
+        this.cloudDotStart.classList.toggle('is-synced', loggedIn && !this.cloudSyncBusy);
+        this.cloudDotStart.classList.toggle('is-syncing', this.cloudSyncBusy);
+      }
+      if (this.cloudLabelStart) {
+        if (this.cloudSyncBusy && loggedIn) {
+          this.cloudLabelStart.textContent = `☁️ Syncing @${this.cloudSession.displayName}…`;
+        } else if (loggedIn) {
+          this.cloudLabelStart.textContent = `☁️ @${this.cloudSession.displayName} · Synced`;
+        } else {
+          this.cloudLabelStart.textContent = '☁️ Save Progress';
+        }
+      }
+      if (this.cloudSaveBtnGameOver) {
+        this.cloudSaveBtnGameOver.classList.toggle('hidden', loggedIn);
+      }
+      if (this.cloudAuthView) this.cloudAuthView.classList.toggle('hidden', loggedIn);
+      if (this.cloudAccountView) this.cloudAccountView.classList.toggle('hidden', !loggedIn);
+
+      if (loggedIn) {
+        const snap = this._buildJourneySnapshot();
+        if (this.cloudUserDisplay) this.cloudUserDisplay.textContent = `@${this.cloudSession.displayName}`;
+        if (this.cloudLastSync) this.cloudLastSync.textContent = this._formatCloudTime(this.cloudSession.lastSyncAt);
+        if (this.cloudStatBest) this.cloudStatBest.textContent = String(snap.bestScore);
+        if (this.cloudStatLevel) this.cloudStatLevel.textContent = String(snap.maxLevelOverall);
+        if (this.cloudStatCoins) this.cloudStatCoins.textContent = String(snap.coins);
+        if (this.cloudStatLooks) this.cloudStatLooks.textContent = String(snap.ownedCostumes.length);
+      }
+    }
+
+    openCloudSave() {
+      if (!this.cloudSaveOverlay) return;
+      this._setCloudStatus(this.cloudStatus, '', '');
+      this._setCloudStatus(this.cloudAccountStatus, '', '');
+      if (!this.cloudSession) {
+        this._setCloudAuthMode(this.cloudAuthMode || 'signup');
+      }
+      this._syncCloudUI();
+      this.cloudSaveOverlay.classList.remove('hidden');
+    }
+
+    closeCloudSave() {
+      if (this.cloudSaveOverlay) this.cloudSaveOverlay.classList.add('hidden');
+    }
+
+    async _submitCloudAuth() {
+      if (!this.cloudSave || this.cloudSyncBusy) return;
+      const username = this.cloudUsernameInput ? this.cloudUsernameInput.value : '';
+      const password = this.cloudPasswordInput ? this.cloudPasswordInput.value : '';
+      this.cloudSyncBusy = true;
+      if (this.cloudSubmitBtn) this.cloudSubmitBtn.disabled = true;
+      this._setCloudStatus(
+        this.cloudStatus,
+        this.cloudAuthMode === 'signup' ? 'Creating account & saving journey…' : 'Checking login & restoring journey…',
+        'loading'
+      );
+      this._syncCloudUI();
+
+      try {
+        const localSnap = this._buildJourneySnapshot();
+        const res = this.cloudAuthMode === 'signup'
+          ? await this.cloudSave.registerAccount(username, password, localSnap)
+          : await this.cloudSave.loginAccount(username, password, localSnap);
+        this.cloudSession = res.session;
+        this._applyJourneySnapshot(res.journey);
+        if (this.cloudPasswordInput) this.cloudPasswordInput.value = '';
+        triggerHaptic('bonus');
+        audio.playPop();
+        this._setCloudStatus(
+          this.cloudAccountStatus,
+          this.cloudAuthMode === 'signup' ? 'Account created & journey saved!' : 'Welcome back! Progress restored.',
+          'ok'
+        );
+      } catch (err) {
+        this._setCloudStatus(this.cloudStatus, err && err.message ? err.message : 'Could not connect.', '');
+      } finally {
+        this.cloudSyncBusy = false;
+        if (this.cloudSubmitBtn) this.cloudSubmitBtn.disabled = false;
+        this._syncCloudUI();
+      }
+    }
+
+    _scheduleCloudSync(delayMs = 2500) {
+      if (!this.cloudSave || !this.cloudSession) return;
+      if (this.cloudSyncTimer) clearTimeout(this.cloudSyncTimer);
+      this.cloudSyncTimer = setTimeout(() => {
+        this.cloudSyncTimer = null;
+        this._performCloudSync(false);
+      }, delayMs);
+    }
+
+    async _performCloudSync(manual = false) {
+      if (!this.cloudSave || !this.cloudSession || this.cloudSyncBusy) return;
+      this.cloudSyncBusy = true;
+      if (manual && this.cloudSyncNowBtn) this.cloudSyncNowBtn.disabled = true;
+      if (manual && this.cloudSyncNowLabel) this.cloudSyncNowLabel.textContent = 'SYNCING…';
+      this._syncCloudUI();
+
+      try {
+        const res = await this.cloudSave.syncAccount(this.cloudSession, this._buildJourneySnapshot());
+        if (res && res.session) {
+          this.cloudSession = res.session;
+          this._applyJourneySnapshot(res.journey);
+          if (manual) {
+            this._setCloudStatus(this.cloudAccountStatus, 'Journey synced to Google Cloud!', 'ok');
+          }
+        }
+      } catch (err) {
+        if (manual) {
+          this._setCloudStatus(this.cloudAccountStatus, err && err.message ? err.message : 'Sync failed.', '');
+        }
+      } finally {
+        this.cloudSyncBusy = false;
+        if (manual && this.cloudSyncNowBtn) this.cloudSyncNowBtn.disabled = false;
+        if (manual && this.cloudSyncNowLabel) this.cloudSyncNowLabel.textContent = 'SYNC NOW';
+        this._syncCloudUI();
+      }
     }
 
     _syncAdsRemovedUI() {
@@ -4425,6 +4807,12 @@
         this.goToMenu();
       });
 
+      this._bindCloudSaveEvents();
+      this._syncCloudUI();
+      if (this.cloudSession) {
+        this._scheduleCloudSync(1200);
+      }
+
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
           this.onAppPause();
@@ -4770,6 +5158,10 @@
     }
 
     handleBackPress() {
+      if (this.cloudSaveOverlay && !this.cloudSaveOverlay.classList.contains('hidden')) {
+        this.closeCloudSave();
+        return true;
+      }
       if (this.coinShopOverlay && !this.coinShopOverlay.classList.contains('hidden')) {
         this.closeCoinShop();
         return true;
@@ -5054,6 +5446,8 @@
       }
       this.gameOverOverlay.classList.remove('hidden');
       this._syncStartBestUI();
+      this._syncCloudUI();
+      this._scheduleCloudSync(800);
       if (this.continueUsed) {
         // Only show automatic interstitial on final end (not right before offering a Continue)
         this._maybeShowInterstitialAd();

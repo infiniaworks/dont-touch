@@ -1577,6 +1577,428 @@ body.ads-removed .web-ad-bottom {
   color: var(--ink-dark);
 }
 
+/* ---- 4-Player Versus Multiplayer UI ---- */
+.start-sub-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.versus-pill {
+  appearance: none;
+  pointer-events: auto;
+  border: 1.5px solid #ffd1df;
+  background: linear-gradient(180deg, #fff5f8 0%, #ffe3ec 100%);
+  color: #a63259;
+  font-family: var(--font-cute);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(224, 92, 130, 0.16);
+  transition: transform 0.14s ease, filter 0.15s ease;
+}
+
+.versus-pill:hover {
+  transform: translateY(-1px) scale(1.03);
+  filter: brightness(1.02);
+}
+
+.versus-pill:active {
+  transform: scale(0.96);
+}
+
+.vs-invite-banner {
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  right: 12px;
+  z-index: 42;
+  background: linear-gradient(135deg, #fff5fa 0%, #f1ecff 100%);
+  border: 2px solid #ffffff;
+  border-radius: 18px;
+  padding: 10px 12px;
+  box-shadow: 0 10px 26px rgba(96, 70, 140, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vs-invite-copy {
+  min-width: 0;
+}
+
+.vs-invite-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vs-invite-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.vs-invite-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vs-inv-accept {
+  appearance: none;
+  border: none;
+  background: linear-gradient(180deg, #6de3b5 0%, #37bc88 100%);
+  color: #ffffff;
+  font-family: var(--font-cute);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #269168;
+}
+
+.vs-inv-decline {
+  appearance: none;
+  border: 1px solid #e2d8ee;
+  background: #ffffff;
+  color: var(--ink-soft);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vs-hud {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.vs-hud-timer {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #ffd5e2;
+  color: var(--ink-dark);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 3px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(105, 81, 138, 0.14);
+}
+
+.vs-hud-timer.is-urgent {
+  background: #ffe9ef;
+  border-color: #ff6e93;
+  color: #c92c58;
+  animation: vsPulse 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes vsPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+.vs-hud-scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.vs-score-chip {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1.5px solid #ece4f7;
+  border-radius: 999px;
+  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-dark);
+  box-shadow: 0 3px 8px rgba(105, 81, 138, 0.1);
+}
+
+.vs-score-chip.is-me {
+  border-color: var(--coral);
+  background: #fff4f8;
+}
+
+.vs-score-chip.is-ko {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.vs-chip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vs-chip-score {
+  color: #e04d78;
+}
+
+.vs-respawn-toast {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  z-index: 14;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid #ffd3df;
+  border-radius: 22px;
+  padding: 12px 22px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 12px 30px rgba(105, 81, 138, 0.2);
+}
+
+.vs-respawn-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #e04d78;
+}
+
+.vs-respawn-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.versus-card {
+  width: min(352px, 95%);
+  max-height: 92%;
+  overflow-y: auto;
+  gap: 11px;
+  text-align: center;
+}
+
+.vs-view {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.vs-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.vs-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  text-align: left;
+  margin-top: 2px;
+}
+
+.vs-duration-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.vs-dur-btn {
+  appearance: none;
+  border: 1.5px solid #e4dcf2;
+  background: #f8f4fd;
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 6px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.vs-dur-btn.active {
+  background: linear-gradient(180deg, #ff96b0 0%, #ff7397 100%);
+  color: #ffffff;
+  border-color: #f06084;
+  box-shadow: 0 3px 0 #d64f72;
+}
+
+.vs-world-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.vs-world-item {
+  appearance: none;
+  border: 1.5px solid #e5dcf3;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 9px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-cute);
+  color: var(--ink-dark);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.vs-world-item:hover:not(.is-locked) {
+  border-color: var(--coral);
+  transform: translateY(-1px);
+}
+
+.vs-world-item.is-locked {
+  opacity: 0.56;
+  background: #f5f2f8;
+  cursor: not-allowed;
+}
+
+.vs-world-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.vs-world-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vs-world-badge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.vs-world-item:not(.is-locked) .vs-world-badge {
+  color: #1c7c54;
+}
+
+.vs-room-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f3ecff 0%, #fff0f5 100%);
+  border: 1.5px solid #e8dcf8;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-dark);
+}
+
+.vs-room-time {
+  background: #ffffff;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #e04d78;
+}
+
+.vs-player-list,
+.vs-ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vs-player-row,
+.vs-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #f8f4fd;
+  border: 1px solid #ece5f7;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.vs-rank-row.is-winner {
+  background: linear-gradient(135deg, #fff6d6 0%, #ffe6f0 100%);
+  border-color: #ffcf5c;
+}
+
+.vs-player-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vs-player-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.vs-invite-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vs-friends-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.vs-friend-chip {
+  appearance: none;
+  border: 1px solid #ded4f0;
+  background: #ffffff;
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.vs-friend-chip:hover {
+  border-color: var(--coral);
+  background: #fff4f7;
+}
+
+.vs-start-btn {
+  width: 100%;
+  font-size: 15.5px;
+  padding: 12px 18px;
+}
+
 /* Soft thin transparent pastel scrollbars */
 
 *::-webkit-scrollbar {
@@ -1848,6 +2270,7 @@ body.ads-removed .web-only-qr {
 .overlay-start .primary-btn,
 .overlay-start .coffee-btn,
 .overlay-start .cloud-save-pill,
+.overlay-start .versus-pill,
 .overlay-start .best-badge {
   pointer-events: auto;
 }

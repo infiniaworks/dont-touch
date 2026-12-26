@@ -839,6 +839,70 @@
       this.cloudSyncTimer = null;
       this.cloudSyncBusy = false;
 
+      // 4-Player Versus Multiplayer state & elements
+      this.versus = window.DT_Versus || null;
+      this.versusBtnStart = document.getElementById('versusBtnStart');
+      this.versusOverlay = document.getElementById('versusOverlay');
+      this.closeVersusBtn = document.getElementById('closeVersusBtn');
+      this.versusWorldView = document.getElementById('versusWorldView');
+      this.versusLobbyView = document.getElementById('versusLobbyView');
+      this.vsDurationRow = document.getElementById('vsDurationRow');
+      this.vsWorldGrid = document.getElementById('vsWorldGrid');
+      this.vsStatus = document.getElementById('vsStatus');
+      this.vsLobbyWorldLabel = document.getElementById('vsLobbyWorldLabel');
+      this.vsLobbyTimeLabel = document.getElementById('vsLobbyTimeLabel');
+      this.vsPlayerCount = document.getElementById('vsPlayerCount');
+      this.vsPlayerList = document.getElementById('vsPlayerList');
+      this.vsInviteBox = document.getElementById('vsInviteBox');
+      this.vsInviteInput = document.getElementById('vsInviteInput');
+      this.vsInviteSendBtn = document.getElementById('vsInviteSendBtn');
+      this.vsRecentFriends = document.getElementById('vsRecentFriends');
+      this.vsLobbyStatus = document.getElementById('vsLobbyStatus');
+      this.vsStartMatchBtn = document.getElementById('vsStartMatchBtn');
+      this.vsStartMatchLabel = document.getElementById('vsStartMatchLabel');
+      this.vsBackWorldsBtn = document.getElementById('vsBackWorldsBtn');
+      this.vsLeaveRoomBtn = document.getElementById('vsLeaveRoomBtn');
+      this.versusInviteBanner = document.getElementById('versusInviteBanner');
+      this.vsInviteTitle = document.getElementById('vsInviteTitle');
+      this.vsInviteSub = document.getElementById('vsInviteSub');
+      this.vsInviteAcceptBtn = document.getElementById('vsInviteAcceptBtn');
+      this.vsInviteDeclineBtn = document.getElementById('vsInviteDeclineBtn');
+      this.versusHud = document.getElementById('versusHud');
+      this.vsHudTimer = document.getElementById('vsHudTimer');
+      this.vsHudScores = document.getElementById('vsHudScores');
+      this.vsRespawnToast = document.getElementById('vsRespawnToast');
+      this.vsRespawnTitle = document.getElementById('vsRespawnTitle');
+      this.vsRespawnSub = document.getElementById('vsRespawnSub');
+      this.versusResultOverlay = document.getElementById('versusResultOverlay');
+      this.vsResultTitle = document.getElementById('vsResultTitle');
+      this.vsResultSub = document.getElementById('vsResultSub');
+      this.vsRankingList = document.getElementById('vsRankingList');
+      this.vsRematchBtn = document.getElementById('vsRematchBtn');
+      this.vsResultsHomeBtn = document.getElementById('vsResultsHomeBtn');
+
+      this.versusFriends = this._loadVersusFriends();
+      this.versusDurationSec = 60;
+      this.versusRoom = null;
+      this.versusMode = false;
+      this.versusPlayersMap = {};
+      this.versusPendingInvite = null;
+      this.versusInvitePollTimer = null;
+      this.versusLobbyPollTimer = null;
+      this.versusSyncAccum = 0;
+      this.versusSyncInFlight = false;
+      this.versusRespawnTimer = 0;
+      this.versusShieldTimer = 0;
+      this.versusKos = 0;
+      this.versusKnockVx = 0;
+      this.versusKnockVy = 0;
+      this.versusLastPushedBy = null; // { key, name, ts }
+      this.versusLastClashAt = 0;
+      this.versusSeenPushIds = new Set();
+      this.versusSeenKoIds = new Set();
+      this.versusPendingEvent = null; // { type: 'push'|'ko', id, ... }
+      this.versusPendingEventTimer = 0;
+      this.versusMatchEnded = false;
+
       this.adOverlay = document.getElementById('adOverlay');
       this.closeAdBtn = document.getElementById('closeAdBtn');
       this.closeAdLabel = document.getElementById('closeAdLabel');
@@ -3856,6 +3920,7 @@
         equippedCostume: this.equippedCostume ? { ...this.equippedCostume } : { ...DEFAULT_EQUIPPED },
         adsRemoved: Boolean(this.adsRemoved),
         nickname: this.savedNickname || '',
+        friends: Array.isArray(this.versusFriends) ? this.versusFriends.slice(0, 20) : [],
         history: Array.isArray(this.history) ? this.history.slice(0, MAX_HISTORY_ENTRIES) : [],
       };
     }
@@ -3921,6 +3986,11 @@
       if (journey.nickname && !this.savedNickname) {
         this.savedNickname = onlineBoard ? onlineBoard.sanitizeName(journey.nickname) : String(journey.nickname).slice(0, 18);
         try { localStorage.setItem(STORAGE_NICKNAME_KEY, this.savedNickname); } catch (_) {}
+      }
+
+      if (Array.isArray(journey.friends) && journey.friends.length) {
+        this.versusFriends = Array.from(new Set([...(this.versusFriends || []), ...journey.friends])).slice(0, 20);
+        this._saveVersusFriends(false);
       }
 
       if (Array.isArray(journey.history)) {
@@ -4059,6 +4129,813 @@
         if (manual && this.cloudSyncNowLabel) this.cloudSyncNowLabel.textContent = 'SYNC NOW';
         this._syncCloudUI();
       }
+    }
+
+    // ---- 4-Player Versus Multiplayer (Max 4 Players, Completed Worlds, Invites, PvP Clash, 1.5s Respawn) ----
+
+    _loadVersusFriends() {
+      try {
+        const raw = localStorage.getItem('dont_touch_vs_friends_v1');
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr.filter((u) => typeof u === 'string' && u.length >= 3).slice(0, 20) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    _saveVersusFriends(syncCloud = true) {
+      try {
+        localStorage.setItem('dont_touch_vs_friends_v1', JSON.stringify((this.versusFriends || []).slice(0, 20)));
+      } catch (_) {}
+      if (syncCloud) this._scheduleCloudSync(2000);
+    }
+
+    _rememberVersusFriend(usernameKey) {
+      const clean = this.versus ? this.versus.normalizeUser(usernameKey) : String(usernameKey || '').trim().toLowerCase();
+      if (!clean || clean.length < 3) return;
+      if (this.cloudSession && clean === this.cloudSession.usernameKey) return;
+      const list = Array.isArray(this.versusFriends) ? this.versusFriends : [];
+      this.versusFriends = [clean, ...list.filter((u) => u !== clean)].slice(0, 20);
+      this._saveVersusFriends(true);
+    }
+
+    _myOrbColorHex() {
+      const colItem = getWardrobeItem(this.equippedCostume && this.equippedCostume.color);
+      return (colItem && colItem.mid) ? colItem.mid : '#ff9dbb';
+    }
+
+    _bindVersusEvents() {
+      if (this.versusBtnStart) {
+        this.versusBtnStart.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          this.openVersus();
+        });
+      }
+      if (this.closeVersusBtn) this.closeVersusBtn.addEventListener('click', () => this.closeVersus());
+      if (this.vsDurationRow) {
+        this.vsDurationRow.querySelectorAll('.vs-dur-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            triggerHaptic('tap');
+            const sec = parseInt(btn.getAttribute('data-sec'), 10) || 60;
+            this.versusDurationSec = Math.max(60, Math.min(120, sec));
+            this.vsDurationRow.querySelectorAll('.vs-dur-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          });
+        });
+      }
+      if (this.vsInviteSendBtn) {
+        this.vsInviteSendBtn.addEventListener('click', () => this._sendVersusInvite());
+      }
+      if (this.vsInviteInput) {
+        this.vsInviteInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            this._sendVersusInvite();
+          }
+        });
+      }
+      if (this.vsStartMatchBtn) {
+        this.vsStartMatchBtn.addEventListener('click', () => this._hostStartVersusMatch());
+      }
+      if (this.vsBackWorldsBtn) {
+        this.vsBackWorldsBtn.addEventListener('click', () => this._showVersusWorldPicker());
+      }
+      if (this.vsLeaveRoomBtn) {
+        this.vsLeaveRoomBtn.addEventListener('click', () => this._leaveVersusRoom(true));
+      }
+      if (this.vsInviteAcceptBtn) {
+        this.vsInviteAcceptBtn.addEventListener('click', () => this._acceptVersusInvite());
+      }
+      if (this.vsInviteDeclineBtn) {
+        this.vsInviteDeclineBtn.addEventListener('click', () => this._declineVersusInvite());
+      }
+      if (this.vsRematchBtn) {
+        this.vsRematchBtn.addEventListener('click', () => this._rematchVersus());
+      }
+      if (this.vsResultsHomeBtn) {
+        this.vsResultsHomeBtn.addEventListener('click', () => this._exitVersusToHome());
+      }
+    }
+
+    _startVersusInvitePolling() {
+      if (this.versusInvitePollTimer) clearInterval(this.versusInvitePollTimer);
+      this.versusInvitePollTimer = setInterval(async () => {
+        if (!this.versus || !this.cloudSession || this.versusMode || this.state === 'playing') return;
+        if (this.versusRoom && this.versusRoom.status === 'playing') return;
+        try {
+          const inv = await this.versus.fetchMyInvite(this.cloudSession.usernameKey);
+          if (!inv || (this.versusRoom && this.versusRoom.roomId === inv.roomId)) {
+            if (this.versusPendingInvite && (!inv || this.versusPendingInvite.roomId === inv.roomId)) {
+              this.versusPendingInvite = null;
+              if (this.versusInviteBanner) this.versusInviteBanner.classList.add('hidden');
+            }
+            return;
+          }
+          this.versusPendingInvite = inv;
+          if (this.vsInviteTitle) this.vsInviteTitle.textContent = `⚔️ @${inv.hostName || inv.hostKey} invited you!`;
+          if (this.vsInviteSub) this.vsInviteSub.textContent = `${inv.worldName || 'Pastel Sky'} · ${inv.durationSec}s Match`;
+          if (this.versusInviteBanner) this.versusInviteBanner.classList.remove('hidden');
+        } catch (_) {}
+      }, 4500);
+    }
+
+    async _acceptVersusInvite() {
+      const inv = this.versusPendingInvite;
+      if (!inv || !this.versus || !this.cloudSession) return;
+      if (this.versusInviteBanner) this.versusInviteBanner.classList.add('hidden');
+      this.versusPendingInvite = null;
+      triggerHaptic('bonus');
+      audio.playPop();
+      try {
+        await this.versus.respondInvite(this.cloudSession.usernameKey, inv, 'accepted');
+        const room = await this.versus.joinRoom({
+          roomId: inv.roomId,
+          myKey: this.cloudSession.usernameKey,
+          myName: this.cloudSession.displayName,
+          colorHex: this._myOrbColorHex(),
+        });
+        this.versusRoom = room;
+        this._rememberVersusFriend(inv.hostKey);
+        if (this.versusOverlay) this.versusOverlay.classList.remove('hidden');
+        this._showVersusLobby();
+        this._startVersusLobbyPolling();
+      } catch (err) {
+        if (this.versusOverlay) this.versusOverlay.classList.remove('hidden');
+        this._showVersusWorldPicker();
+        this._setCloudStatus(this.vsStatus, err && err.message ? err.message : 'Could not join room.', '');
+      }
+    }
+
+    async _declineVersusInvite() {
+      const inv = this.versusPendingInvite;
+      this.versusPendingInvite = null;
+      if (this.versusInviteBanner) this.versusInviteBanner.classList.add('hidden');
+      if (inv && this.versus && this.cloudSession) {
+        await this.versus.respondInvite(this.cloudSession.usernameKey, inv, 'declined');
+      }
+    }
+
+    openVersus() {
+      if (!this.cloudSession) {
+        this.openCloudSave();
+        this._setCloudStatus(this.cloudStatus, 'Create a quick username first to play Versus!', 'loading');
+        return;
+      }
+      if (!this.versusOverlay) return;
+      this._setCloudStatus(this.vsStatus, '', '');
+      this._setCloudStatus(this.vsLobbyStatus, '', '');
+      if (this.versusRoom && this.versusRoom.status === 'lobby') {
+        this._showVersusLobby();
+        this._startVersusLobbyPolling();
+      } else {
+        this._showVersusWorldPicker();
+      }
+      this.versusOverlay.classList.remove('hidden');
+    }
+
+    closeVersus() {
+      if (this.versusOverlay) this.versusOverlay.classList.add('hidden');
+      if (this.versusLobbyPollTimer && !this.versusMode) {
+        clearInterval(this.versusLobbyPollTimer);
+        this.versusLobbyPollTimer = null;
+      }
+    }
+
+    _showVersusWorldPicker() {
+      if (this.versusWorldView) this.versusWorldView.classList.remove('hidden');
+      if (this.versusLobbyView) this.versusLobbyView.classList.add('hidden');
+      if (this.versusLobbyPollTimer) {
+        clearInterval(this.versusLobbyPollTimer);
+        this.versusLobbyPollTimer = null;
+      }
+      if (!this.vsWorldGrid) return;
+      const list = Array.isArray(WORLDS) ? WORLDS : [getWorldByIndex(0)];
+      this.vsWorldGrid.innerHTML = '';
+      list.forEach((w) => {
+        const done = this._isWorldCompleted(w);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `vs-world-item${done ? '' : ' is-locked'}`;
+        btn.innerHTML = `
+          <span class="vs-world-icon">${w.icon || '☁️'}</span>
+          <span class="vs-world-name">${this._escapeHtml(w.shortName || w.name)}</span>
+          <span class="vs-world-badge">${done ? '✓ Completed · Host' : `🔒 Beat Lv. ${w.maxLevel}`}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (!done) {
+            triggerHaptic('tap');
+            this._setCloudStatus(this.vsStatus, `Finish ${w.name} (Lv. ${w.maxLevel}) first, or join a friend's invite!`, '');
+            return;
+          }
+          this._hostCreateVersusRoom(w);
+        });
+        this.vsWorldGrid.appendChild(btn);
+      });
+    }
+
+    async _hostCreateVersusRoom(world) {
+      if (!this.versus || !this.cloudSession) return;
+      triggerHaptic('tap');
+      audio.playPop();
+      this._setCloudStatus(this.vsStatus, `Creating ${world.name} room…`, 'loading');
+      try {
+        const room = await this.versus.createRoom({
+          hostKey: this.cloudSession.usernameKey,
+          hostName: this.cloudSession.displayName,
+          world,
+          durationSec: this.versusDurationSec || 60,
+          colorHex: this._myOrbColorHex(),
+        });
+        this.versusRoom = room;
+        this._setCloudStatus(this.vsStatus, '', '');
+        this._showVersusLobby();
+        this._startVersusLobbyPolling();
+      } catch (err) {
+        this._setCloudStatus(this.vsStatus, err && err.message ? err.message : 'Could not create room.', '');
+      }
+    }
+
+    _showVersusLobby() {
+      if (this.versusWorldView) this.versusWorldView.classList.add('hidden');
+      if (this.versusLobbyView) this.versusLobbyView.classList.remove('hidden');
+      this._renderVersusLobby();
+    }
+
+    _renderVersusLobby() {
+      const r = this.versusRoom;
+      if (!r) return;
+      const w = getWorldByIndex(r.worldIndex);
+      const isHost = this.cloudSession && r.hostKey === this.cloudSession.usernameKey;
+      if (this.vsLobbyWorldLabel) this.vsLobbyWorldLabel.textContent = `${w.icon || '☁️'} ${r.worldName}`;
+      if (this.vsLobbyTimeLabel) this.vsLobbyTimeLabel.textContent = r.durationSec === 120 ? '2 min' : `${r.durationSec}s`;
+      if (this.vsPlayerCount) this.vsPlayerCount.textContent = String((r.memberKeys || []).length);
+
+      if (this.vsPlayerList) {
+        const rows = [];
+        (r.memberKeys || []).forEach((k) => {
+          const name = (r.memberNames && r.memberNames[k]) || k;
+          const crown = k === r.hostKey ? '👑 ' : '';
+          rows.push(`
+            <div class="vs-player-row">
+              <span class="vs-player-left"><span class="vs-chip-dot" style="background:${k === (this.cloudSession && this.cloudSession.usernameKey) ? this._myOrbColorHex() : '#8cd0ff'}"></span>${crown}@${this._escapeHtml(name)}</span>
+              <span class="vs-player-tag" style="color:#1c7c54;">Joined</span>
+            </div>
+          `);
+        });
+        (r.invitedKeys || []).forEach((k) => {
+          rows.push(`
+            <div class="vs-player-row" style="opacity:0.7;">
+              <span class="vs-player-left"><span class="vs-chip-dot" style="background:#d6cce6"></span>@${this._escapeHtml(k)}</span>
+              <span class="vs-player-tag">Invited…</span>
+            </div>
+          `);
+        });
+        this.vsPlayerList.innerHTML = rows.join('');
+      }
+
+      if (this.vsInviteBox) this.vsInviteBox.classList.toggle('hidden', !isHost);
+      if (this.vsBackWorldsBtn) this.vsBackWorldsBtn.classList.toggle('hidden', !isHost);
+      if (this.vsStartMatchBtn) {
+        this.vsStartMatchBtn.disabled = !isHost;
+        if (this.vsStartMatchLabel) {
+          this.vsStartMatchLabel.textContent = isHost ? 'START MATCH' : 'WAITING FOR HOST…';
+        }
+      }
+
+      if (this.vsRecentFriends && isHost) {
+        const friends = (this.versusFriends || []).filter((k) => !(r.memberKeys || []).includes(k));
+        this.vsRecentFriends.innerHTML = '';
+        friends.slice(0, 8).forEach((k) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'vs-friend-chip';
+          chip.textContent = `+ @${k}`;
+          chip.addEventListener('click', () => this._sendVersusInvite(k));
+          this.vsRecentFriends.appendChild(chip);
+        });
+      }
+    }
+
+    async _sendVersusInvite(prefillUser) {
+      if (!this.versus || !this.versusRoom || !this.cloudSession) return;
+      const raw = typeof prefillUser === 'string' ? prefillUser : (this.vsInviteInput ? this.vsInviteInput.value : '');
+      const targetKey = this.versus.normalizeUser(raw);
+      if (targetKey.length < 3) {
+        this._setCloudStatus(this.vsLobbyStatus, 'Enter a friend username (3+ chars).', '');
+        return;
+      }
+      if (targetKey === this.cloudSession.usernameKey) {
+        this._setCloudStatus(this.vsLobbyStatus, 'You are already in the room!', '');
+        return;
+      }
+      if ((this.versusRoom.memberKeys || []).length >= 4) {
+        this._setCloudStatus(this.vsLobbyStatus, 'Room is full (max 4 players).', '');
+        return;
+      }
+      this._setCloudStatus(this.vsLobbyStatus, `Inviting @${targetKey}…`, 'loading');
+      try {
+        const found = await this.versus.userExists(targetKey);
+        if (!found) {
+          this._setCloudStatus(this.vsLobbyStatus, `@${targetKey} hasn't created a Cloud Save yet.`, '');
+          return;
+        }
+        await this.versus.sendInvite({ targetKey, room: this.versusRoom });
+        if (!this.versusRoom.invitedKeys.includes(targetKey)) {
+          this.versusRoom.invitedKeys.push(targetKey);
+        }
+        this.versusRoom = await this.versus.writeRoom(this.versusRoom);
+        this._rememberVersusFriend(targetKey);
+        if (this.vsInviteInput) this.vsInviteInput.value = '';
+        this._setCloudStatus(this.vsLobbyStatus, `Invited @${found.displayName}! Waiting to join…`, 'ok');
+        this._renderVersusLobby();
+      } catch (err) {
+        this._setCloudStatus(this.vsLobbyStatus, err && err.message ? err.message : 'Invite failed.', '');
+      }
+    }
+
+    _startVersusLobbyPolling() {
+      if (this.versusLobbyPollTimer) clearInterval(this.versusLobbyPollTimer);
+      this.versusLobbyPollTimer = setInterval(async () => {
+        if (!this.versus || !this.versusRoom || this.versusMode) return;
+        try {
+          const fresh = await this.versus.fetchRoom(this.versusRoom.roomId);
+          if (!fresh) return;
+          this.versusRoom = fresh;
+          this._renderVersusLobby();
+          if (fresh.status === 'playing' && !this.versusMode) {
+            this._beginVersusMatch(fresh);
+          }
+        } catch (_) {}
+      }, 1500);
+    }
+
+    async _hostStartVersusMatch() {
+      if (!this.versus || !this.versusRoom || !this.cloudSession) return;
+      if (this.versusRoom.hostKey !== this.cloudSession.usernameKey) return;
+      const now = Date.now();
+      this.versusRoom.status = 'playing';
+      this.versusRoom.startedAtMs = now;
+      this.versusRoom.endsAtMs = now + (this.versusRoom.durationSec * 1000);
+      try {
+        this.versusRoom = await this.versus.writeRoom(this.versusRoom);
+        this._beginVersusMatch(this.versusRoom);
+      } catch (err) {
+        this._setCloudStatus(this.vsLobbyStatus, err && err.message ? err.message : 'Could not start match.', '');
+      }
+    }
+
+    async _leaveVersusRoom(backToHome) {
+      const r = this.versusRoom;
+      this.versusRoom = null;
+      if (this.versusLobbyPollTimer) {
+        clearInterval(this.versusLobbyPollTimer);
+        this.versusLobbyPollTimer = null;
+      }
+      if (r && this.versus && this.cloudSession) {
+        await this.versus.leaveRoom(r.roomId, this.cloudSession.usernameKey);
+      }
+      if (backToHome) this.closeVersus();
+    }
+
+    _beginVersusMatch(room) {
+      if (this.versusLobbyPollTimer) {
+        clearInterval(this.versusLobbyPollTimer);
+        this.versusLobbyPollTimer = null;
+      }
+      if (this.versusOverlay) this.versusOverlay.classList.add('hidden');
+      if (this.versusResultOverlay) this.versusResultOverlay.classList.add('hidden');
+      if (this.versusInviteBanner) this.versusInviteBanner.classList.add('hidden');
+
+      this.versusRoom = room;
+      this.versusMode = true;
+      this.versusMatchEnded = false;
+      this.versusPlayersMap = {};
+      this.versusRespawnTimer = 0;
+      this.versusShieldTimer = 1.2;
+      this.versusKos = 0;
+      this.versusKnockVx = 0;
+      this.versusKnockVy = 0;
+      this.versusLastPushedBy = null;
+      this.versusPendingEvent = null;
+      this.versusPendingEventTimer = 0;
+      this.versusSeenPushIds = new Set();
+      this.versusSeenKoIds = new Set();
+      this.versusSyncAccum = 0;
+
+      // Switch visual arena world to match the hosted map (even if invited player hasn't unlocked it yet!)
+      const w = getWorldByIndex(room.worldIndex);
+      this.activeWorld = w;
+      this.worldIndex = w.index;
+      this._applyLevelEnvironment(0);
+
+      this.startGame();
+      this.hud.classList.add('hidden');
+      if (this.versusHud) this.versusHud.classList.remove('hidden');
+      if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');
+      this._renderVersusHud();
+      audio.playStart();
+    }
+
+    _stopVersusModeUI() {
+      this.versusMode = false;
+      this.versusMatchEnded = false;
+      this.versusRespawnTimer = 0;
+      this.versusShieldTimer = 0;
+      if (this.versusHud) this.versusHud.classList.add('hidden');
+      if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');
+      if (this.versusResultOverlay) this.versusResultOverlay.classList.add('hidden');
+    }
+
+    _triggerVersusKo(hitOb) {
+      if (this.versusRespawnTimer > 0 || this.versusShieldTimer > 0) return;
+      this.versusRespawnTimer = 1.5;
+      this.shakeMag = 10;
+      this.versusKnockVx = 0;
+      this.versusKnockVy = 0;
+      triggerHaptic('hit');
+      audio.playGameOver();
+
+      this.orbExplosion = {
+        x: this.orb.x,
+        y: this.orb.y,
+        elapsed: 0,
+        duration: 0.72,
+        shards: Array.from({ length: 12 }, (_, i) => {
+          const a = (i / 12) * Math.PI * 2;
+          const spd = 110 + Math.random() * 140;
+          return {
+            x: this.orb.x,
+            y: this.orb.y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd - 40,
+            r: 5 + Math.random() * 5.5,
+            color: i % 3 === 0 ? '#ff6f96' : i % 3 === 1 ? '#ffa6c2' : '#ffe3ed',
+          };
+        }),
+      };
+
+      if (hitOb) hitOb.expr = 'caught';
+
+      // Credit +10 KO bonus to the rival who pushed us within the last 2.4s!
+      const pusher = this.versusLastPushedBy;
+      this.versusLastPushedBy = null;
+      if (pusher && Date.now() - pusher.ts <= 2400 && pusher.key !== (this.cloudSession && this.cloudSession.usernameKey)) {
+        this.versusPendingEvent = {
+          type: 'ko',
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          toKey: pusher.key,
+          byName: this.cloudSession ? this.cloudSession.displayName : 'Rival',
+        };
+        this.versusPendingEventTimer = 1.4;
+        if (this.vsRespawnTitle) this.vsRespawnTitle.textContent = `KO'D BY @${pusher.name}!`;
+      } else if (this.vsRespawnTitle) {
+        this.vsRespawnTitle.textContent = 'BONKED!';
+      }
+
+      if (this.vsRespawnToast) this.vsRespawnToast.classList.remove('hidden');
+      if (this.vsRespawnSub) this.vsRespawnSub.textContent = 'Respawning in 1.5s…';
+      this.pointerActive = false;
+      this.pointerId = null;
+      this.dragStartPtr = null;
+      this.dragStartOrb = null;
+    }
+
+    _updateVersusPlaying(dt) {
+      if (!this.versusRoom) return;
+      const now = Date.now();
+      const leftMs = Math.max(0, (this.versusRoom.endsAtMs || (now + 60000)) - now);
+      if (leftMs <= 0) {
+        this._finishVersusMatch();
+        return;
+      }
+
+      if (this.versusPendingEventTimer > 0) {
+        this.versusPendingEventTimer -= dt;
+        if (this.versusPendingEventTimer <= 0) this.versusPendingEvent = null;
+      }
+
+      if (this.versusRespawnTimer > 0) {
+        this.versusRespawnTimer = Math.max(0, this.versusRespawnTimer - dt);
+        if (this.vsRespawnSub) {
+          this.vsRespawnSub.textContent = `Respawning in ${this.versusRespawnTimer.toFixed(1)}s…`;
+        }
+        if (this.versusRespawnTimer <= 0) {
+          // Respawn safely with 1.4s shield!
+          this.orb.x = LOGICAL_W * 0.5;
+          this.orb.y = this.logicalH - 135;
+          this.orb.targetX = this.orb.x;
+          this.orb.targetY = this.orb.y;
+          this.orb.trail = [];
+          this.versusShieldTimer = 1.4;
+          if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');
+          this.novaRings.push({ x: this.orb.x, y: this.orb.y, r: 12, maxR: 88, life: 0.38, maxLife: 0.38, color: '#7cc4fa' });
+        }
+      } else {
+        if (this.versusShieldTimer > 0) this.versusShieldTimer = Math.max(0, this.versusShieldTimer - dt);
+
+        // Apply knockback impulse from rival clash!
+        if (Math.abs(this.versusKnockVx) > 2 || Math.abs(this.versusKnockVy) > 2) {
+          const nextX = this.orb.x + this.versusKnockVx * dt;
+          const nextY = this.orb.y + this.versusKnockVy * dt;
+          const minX = WALL_PAD + ORB_RADIUS;
+          const maxX = LOGICAL_W - WALL_PAD - ORB_RADIUS;
+          const minY = 96 + ORB_RADIUS;
+          const maxY = Math.max(minY + 40, this.logicalH - 28 - ORB_RADIUS);
+
+          // Hard wall slam after rival push => KO!
+          if ((nextX <= minX || nextX >= maxX) && Math.abs(this.versusKnockVx) > 135 && this.versusLastPushedBy && Date.now() - this.versusLastPushedBy.ts <= 1800) {
+            this.orb.x = clamp(nextX, minX, maxX);
+            this.orb.y = clamp(nextY, minY, maxY);
+            this._triggerVersusKo(null);
+            return;
+          }
+          this.orb.x = clamp(nextX, minX, maxX);
+          this.orb.y = clamp(nextY, minY, maxY);
+          this.orb.targetX = this.orb.x;
+          this.orb.targetY = this.orb.y;
+          const decay = Math.exp(-5.4 * dt);
+          this.versusKnockVx *= decay;
+          this.versusKnockVy *= decay;
+        }
+
+        // PvP Clash check against live rival orbs!
+        const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
+        if (now - this.versusLastClashAt > 360) {
+          Object.values(this.versusPlayersMap).forEach((rv) => {
+            if (!rv || rv.usernameKey === myKey || rv.respawnMs > 0) return;
+            const dx = this.orb.x - rv.x;
+            const dy = this.orb.y - rv.y;
+            const dist = Math.hypot(dx, dy);
+            const hitDist = ORB_RADIUS * 2 + 6;
+            if (dist > 0.1 && dist < hitDist) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              this.versusLastClashAt = now;
+              this.versusKnockVx += nx * 240;
+              this.versusKnockVy += ny * 180;
+              this.versusLastPushedBy = { key: rv.usernameKey, name: rv.displayName, ts: now };
+              this.shakeMag = 7;
+              audio.playPop();
+              triggerHaptic('bonus');
+              this.novaRings.push({ x: (this.orb.x + rv.x) / 2, y: (this.orb.y + rv.y) / 2, r: 8, maxR: 58, life: 0.28, maxLife: 0.28, color: '#ffcf5c' });
+              this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'BONK!', life: 0.65, maxLife: 0.65, color: '#e04d78' });
+              this.versusPendingEvent = {
+                type: 'push',
+                id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
+                toKey: rv.usernameKey,
+                dvx: -nx * 360,
+                dvy: -ny * 220,
+                byKey: myKey,
+                byName: this.cloudSession ? this.cloudSession.displayName : 'Rival',
+              };
+              this.versusPendingEventTimer = 0.9;
+            }
+          });
+        }
+      }
+
+      // Throttled Firestore live sync (~220ms)
+      this.versusSyncAccum += dt;
+      if (this.versusSyncAccum >= 0.22 && !this.versusSyncInFlight) {
+        this.versusSyncAccum = 0;
+        this._tickVersusNetwork();
+      }
+
+      this._renderVersusHud();
+    }
+
+    async _tickVersusNetwork() {
+      if (!this.versus || !this.versusRoom || !this.cloudSession) return;
+      this.versusSyncInFlight = true;
+      const myKey = this.cloudSession.usernameKey;
+      try {
+        await this.versus.writePlayerState({
+          roomId: this.versusRoom.roomId,
+          usernameKey: myKey,
+          displayName: this.cloudSession.displayName,
+          colorHex: this._myOrbColorHex(),
+          x: this.orb.x,
+          y: this.orb.y,
+          vx: this.versusKnockVx,
+          vy: this.versusKnockVy,
+          score: this.totalScore,
+          kos: this.versusKos,
+          respawnMs: Math.round(this.versusRespawnTimer * 1000),
+          shieldMs: Math.round(this.versusShieldTimer * 1000),
+          pushEvent: this.versusPendingEvent,
+        });
+
+        const players = await this.versus.fetchPlayers(this.versusRoom.roomId, this.versusRoom.memberKeys);
+        const nextMap = {};
+        players.forEach((p) => {
+          nextMap[p.usernameKey] = p;
+          if (p.usernameKey === myKey) return;
+          const ev = p.pushEvent;
+          if (!ev || !ev.id || ev.toKey !== myKey) return;
+          if (ev.type === 'push' && !this.versusSeenPushIds.has(ev.id)) {
+            this.versusSeenPushIds.add(ev.id);
+            if (this.versusRespawnTimer <= 0 && this.versusShieldTimer <= 0) {
+              this.versusKnockVx += Number(ev.dvx) || 0;
+              this.versusKnockVy += Number(ev.dvy) || 0;
+              this.versusLastPushedBy = { key: ev.byKey || p.usernameKey, name: ev.byName || p.displayName, ts: Date.now() };
+              this.shakeMag = 7;
+              this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'PUSHED!', life: 0.7, maxLife: 0.7, color: '#e04d78' });
+            }
+          } else if (ev.type === 'ko' && !this.versusSeenKoIds.has(ev.id)) {
+            this.versusSeenKoIds.add(ev.id);
+            this.versusKos += 1;
+            this.bonusScore += 10;
+            this.totalScore = this.timeScore + this.bonusScore;
+            audio.playPowerUp();
+            triggerHaptic('bonus');
+            this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 46, text: `KO @${ev.byName}! +10`, life: 1.1, maxLife: 1.1, color: '#ff9c2a' });
+          }
+        });
+        this.versusPlayersMap = nextMap;
+      } catch (_) {}
+      finally {
+        this.versusSyncInFlight = false;
+      }
+    }
+
+    _renderVersusHud() {
+      if (!this.versusRoom) return;
+      const leftSec = Math.max(0, Math.ceil(((this.versusRoom.endsAtMs || Date.now()) - Date.now()) / 1000));
+      const mm = Math.floor(leftSec / 60);
+      const ss = String(leftSec % 60).padStart(2, '0');
+      if (this.vsHudTimer) {
+        this.vsHudTimer.textContent = `${mm}:${ss}`;
+        this.vsHudTimer.classList.toggle('is-urgent', leftSec <= 10);
+      }
+      if (!this.vsHudScores) return;
+      const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
+      const list = (this.versusRoom.memberKeys || []).map((k) => {
+        if (k === myKey) {
+          return {
+            key: k,
+            name: this.cloudSession.displayName,
+            color: this._myOrbColorHex(),
+            score: this.totalScore,
+            ko: this.versusRespawnTimer > 0,
+            isMe: true,
+          };
+        }
+        const rv = this.versusPlayersMap[k];
+        return {
+          key: k,
+          name: (rv && rv.displayName) || (this.versusRoom.memberNames && this.versusRoom.memberNames[k]) || k,
+          color: (rv && rv.colorHex) || '#8cd0ff',
+          score: (rv && rv.score) || 0,
+          ko: Boolean(rv && rv.respawnMs > 0),
+          isMe: false,
+        };
+      }).sort((a, b) => b.score - a.score);
+
+      this.vsHudScores.innerHTML = list.map((p) => `
+        <div class="vs-score-chip${p.isMe ? ' is-me' : ''}${p.ko ? ' is-ko' : ''}">
+          <span class="vs-chip-dot" style="background:${p.color}"></span>
+          <span>${this._escapeHtml(p.name)}</span>
+          <span class="vs-chip-score">${p.ko ? 'KO' : p.score}</span>
+        </div>
+      `).join('');
+    }
+
+    _renderVersusRivals(ctx) {
+      const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
+      Object.values(this.versusPlayersMap).forEach((rv) => {
+        if (!rv || rv.usernameKey === myKey) return;
+        ctx.save();
+        ctx.translate(rv.x, rv.y);
+        const isKo = rv.respawnMs > 0;
+        if (isKo) ctx.globalAlpha = 0.28;
+
+        // Soft glowing rival aura
+        const grad = ctx.createRadialGradient(-ORB_RADIUS * 0.3, -ORB_RADIUS * 0.35, 3, 0, 0, ORB_RADIUS);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.55, rv.colorHex || '#8cd0ff');
+        grad.addColorStop(1, rv.colorHex || '#5fa8f0');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, ORB_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Cute rival eyes
+        ctx.fillStyle = '#332445';
+        ctx.beginPath();
+        ctx.arc(-6, -2, 2.5, 0, Math.PI * 2);
+        ctx.arc(6, -2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (rv.shieldMs > 0) {
+          ctx.strokeStyle = 'rgba(124, 196, 250, 0.85)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, ORB_RADIUS + 7, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Crisp username pill above rival orb
+        ctx.globalAlpha = 0.94;
+        const label = `@${rv.displayName}`;
+        ctx.font = '700 11px Fredoka, sans-serif';
+        const tw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(-(tw + 12) / 2, -ORB_RADIUS - 26, tw + 12, 18, 9);
+        ctx.fill();
+        ctx.fillStyle = '#493b5c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 0, -ORB_RADIUS - 17);
+        ctx.restore();
+      });
+    }
+
+    async _finishVersusMatch() {
+      if (this.versusMatchEnded) return;
+      this.versusMatchEnded = true;
+      this.state = 'gameover';
+      if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');
+      if (this.versusHud) this.versusHud.classList.add('hidden');
+      audio.playNewBest();
+
+      const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
+      // Push final score once
+      if (this.versus && this.versusRoom && this.cloudSession) {
+        try {
+          await this.versus.writePlayerState({
+            roomId: this.versusRoom.roomId,
+            usernameKey: myKey,
+            displayName: this.cloudSession.displayName,
+            colorHex: this._myOrbColorHex(),
+            x: this.orb.x,
+            y: this.orb.y,
+            vx: 0,
+            vy: 0,
+            score: this.totalScore,
+            kos: this.versusKos,
+            respawnMs: 0,
+            shieldMs: 0,
+            pushEvent: null,
+          });
+          const latest = await this.versus.fetchPlayers(this.versusRoom.roomId, this.versusRoom.memberKeys);
+          latest.forEach((p) => { this.versusPlayersMap[p.usernameKey] = p; });
+        } catch (_) {}
+      }
+
+      const standings = (this.versusRoom ? this.versusRoom.memberKeys : [myKey]).map((k) => {
+        if (k === myKey) {
+          return { key: k, name: this.cloudSession ? this.cloudSession.displayName : 'You', color: this._myOrbColorHex(), score: this.totalScore, kos: this.versusKos };
+        }
+        const rv = this.versusPlayersMap[k];
+        return {
+          key: k,
+          name: (rv && rv.displayName) || (this.versusRoom && this.versusRoom.memberNames && this.versusRoom.memberNames[k]) || k,
+          color: (rv && rv.colorHex) || '#8cd0ff',
+          score: (rv && rv.score) || 0,
+          kos: (rv && rv.kos) || 0,
+        };
+      }).sort((a, b) => b.score - a.score || b.kos - a.kos);
+
+      const winner = standings[0];
+      if (this.vsResultTitle) this.vsResultTitle.textContent = `👑 @${winner.name} Wins!`;
+      if (this.vsResultSub) this.vsResultSub.textContent = `${this.versusRoom ? this.versusRoom.worldName : 'Match'} · Final Standings`;
+      if (this.vsRankingList) {
+        const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+        this.vsRankingList.innerHTML = standings.map((p, i) => `
+          <div class="vs-rank-row${i === 0 ? ' is-winner' : ''}">
+            <span class="vs-player-left"><span>${medals[i] || (i + 1)}</span><span class="vs-chip-dot" style="background:${p.color}"></span>@${this._escapeHtml(p.name)}</span>
+            <span>${p.score} pts · ${p.kos} KO</span>
+          </div>
+        `).join('');
+      }
+      if (this.versusResultOverlay) this.versusResultOverlay.classList.remove('hidden');
+      if (this.versus && this.versusRoom && this.cloudSession && this.versusRoom.hostKey === myKey) {
+        this.versusRoom.status = 'lobby';
+        this.versusRoom.startedAtMs = 0;
+        this.versusRoom.endsAtMs = 0;
+        this.versus.writeRoom(this.versusRoom).catch(() => {});
+      }
+    }
+
+    _rematchVersus() {
+      if (this.versusResultOverlay) this.versusResultOverlay.classList.add('hidden');
+      this.versusMode = false;
+      this.versusMatchEnded = false;
+      if (this.versusRoom) {
+        this.openVersus();
+      } else {
+        this.goToMenu();
+      }
+    }
+
+    _exitVersusToHome() {
+      this._stopVersusModeUI();
+      this._leaveVersusRoom(false);
+      this.goToMenu();
     }
 
     _syncAdsRemovedUI() {
@@ -4865,10 +5742,12 @@
       });
 
       this._bindCloudSaveEvents();
+      this._bindVersusEvents();
       this._syncCloudUI();
       if (this.cloudSession) {
         this._scheduleCloudSync(1200);
       }
+      this._startVersusInvitePolling();
 
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
@@ -5174,6 +6053,9 @@
 
     goToMenu() {
       this.state = 'start';
+      if (this.versusMode) {
+        this._stopVersusModeUI();
+      }
       this.pointerActive = false;
       this.pointerId = null;
       this.activePower = null;
@@ -5215,6 +6097,14 @@
     }
 
     handleBackPress() {
+      if (this.versusResultOverlay && !this.versusResultOverlay.classList.contains('hidden')) {
+        this._exitVersusToHome();
+        return true;
+      }
+      if (this.versusOverlay && !this.versusOverlay.classList.contains('hidden')) {
+        this.closeVersus();
+        return true;
+      }
       if (this.cloudSaveOverlay && !this.cloudSaveOverlay.classList.contains('hidden')) {
         this.closeCloudSave();
         return true;
@@ -5405,6 +6295,10 @@
 
     _triggerCollision(hitOb) {
       if (this.state !== 'playing') return;
+      if (this.versusMode) {
+        this._triggerVersusKo(hitOb);
+        return;
+      }
       this.state = 'hit';
       this.hitTimer = HIT_PAUSE_DURATION;
       this.orb.shocked = true;
@@ -5694,6 +6588,10 @@
       }
 
       // ---- PLAYING STATE ----
+      if (this.versusMode) {
+        this._updateVersusPlaying(dt);
+        if (this.versusMatchEnded) return;
+      }
       this.elapsed += dt;
 
       // Difficulty stage check
@@ -5703,9 +6601,9 @@
         this._showStageToast(currentStage);
       }
 
-      // Survival score: +1 every second survived
+      // Survival score: +1 every second survived (paused during 1.5s KO respawn)
       const newTimeScore = Math.floor(this.elapsed);
-      if (newTimeScore > this.timeScore) {
+      if (newTimeScore > this.timeScore && (!this.versusMode || this.versusRespawnTimer <= 0)) {
         this.timeScore = newTimeScore;
         this.totalScore = this.timeScore + this.bonusScore;
         this._updateScoreUI(this.totalScore, false);
@@ -6044,6 +6942,9 @@
           : this.orb.hitRadius;
 
         if (dist < effectiveHitR) {
+          if (this.versusMode && (this.versusRespawnTimer > 0 || this.versusShieldTimer > 0)) {
+            continue;
+          }
           if (isSmasher) {
             this._smashObstacle(ob, i, this.activePower.type);
             continue;
@@ -6739,7 +7640,12 @@
       if (this.state === 'playing' && this.activePower) {
         this._renderAllPowerEffects(ctx, routeMode === 'horizontal');
       }
-      this._renderOrb(ctx);
+      if (this.versusMode) {
+        this._renderVersusRivals(ctx);
+      }
+      if (!this.versusMode || this.versusRespawnTimer <= 0) {
+        this._renderOrb(ctx);
+      }
       this._renderOrbExplosion(ctx);
       this._renderPetExtras(ctx);
 

@@ -350,6 +350,11 @@
       ? Math.max(Number(l.coins) || 0, Number(c.coins) || 0)
       : Math.max(0, Math.floor(Number(l.coins) ?? Number(c.coins) ?? 50));
 
+    const friends = Array.from(new Set([
+      ...(Array.isArray(l.friends) ? l.friends : []),
+      ...(Array.isArray(c.friends) ? c.friends : []),
+    ])).filter((u) => typeof u === 'string' && u.length >= 3).slice(0, 20);
+
     return {
       bestScore: Math.max(Number(l.bestScore) || 0, Number(c.bestScore) || 0),
       checkpointLevel,
@@ -367,6 +372,7 @@
         : (l.equippedCostume ? { ...l.equippedCostume } : (c.equippedCostume ? { ...c.equippedCostume } : null)),
       adsRemoved: Boolean(l.adsRemoved || c.adsRemoved),
       nickname: (opts.preferCloud ? (c.nickname || l.nickname) : (l.nickname || c.nickname)) || '',
+      friends,
       history: history.slice(0, 30),
     };
   }

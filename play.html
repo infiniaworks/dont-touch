@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.5.1" />
+  <link rel="stylesheet" href="styles.css?v=2.6.0" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -83,6 +83,30 @@
       <!-- Transient cute stage-up toast -->
       <div class="stage-toast" id="stageToast" aria-hidden="true">Normal!</div>
 
+      <!-- Live Incoming Versus Invitation Banner -->
+      <div class="vs-invite-banner hidden" id="versusInviteBanner" role="alert">
+        <div class="vs-invite-copy">
+          <div class="vs-invite-title" id="vsInviteTitle">⚔️ @friend invited you!</div>
+          <div class="vs-invite-sub" id="vsInviteSub">Pastel Sky · 60s Match</div>
+        </div>
+        <div class="vs-invite-btns">
+          <button type="button" class="vs-inv-accept" id="vsInviteAcceptBtn">Join</button>
+          <button type="button" class="vs-inv-decline" id="vsInviteDeclineBtn">✕</button>
+        </div>
+      </div>
+
+      <!-- In-Game Versus Scoreboard & Match Countdown Strip -->
+      <div class="vs-hud hidden" id="versusHud" aria-live="polite">
+        <div class="vs-hud-timer" id="vsHudTimer">1:00</div>
+        <div class="vs-hud-scores" id="vsHudScores"></div>
+      </div>
+
+      <!-- In-Game 1.5s KO Respawn Badge -->
+      <div class="vs-respawn-toast hidden" id="vsRespawnToast" aria-hidden="true">
+        <div class="vs-respawn-title" id="vsRespawnTitle">BONKED!</div>
+        <div class="vs-respawn-sub" id="vsRespawnSub">Respawning in 1.5s…</div>
+      </div>
+
       <!-- Subtle drag tutorial hint -->
       <div class="drag-hint hidden" id="dragHint" aria-hidden="true">
         <span class="hint-arrow">←</span>
@@ -152,13 +176,19 @@
             <span id="coffeeLabelStart">Buy Coffee · Remove Ads</span>
           </button>
 
-          <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
-            <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
-            <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
-            </svg>
-            <span id="cloudLabelStart">Save Progress</span>
-          </button>
+          <div class="start-sub-row">
+            <button class="versus-pill" id="versusBtnStart" type="button" title="Compete with up to 4 friends!">
+              <span aria-hidden="true">⚔️</span>
+              <span>Versus</span>
+            </button>
+            <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
+              <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
+              <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
+              </svg>
+              <span id="cloudLabelStart">Save Progress</span>
+            </button>
+          </div>
 
           <p class="start-tip">Touch &amp; drag anywhere to move</p>
         </div>
@@ -585,6 +615,79 @@
           </div>
         </div>
       </section>
+      <!-- Versus Multiplayer Overlay (Choose Completed World -> Time Limit -> Invite up to 4 Players) -->
+      <section class="overlay overlay-pause hidden" id="versusOverlay" aria-label="Versus Multiplayer">
+        <div class="result-card versus-card">
+          <div class="board-header">
+            <div class="gameover-title" style="font-size:24px;">⚔️ Versus</div>
+            <button class="icon-btn close-mini" id="closeVersusBtn" type="button" aria-label="Close versus">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Step 1: Select Completed World + Match Time Limit -->
+          <div id="versusWorldView" class="vs-view">
+            <p class="vs-desc">Pick a world you've <strong>completed</strong> to host a 2–4 player match! Friends can join even if they haven't unlocked it yet.</p>
+            <div class="vs-section-label">Match Time Limit</div>
+            <div class="vs-duration-row" id="vsDurationRow">
+              <button type="button" class="vs-dur-btn active" data-sec="60">60s</button>
+              <button type="button" class="vs-dur-btn" data-sec="90">90s</button>
+              <button type="button" class="vs-dur-btn" data-sec="120">2 min</button>
+            </div>
+            <div class="vs-section-label">Completed Worlds</div>
+            <div class="vs-world-grid" id="vsWorldGrid"></div>
+            <div class="cloud-status hidden" id="vsStatus"></div>
+          </div>
+
+          <!-- Step 2: Room Lobby (Invite friends by username + Start Match) -->
+          <div id="versusLobbyView" class="vs-view hidden">
+            <div class="vs-room-pill">
+              <span id="vsLobbyWorldLabel">☁️ Pastel Sky</span>
+              <span class="vs-room-time" id="vsLobbyTimeLabel">60s</span>
+            </div>
+
+            <div class="vs-section-label">Players (<span id="vsPlayerCount">1</span>/4)</div>
+            <div class="vs-player-list" id="vsPlayerList"></div>
+
+            <div class="vs-invite-box" id="vsInviteBox">
+              <div class="vs-section-label">Invite by Username</div>
+              <div class="nickname-bar">
+                <input type="text" class="nickname-input" id="vsInviteInput" maxlength="20" placeholder="friend's username" autocomplete="off" autocapitalize="none" spellcheck="false" />
+                <button type="button" class="nickname-save-btn" id="vsInviteSendBtn">Invite</button>
+              </div>
+              <div class="vs-friends-row" id="vsRecentFriends"></div>
+            </div>
+
+            <div class="cloud-status hidden" id="vsLobbyStatus"></div>
+
+            <button type="button" class="primary-btn btn-again vs-start-btn" id="vsStartMatchBtn">
+              <span id="vsStartMatchLabel">START MATCH</span>
+            </button>
+            <div class="coffee-footer-actions">
+              <button type="button" class="text-link-btn" id="vsBackWorldsBtn">Change World</button>
+              <button type="button" class="text-link-btn" id="vsLeaveRoomBtn">Leave Room</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Versus Match Results / Podium Overlay -->
+      <section class="overlay overlay-pause hidden" id="versusResultOverlay" aria-label="Versus Results">
+        <div class="result-card versus-card">
+          <div class="gameover-title" id="vsResultTitle">👑 Match Over!</div>
+          <p class="vs-desc" id="vsResultSub">Final Standings</p>
+          <div class="vs-ranking-list" id="vsRankingList"></div>
+          <button type="button" class="primary-btn btn-again vs-start-btn" id="vsRematchBtn">
+            <span>REMATCH</span>
+          </button>
+          <button type="button" class="secondary-btn" id="vsResultsHomeBtn" style="width:100%;">
+            <span>BACK HOME</span>
+          </button>
+        </div>
+      </section>
+
     </main>
 
     <!-- Desktop Right Ad Rail (web only, hidden inside Android app & when ad-free) -->
@@ -609,14 +712,15 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.5.1"></script>
-  <script src="src/worlds.js?v=2.5.1"></script>
-  <script src="src/powerups.js?v=2.5.1"></script>
-  <script src="src/wardrobe.js?v=2.5.1"></script>
-  <script src="src/patterns.js?v=2.5.1"></script>
-  <script src="src/leaderboard.js?v=2.5.1"></script>
-  <script src="src/cloudsave.js?v=2.5.1"></script>
-  <script src="src/game.js?v=2.5.1"></script>
+  <script src="src/audio.js?v=2.6.0"></script>
+  <script src="src/worlds.js?v=2.6.0"></script>
+  <script src="src/powerups.js?v=2.6.0"></script>
+  <script src="src/wardrobe.js?v=2.6.0"></script>
+  <script src="src/patterns.js?v=2.6.0"></script>
+  <script src="src/leaderboard.js?v=2.6.0"></script>
+  <script src="src/cloudsave.js?v=2.6.0"></script>
+  <script src="src/versus.js?v=2.6.0"></script>
+  <script src="src/game.js?v=2.6.0"></script>
   <script>
     // Push only visible web AdSense slots (handles position:fixed & flex, skips offline Android APK)
     (function () {

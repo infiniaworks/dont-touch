@@ -890,6 +890,9 @@
       this.versusLobbyPollTimer = null;
       this.versusSyncAccum = 0;
       this.versusSyncInFlight = false;
+      this.versusLastHudKey = '';
+      this.versusLastTimerSec = -1;
+      this.versusLastRespawnTxt = '';
       this.versusRespawnTimer = 0;
       this.versusShieldTimer = 0;
       this.versusKos = 0;
@@ -4521,6 +4524,10 @@
       this.versusSeenPushIds = new Set();
       this.versusSeenKoIds = new Set();
       this.versusSyncAccum = 0;
+      this.versusSyncInFlight = false;
+      this.versusLastHudKey = '';
+      this.versusLastTimerSec = -1;
+      this.versusLastRespawnTxt = '';
 
       // Switch visual arena world to match the hosted map (even if invited player hasn't unlocked it yet!)
       const w = getWorldByIndex(room.worldIndex);
@@ -4617,7 +4624,11 @@
       if (this.versusRespawnTimer > 0) {
         this.versusRespawnTimer = Math.max(0, this.versusRespawnTimer - dt);
         if (this.vsRespawnSub) {
-          this.vsRespawnSub.textContent = `Respawning in ${this.versusRespawnTimer.toFixed(1)}s…`;
+          const txt = `Respawning in ${this.versusRespawnTimer.toFixed(1)}s…`;
+          if (txt !== this.versusLastRespawnTxt) {
+            this.versusLastRespawnTxt = txt;
+            this.vsRespawnSub.textContent = txt;
+          }
         }
         if (this.versusRespawnTimer <= 0) {
           // Respawn safely with 1.4s shield!
@@ -4627,6 +4638,7 @@
           this.orb.targetY = this.orb.y;
           this.orb.trail = [];
           this.versusShieldTimer = 1.4;
+          this.versusLastRespawnTxt = '';
           if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');
           this.novaRings.push({ x: this.orb.x, y: this.orb.y, r: 12, maxR: 88, life: 0.38, maxLife: 0.38, color: '#7cc4fa' });
         }
@@ -4657,46 +4669,65 @@
           this.versusKnockVx *= decay;
           this.versusKnockVy *= decay;
         }
+      }
 
-        // PvP Clash check against live rival orbs!
-        const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
-        if (now - this.versusLastClashAt > 360) {
-          Object.values(this.versusPlayersMap).forEach((rv) => {
-            if (!rv || rv.usernameKey === myKey || rv.respawnMs > 0) return;
-            const dx = this.orb.x - rv.x;
-            const dy = this.orb.y - rv.y;
-            const dist = Math.hypot(dx, dy);
-            const hitDist = ORB_RADIUS * 2 + 6;
-            if (dist > 0.1 && dist < hitDist) {
-              const nx = dx / dist;
-              const ny = dy / dist;
-              this.versusLastClashAt = now;
-              this.versusKnockVx += nx * 240;
-              this.versusKnockVy += ny * 180;
-              this.versusLastPushedBy = { key: rv.usernameKey, name: rv.displayName, ts: now };
-              this.shakeMag = 7;
-              audio.playPop();
-              triggerHaptic('bonus');
-              this.novaRings.push({ x: (this.orb.x + rv.x) / 2, y: (this.orb.y + rv.y) / 2, r: 8, maxR: 58, life: 0.28, maxLife: 0.28, color: '#ffcf5c' });
-              this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'BONK!', life: 0.65, maxLife: 0.65, color: '#e04d78' });
-              this.versusPendingEvent = {
-                type: 'push',
-                id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
-                toKey: rv.usernameKey,
-                dvx: -nx * 360,
-                dvy: -ny * 220,
-                byKey: myKey,
-                byName: this.cloudSession ? this.cloudSession.displayName : 'Rival',
-              };
-              this.versusPendingEventTimer = 0.9;
-            }
-          });
+      // Smoothly interpolate rival orb positions every frame so movement feels silky (no teleporting!)
+      const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
+      const lerpAlpha = 1 - Math.exp(-10 * dt);
+      const rivals = Object.values(this.versusPlayersMap);
+      for (let i = 0; i < rivals.length; i += 1) {
+        const rv = rivals[i];
+        if (!rv || rv.usernameKey === myKey) continue;
+        if (typeof rv.renderX !== 'number') {
+          rv.renderX = rv.x;
+          rv.renderY = rv.y;
+        } else {
+          rv.renderX += (rv.x - rv.renderX) * lerpAlpha;
+          rv.renderY += (rv.y - rv.renderY) * lerpAlpha;
         }
       }
 
-      // Throttled Firestore live sync (~220ms)
+      // PvP Clash check against smoothly-interpolated live rival orbs!
+      if (this.versusRespawnTimer <= 0 && now - this.versusLastClashAt > 360) {
+        for (let i = 0; i < rivals.length; i += 1) {
+          const rv = rivals[i];
+          if (!rv || rv.usernameKey === myKey || rv.respawnMs > 0) continue;
+          const rx = typeof rv.renderX === 'number' ? rv.renderX : rv.x;
+          const ry = typeof rv.renderY === 'number' ? rv.renderY : rv.y;
+          const dx = this.orb.x - rx;
+          const dy = this.orb.y - ry;
+          const dist = Math.hypot(dx, dy);
+          const hitDist = ORB_RADIUS * 2 + 6;
+          if (dist > 0.1 && dist < hitDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            this.versusLastClashAt = now;
+            this.versusKnockVx += nx * 240;
+            this.versusKnockVy += ny * 180;
+            this.versusLastPushedBy = { key: rv.usernameKey, name: rv.displayName, ts: now };
+            this.shakeMag = 7;
+            audio.playPop();
+            triggerHaptic('bonus');
+            this.novaRings.push({ x: (this.orb.x + rx) / 2, y: (this.orb.y + ry) / 2, r: 8, maxR: 58, life: 0.28, maxLife: 0.28, color: '#ffcf5c' });
+            this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'BONK!', life: 0.65, maxLife: 0.65, color: '#e04d78' });
+            this.versusPendingEvent = {
+              type: 'push',
+              id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
+              toKey: rv.usernameKey,
+              dvx: -nx * 360,
+              dvy: -ny * 220,
+              byKey: myKey,
+              byName: this.cloudSession ? this.cloudSession.displayName : 'Rival',
+            };
+            this.versusPendingEventTimer = 0.9;
+            break;
+          }
+        }
+      }
+
+      // Throttled Firestore live sync (~320ms, parallel read/write with timeout — prevents lag & 429 freeze)
       this.versusSyncAccum += dt;
-      if (this.versusSyncAccum >= 0.22 && !this.versusSyncInFlight) {
+      if (this.versusSyncAccum >= 0.32 && !this.versusSyncInFlight) {
         this.versusSyncAccum = 0;
         this._tickVersusNetwork();
       }
@@ -4709,7 +4740,7 @@
       this.versusSyncInFlight = true;
       const myKey = this.cloudSession.usernameKey;
       try {
-        await this.versus.writePlayerState({
+        const writeTask = this.versus.writePlayerState({
           roomId: this.versusRoom.roomId,
           usernameKey: myKey,
           displayName: this.cloudSession.displayName,
@@ -4724,34 +4755,42 @@
           shieldMs: Math.round(this.versusShieldTimer * 1000),
           pushEvent: this.versusPendingEvent,
         });
+        const readTask = this.versus.fetchPlayers(this.versusRoom.roomId, this.versusRoom.memberKeys, myKey);
 
-        const players = await this.versus.fetchPlayers(this.versusRoom.roomId, this.versusRoom.memberKeys);
-        const nextMap = {};
-        players.forEach((p) => {
-          nextMap[p.usernameKey] = p;
-          if (p.usernameKey === myKey) return;
-          const ev = p.pushEvent;
-          if (!ev || !ev.id || ev.toKey !== myKey) return;
-          if (ev.type === 'push' && !this.versusSeenPushIds.has(ev.id)) {
-            this.versusSeenPushIds.add(ev.id);
-            if (this.versusRespawnTimer <= 0 && this.versusShieldTimer <= 0) {
-              this.versusKnockVx += Number(ev.dvx) || 0;
-              this.versusKnockVy += Number(ev.dvy) || 0;
-              this.versusLastPushedBy = { key: ev.byKey || p.usernameKey, name: ev.byName || p.displayName, ts: Date.now() };
-              this.shakeMag = 7;
-              this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'PUSHED!', life: 0.7, maxLife: 0.7, color: '#e04d78' });
+        const [, playersRes] = await Promise.allSettled([writeTask, readTask]);
+        if (playersRes.status === 'fulfilled' && Array.isArray(playersRes.value)) {
+          const players = playersRes.value;
+          const prevMap = this.versusPlayersMap || {};
+          const nextMap = {};
+          players.forEach((p) => {
+            const old = prevMap[p.usernameKey];
+            p.renderX = old && typeof old.renderX === 'number' ? old.renderX : p.x;
+            p.renderY = old && typeof old.renderY === 'number' ? old.renderY : p.y;
+            nextMap[p.usernameKey] = p;
+            if (p.usernameKey === myKey) return;
+            const ev = p.pushEvent;
+            if (!ev || !ev.id || ev.toKey !== myKey) return;
+            if (ev.type === 'push' && !this.versusSeenPushIds.has(ev.id)) {
+              this.versusSeenPushIds.add(ev.id);
+              if (this.versusRespawnTimer <= 0 && this.versusShieldTimer <= 0) {
+                this.versusKnockVx += Number(ev.dvx) || 0;
+                this.versusKnockVy += Number(ev.dvy) || 0;
+                this.versusLastPushedBy = { key: ev.byKey || p.usernameKey, name: ev.byName || p.displayName, ts: Date.now() };
+                this.shakeMag = 7;
+                this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'PUSHED!', life: 0.7, maxLife: 0.7, color: '#e04d78' });
+              }
+            } else if (ev.type === 'ko' && !this.versusSeenKoIds.has(ev.id)) {
+              this.versusSeenKoIds.add(ev.id);
+              this.versusKos += 1;
+              this.bonusScore += 10;
+              this.totalScore = this.timeScore + this.bonusScore;
+              audio.playPowerUp();
+              triggerHaptic('bonus');
+              this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 46, text: `KO @${ev.byName}! +10`, life: 1.1, maxLife: 1.1, color: '#ff9c2a' });
             }
-          } else if (ev.type === 'ko' && !this.versusSeenKoIds.has(ev.id)) {
-            this.versusSeenKoIds.add(ev.id);
-            this.versusKos += 1;
-            this.bonusScore += 10;
-            this.totalScore = this.timeScore + this.bonusScore;
-            audio.playPowerUp();
-            triggerHaptic('bonus');
-            this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 46, text: `KO @${ev.byName}! +10`, life: 1.1, maxLife: 1.1, color: '#ff9c2a' });
-          }
-        });
-        this.versusPlayersMap = nextMap;
+          });
+          this.versusPlayersMap = nextMap;
+        }
       } catch (_) {}
       finally {
         this.versusSyncInFlight = false;
@@ -4761,11 +4800,14 @@
     _renderVersusHud() {
       if (!this.versusRoom) return;
       const leftSec = Math.max(0, Math.ceil(((this.versusRoom.endsAtMs || Date.now()) - Date.now()) / 1000));
-      const mm = Math.floor(leftSec / 60);
-      const ss = String(leftSec % 60).padStart(2, '0');
-      if (this.vsHudTimer) {
-        this.vsHudTimer.textContent = `${mm}:${ss}`;
-        this.vsHudTimer.classList.toggle('is-urgent', leftSec <= 10);
+      if (leftSec !== this.versusLastTimerSec) {
+        this.versusLastTimerSec = leftSec;
+        const mm = Math.floor(leftSec / 60);
+        const ss = String(leftSec % 60).padStart(2, '0');
+        if (this.vsHudTimer) {
+          this.vsHudTimer.textContent = `${mm}:${ss}`;
+          this.vsHudTimer.classList.toggle('is-urgent', leftSec <= 10);
+        }
       }
       if (!this.vsHudScores) return;
       const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
@@ -4791,6 +4833,11 @@
         };
       }).sort((a, b) => b.score - a.score);
 
+      // Dirty-check so we NEVER rebuild DOM every 16ms frame (fixes mobile/desktop lag!)
+      const sig = list.map((p) => `${p.key}:${p.score}:${p.ko ? 1 : 0}:${p.color}`).join('|');
+      if (sig === this.versusLastHudKey) return;
+      this.versusLastHudKey = sig;
+
       this.vsHudScores.innerHTML = list.map((p) => `
         <div class="vs-score-chip${p.isMe ? ' is-me' : ''}${p.ko ? ' is-ko' : ''}">
           <span class="vs-chip-dot" style="background:${p.color}"></span>
@@ -4802,56 +4849,80 @@
 
     _renderVersusRivals(ctx) {
       const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
-      Object.values(this.versusPlayersMap).forEach((rv) => {
-        if (!rv || rv.usernameKey === myKey) return;
+      const rivals = Object.values(this.versusPlayersMap);
+      for (let i = 0; i < rivals.length; i += 1) {
+        const rv = rivals[i];
+        if (!rv || rv.usernameKey === myKey) continue;
+        const rx = typeof rv.renderX === 'number' ? rv.renderX : rv.x;
+        const ry = typeof rv.renderY === 'number' ? rv.renderY : rv.y;
         ctx.save();
-        ctx.translate(rv.x, rv.y);
-        const isKo = rv.respawnMs > 0;
-        if (isKo) ctx.globalAlpha = 0.28;
+        try {
+          ctx.translate(rx, ry);
+          const isKo = rv.respawnMs > 0;
+          if (isKo) ctx.globalAlpha = 0.28;
 
-        // Soft glowing rival aura
-        const grad = ctx.createRadialGradient(-ORB_RADIUS * 0.3, -ORB_RADIUS * 0.35, 3, 0, 0, ORB_RADIUS);
-        grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.55, rv.colorHex || '#8cd0ff');
-        grad.addColorStop(1, rv.colorHex || '#5fa8f0');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(0, 0, ORB_RADIUS, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        // Cute rival eyes
-        ctx.fillStyle = '#332445';
-        ctx.beginPath();
-        ctx.arc(-6, -2, 2.5, 0, Math.PI * 2);
-        ctx.arc(6, -2, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (rv.shieldMs > 0) {
-          ctx.strokeStyle = 'rgba(124, 196, 250, 0.85)';
-          ctx.lineWidth = 3;
+          // Soft glowing rival aura
+          const grad = ctx.createRadialGradient(-ORB_RADIUS * 0.3, -ORB_RADIUS * 0.35, 3, 0, 0, ORB_RADIUS);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.55, rv.colorHex || '#8cd0ff');
+          grad.addColorStop(1, rv.colorHex || '#5fa8f0');
+          ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(0, 0, ORB_RADIUS + 7, 0, Math.PI * 2);
+          ctx.arc(0, 0, ORB_RADIUS, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+          ctx.lineWidth = 2.5;
           ctx.stroke();
-        }
 
-        // Crisp username pill above rival orb
-        ctx.globalAlpha = 0.94;
-        const label = `@${rv.displayName}`;
-        ctx.font = '700 11px Fredoka, sans-serif';
-        const tw = ctx.measureText(label).width;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.beginPath();
-        ctx.roundRect(-(tw + 12) / 2, -ORB_RADIUS - 26, tw + 12, 18, 9);
-        ctx.fill();
-        ctx.fillStyle = '#493b5c';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(label, 0, -ORB_RADIUS - 17);
-        ctx.restore();
-      });
+          // Cute rival eyes
+          ctx.fillStyle = '#332445';
+          ctx.beginPath();
+          ctx.arc(-6, -2, 2.5, 0, Math.PI * 2);
+          ctx.arc(6, -2, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (rv.shieldMs > 0) {
+            ctx.strokeStyle = 'rgba(124, 196, 250, 0.85)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, ORB_RADIUS + 7, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Crisp username pill above rival orb (safe fallback for WebViews without ctx.roundRect!)
+          ctx.globalAlpha = 0.94;
+          const label = `@${rv.displayName}`;
+          ctx.font = '700 11px Fredoka, sans-serif';
+          const tw = ctx.measureText(label).width;
+          const pw = tw + 12;
+          const ph = 18;
+          const px = -pw / 2;
+          const py = -ORB_RADIUS - 26;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(px, py, pw, ph, 9);
+          } else {
+            const rr = 9;
+            ctx.moveTo(px + rr, py);
+            ctx.lineTo(px + pw - rr, py);
+            ctx.quadraticCurveTo(px + pw, py, px + pw, py + rr);
+            ctx.lineTo(px + pw, py + ph - rr);
+            ctx.quadraticCurveTo(px + pw, py + ph, px + pw - rr, py + ph);
+            ctx.lineTo(px + rr, py + ph);
+            ctx.quadraticCurveTo(px, py + ph, px, py + ph - rr);
+            ctx.lineTo(px, py + rr);
+            ctx.quadraticCurveTo(px, py, px + rr, py);
+          }
+          ctx.fill();
+          ctx.fillStyle = '#493b5c';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, 0, -ORB_RADIUS - 17);
+        } finally {
+          ctx.restore();
+        }
+      }
     }
 
     async _finishVersusMatch() {

@@ -330,6 +330,19 @@
     await writeRoom(room).catch(() => {});
   }
 
+  async function fetchWithTimeout(url, opts, timeoutMs = 4000) {
+    if (typeof AbortController === 'undefined') {
+      return fetch(url, opts);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...(opts || {}), signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function writePlayerState(p) {
     const cfg = getConfig();
     const id = playerDocId(p.roomId, p.usernameKey);
@@ -340,10 +353,10 @@
         usernameKey: { stringValue: p.usernameKey },
         displayName: { stringValue: String(p.displayName || p.usernameKey).slice(0, 20) },
         colorHex: { stringValue: safeColor },
-        x: { doubleValue: Number(p.x) || 200 },
-        y: { doubleValue: Number(p.y) || 560 },
-        vx: { doubleValue: Number(p.vx) || 0 },
-        vy: { doubleValue: Number(p.vy) || 0 },
+        x: { doubleValue: Math.round((Number(p.x) || 200) * 10) / 10 },
+        y: { doubleValue: Math.round((Number(p.y) || 560) * 10) / 10 },
+        vx: { doubleValue: Math.round((Number(p.vx) || 0) * 10) / 10 },
+        vy: { doubleValue: Math.round((Number(p.vy) || 0) * 10) / 10 },
         score: { integerValue: String(Math.max(0, Math.floor(Number(p.score) || 0))) },
         kos: { integerValue: String(Math.max(0, Math.floor(Number(p.kos) || 0))) },
         respawnMs: { integerValue: String(Math.max(0, Math.floor(Number(p.respawnMs) || 0))) },
@@ -352,20 +365,21 @@
         updatedAtMs: { integerValue: String(Date.now()) },
       },
     };
-    const res = await fetch(docUrl(cfg.playersCol, id), {
+    const res = await fetchWithTimeout(docUrl(cfg.playersCol, id), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    });
+    }, 3500);
     if (!res.ok) throw new Error(formatErr(res.status));
   }
 
-  async function fetchPlayers(roomId, memberKeys) {
+  async function fetchPlayers(roomId, memberKeys, skipKey) {
     const cfg = getConfig();
+    const keys = (memberKeys || []).slice(0, 4).filter((k) => !skipKey || k !== skipKey);
     const results = await Promise.all(
-      (memberKeys || []).slice(0, 4).map(async (k) => {
+      keys.map(async (k) => {
         try {
-          const res = await fetch(docUrl(cfg.playersCol, playerDocId(roomId, k)), { method: 'GET' });
+          const res = await fetchWithTimeout(docUrl(cfg.playersCol, playerDocId(roomId, k)), { method: 'GET' }, 3500);
           if (!res.ok) return null;
           return parsePlayer(await res.json());
         } catch (_) {

@@ -308,6 +308,10 @@
     // Union owned costumes so players never lose an unlocked item
     const ownedSet = new Set([
       'col_pink',
+      'col_sky',
+      'col_mint',
+      'col_lemon',
+      'col_lavender',
       'hat_none',
       'outfit_none',
       'eyes_classic',

@@ -898,6 +898,8 @@
       this.versusKos = 0;
       this.versusKnockVx = 0;
       this.versusKnockVy = 0;
+      this.versusPushLockTimer = 0;
+      this.lastDragPtr = null;
       this.versusLastPushedBy = null; // { key, name, ts }
       this.versusLastClashAt = 0;
       this.versusSeenPushIds = new Set();
@@ -1370,12 +1372,16 @@
     }
 
     _loadOwnedCostumes() {
+      const freeIds = (Array.isArray(WARDROBE_ITEMS) ? WARDROBE_ITEMS : [])
+        .filter((item) => item && item.price === 0)
+        .map((item) => item.id);
+      const base = ['col_pink', 'col_sky', 'col_mint', 'col_lemon', 'col_lavender', 'hat_none', 'outfit_none', 'eyes_classic', ...freeIds];
       try {
         const raw = localStorage.getItem(STORAGE_OWNED_COSTUMES_KEY);
         const arr = raw ? JSON.parse(raw) : [];
-        return new Set(['col_pink', 'hat_none', 'outfit_none', 'eyes_classic', ...(Array.isArray(arr) ? arr : [])]);
+        return new Set([...base, ...(Array.isArray(arr) ? arr : [])]);
       } catch (_) {
-        return new Set(['col_pink', 'hat_none', 'outfit_none', 'eyes_classic']);
+        return new Set(base);
       }
     }
 
@@ -3972,7 +3978,10 @@
       }
 
       if (Array.isArray(journey.ownedCostumes)) {
-        this.ownedCostumes = new Set(['col_pink', 'hat_none', 'outfit_none', 'eyes_classic', ...journey.ownedCostumes]);
+        const freeIds = (Array.isArray(WARDROBE_ITEMS) ? WARDROBE_ITEMS : [])
+          .filter((item) => item && item.price === 0)
+          .map((item) => item.id);
+        this.ownedCostumes = new Set(['col_pink', 'col_sky', 'col_mint', 'col_lemon', 'col_lavender', 'hat_none', 'outfit_none', 'eyes_classic', ...freeIds, ...journey.ownedCostumes]);
         try { localStorage.setItem(STORAGE_OWNED_COSTUMES_KEY, JSON.stringify(Array.from(this.ownedCostumes))); } catch (_) {}
       }
 
@@ -4518,6 +4527,7 @@
       this.versusKos = 0;
       this.versusKnockVx = 0;
       this.versusKnockVy = 0;
+      this.versusPushLockTimer = 0;
       this.versusLastPushedBy = null;
       this.versusPendingEvent = null;
       this.versusPendingEventTimer = 0;
@@ -4559,6 +4569,7 @@
       this.shakeMag = 10;
       this.versusKnockVx = 0;
       this.versusKnockVy = 0;
+      this.versusPushLockTimer = 0;
       triggerHaptic('hit');
       audio.playHit();
 
@@ -4646,9 +4657,10 @@
         }
       } else {
         if (this.versusShieldTimer > 0) this.versusShieldTimer = Math.max(0, this.versusShieldTimer - dt);
+        if (this.versusPushLockTimer > 0) this.versusPushLockTimer = Math.max(0, this.versusPushLockTimer - dt);
 
-        // Apply knockback impulse from rival clash!
-        if (Math.abs(this.versusKnockVx) > 2 || Math.abs(this.versusKnockVy) > 2) {
+        // Apply strong, unmistakable knockback shove from rival clash (~100-140px slide!)
+        if (Math.abs(this.versusKnockVx) > 3 || Math.abs(this.versusKnockVy) > 3) {
           const nextX = this.orb.x + this.versusKnockVx * dt;
           const nextY = this.orb.y + this.versusKnockVy * dt;
           const minX = WALL_PAD + ORB_RADIUS;
@@ -4657,7 +4669,7 @@
           const maxY = Math.max(minY + 40, this.logicalH - 28 - ORB_RADIUS);
 
           // Hard wall slam after rival push => KO!
-          if ((nextX <= minX || nextX >= maxX) && Math.abs(this.versusKnockVx) > 135 && this.versusLastPushedBy && Date.now() - this.versusLastPushedBy.ts <= 1800) {
+          if ((nextX <= minX || nextX >= maxX) && Math.abs(this.versusKnockVx) > 155 && this.versusLastPushedBy && Date.now() - this.versusLastPushedBy.ts <= 2000) {
             this.orb.x = clamp(nextX, minX, maxX);
             this.orb.y = clamp(nextY, minY, maxY);
             this._triggerVersusKo(null);
@@ -4667,7 +4679,28 @@
           this.orb.y = clamp(nextY, minY, maxY);
           this.orb.targetX = this.orb.x;
           this.orb.targetY = this.orb.y;
-          const decay = Math.exp(-5.4 * dt);
+          // Sync drag anchor so the player's finger doesn't snap Pip right back!
+          if (this.dragStartOrb && this.versusPushLockTimer > 0) {
+            this.dragStartOrb.x = this.orb.x;
+            this.dragStartOrb.y = this.orb.y;
+            if (this.lastDragPtr) {
+              this.dragStartPtr = { x: this.lastDragPtr.x, y: this.lastDragPtr.y };
+            }
+          }
+          // Whoosh trail sparkles during a big shove
+          if (Math.hypot(this.versusKnockVx, this.versusKnockVy) > 140 && Math.random() < 0.65) {
+            this.particles.push({
+              x: this.orb.x + (Math.random() - 0.5) * 14,
+              y: this.orb.y + (Math.random() - 0.5) * 14,
+              vx: -this.versusKnockVx * 0.14 + (Math.random() - 0.5) * 28,
+              vy: -this.versusKnockVy * 0.14 + (Math.random() - 0.5) * 28,
+              r: 3 + Math.random() * 3.5,
+              life: 0.28,
+              maxLife: 0.28,
+              color: '#ffe38f',
+            });
+          }
+          const decay = Math.exp(-3.4 * dt);
           this.versusKnockVx *= decay;
           this.versusKnockVy *= decay;
         }
@@ -4704,24 +4737,26 @@
             const nx = dx / dist;
             const ny = dy / dist;
             this.versusLastClashAt = now;
-            this.versusKnockVx += nx * 240;
-            this.versusKnockVy += ny * 180;
+            // Big tactile bounce for yourself + strong shove sent to rival!
+            this.versusKnockVx += nx * 390;
+            this.versusKnockVy += ny * 240;
+            this.versusPushLockTimer = 0.24;
             this.versusLastPushedBy = { key: rv.usernameKey, name: rv.displayName, ts: now };
-            this.shakeMag = 7;
+            this.shakeMag = 8;
             audio.playPop();
             triggerHaptic('bonus');
-            this.novaRings.push({ x: (this.orb.x + rx) / 2, y: (this.orb.y + ry) / 2, r: 8, maxR: 58, life: 0.28, maxLife: 0.28, color: '#ffcf5c' });
+            this.novaRings.push({ x: (this.orb.x + rx) / 2, y: (this.orb.y + ry) / 2, r: 8, maxR: 68, life: 0.3, maxLife: 0.3, color: '#ffcf5c' });
             this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'BONK!', life: 0.65, maxLife: 0.65, color: '#e04d78' });
             this.versusPendingEvent = {
               type: 'push',
               id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
               toKey: rv.usernameKey,
-              dvx: -nx * 360,
-              dvy: -ny * 220,
+              dvx: -nx * 560,
+              dvy: -ny * 320,
               byKey: myKey,
               byName: this.cloudSession ? this.cloudSession.displayName : 'Rival',
             };
-            this.versusPendingEventTimer = 0.9;
+            this.versusPendingEventTimer = 0.85;
             break;
           }
         }
@@ -4775,11 +4810,15 @@
             if (ev.type === 'push' && !this.versusSeenPushIds.has(ev.id)) {
               this.versusSeenPushIds.add(ev.id);
               if (this.versusRespawnTimer <= 0 && this.versusShieldTimer <= 0) {
-                this.versusKnockVx += Number(ev.dvx) || 0;
-                this.versusKnockVy += Number(ev.dvy) || 0;
+                this.versusKnockVx = (this.versusKnockVx * 0.25) + (Number(ev.dvx) || 0);
+                this.versusKnockVy = (this.versusKnockVy * 0.25) + (Number(ev.dvy) || 0);
+                this.versusPushLockTimer = 0.28;
                 this.versusLastPushedBy = { key: ev.byKey || p.usernameKey, name: ev.byName || p.displayName, ts: Date.now() };
-                this.shakeMag = 7;
-                this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'PUSHED!', life: 0.7, maxLife: 0.7, color: '#e04d78' });
+                this.shakeMag = 9;
+                audio.playPop();
+                triggerHaptic('hit');
+                this.novaRings.push({ x: this.orb.x, y: this.orb.y, r: 10, maxR: 68, life: 0.3, maxLife: 0.3, color: '#ff8ea9' });
+                this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'PUSHED!', life: 0.72, maxLife: 0.72, color: '#e04d78' });
               }
             } else if (ev.type === 'ko' && !this.versusSeenKoIds.has(ev.id)) {
               this.versusSeenKoIds.add(ev.id);
@@ -5886,6 +5925,8 @@
         if (this.state !== 'playing') return;
         if (!this.pointerActive || (this.pointerId !== null && e.pointerId !== this.pointerId)) return;
         e.preventDefault();
+        this.lastDragPtr = { x: e.clientX, y: e.clientY };
+        if (this.versusMode && (this.versusRespawnTimer > 0 || this.versusPushLockTimer > 0)) return;
         this._setTargetFromClient(e.clientX, e.clientY);
       });
 

@@ -16,14 +16,24 @@
   ];
 
   const WARDROBE_ITEMS = [
-    // ---- COLORS (body skin palette) ----
+    // ---- COLORS (body skin palette — 5 FREE starter colors + 13 unlockable!) ----
     { id: 'col_pink', slot: 'color', name: 'Pip Pink', icon: '🩷', price: 0, tier: 'Free', light: '#ffe3ed', mid: '#ff9dbb', dark: '#ff6d9a', blush: 'rgba(255, 92, 142, 0.45)' },
+    { id: 'col_sky', slot: 'color', name: 'Sky Puff', icon: '☁️', price: 0, tier: 'Free', light: '#e6f6ff', mid: '#8cd0ff', dark: '#4aa8f0', blush: 'rgba(255, 135, 175, 0.4)' },
+    { id: 'col_mint', slot: 'color', name: 'Mint Mochi', icon: '🍵', price: 0, tier: 'Free', light: '#e8fff5', mid: '#80e5bf', dark: '#42c496', blush: 'rgba(255, 130, 165, 0.42)' },
+    { id: 'col_lemon', slot: 'color', name: 'Lemon Soda', icon: '🍋', price: 0, tier: 'Free', light: '#fffde0', mid: '#ffe97d', dark: '#f5c436', blush: 'rgba(255, 130, 110, 0.42)' },
+    { id: 'col_lavender', slot: 'color', name: 'Berry Cloud', icon: '🪻', price: 0, tier: 'Free', light: '#f4ecff', mid: '#c6adff', dark: '#9672f2', blush: 'rgba(255, 128, 185, 0.4)' },
     { id: 'col_peach', slot: 'color', name: 'Peach Fizz', icon: '🍑', price: 30, tier: 'Cute', light: '#fff0e5', mid: '#ffb48c', dark: '#ff8559', blush: 'rgba(255, 110, 78, 0.45)' },
-    { id: 'col_mint', slot: 'color', name: 'Mint Mochi', icon: '🍵', price: 45, tier: 'Cute', light: '#e8fff5', mid: '#80e5bf', dark: '#42c496', blush: 'rgba(255, 130, 165, 0.42)' },
-    { id: 'col_sky', slot: 'color', name: 'Sky Puff', icon: '☁️', price: 60, tier: 'Cute', light: '#e6f6ff', mid: '#8cd0ff', dark: '#4aa8f0', blush: 'rgba(255, 135, 175, 0.4)' },
-    { id: 'col_lilac', slot: 'color', name: 'Lilac Dream', icon: '💜', price: 90, tier: 'Rare', light: '#f4eaff', mid: '#c4a4ff', dark: '#946cf2', blush: 'rgba(255, 128, 185, 0.42)' },
+    { id: 'col_coral', slot: 'color', name: 'Coral Pop', icon: '🪸', price: 40, tier: 'Cute', light: '#ffeae6', mid: '#ff9682', dark: '#f05f4f', blush: 'rgba(255, 82, 102, 0.45)' },
+    { id: 'col_matcha', slot: 'color', name: 'Matcha Cream', icon: '🌿', price: 55, tier: 'Cute', light: '#f2ffe8', mid: '#a8df8e', dark: '#6eb856', blush: 'rgba(255, 145, 155, 0.4)' },
+    { id: 'col_blueberry', slot: 'color', name: 'Blueberry Milk', icon: '🫐', price: 75, tier: 'Cute', light: '#e8efff', mid: '#8cb0ff', dark: '#547de6', blush: 'rgba(255, 135, 190, 0.42)' },
+    { id: 'col_lilac', slot: 'color', name: 'Lilac Dream', icon: '💜', price: 90, tier: 'Rare', light: '#f7eaff', mid: '#d09cff', dark: '#9c5ee8', blush: 'rgba(255, 120, 190, 0.44)' },
     { id: 'col_butter', slot: 'color', name: 'Honey Gold', icon: '🍯', price: 120, tier: 'Rare', light: '#fff8db', mid: '#ffd86b', dark: '#f2ac2e', blush: 'rgba(255, 120, 96, 0.45)' },
+    { id: 'col_tangerine', slot: 'color', name: 'Mango Tango', icon: '🍊', price: 140, tier: 'Rare', light: '#fff2e0', mid: '#ffbe66', dark: '#f08222', blush: 'rgba(255, 92, 92, 0.42)' },
+    { id: 'col_rose', slot: 'color', name: 'Ruby Rose', icon: '🌹', price: 160, tier: 'Rare', light: '#ffe6ec', mid: '#ff6f91', dark: '#d63360', blush: 'rgba(255, 200, 215, 0.48)' },
     { id: 'col_sakura', slot: 'color', name: 'Sakura Pearl', icon: '🌸', price: 180, tier: 'Epic', light: '#fff5fa', mid: '#ffa6cf', dark: '#e660a0', blush: 'rgba(255, 72, 135, 0.5)' },
+    { id: 'col_ocean', slot: 'color', name: 'Deep Lagoon', icon: '🌊', price: 210, tier: 'Epic', light: '#e0ffff', mid: '#56d6db', dark: '#1e99ab', blush: 'rgba(255, 150, 185, 0.4)' },
+    { id: 'col_cotton', slot: 'color', name: 'Cotton Candy', icon: '🍭', price: 250, tier: 'Epic', light: '#fff0fb', mid: '#fface8', dark: '#7ac7ff', blush: 'rgba(255, 110, 175, 0.5)' },
+    { id: 'col_obsidian', slot: 'color', name: 'Midnight Plum', icon: '🌙', price: 290, tier: 'Epic', light: '#b5a2de', mid: '#5d498a', dark: '#2d204d', blush: 'rgba(255, 130, 185, 0.48)' },
     { id: 'col_galaxy', slot: 'color', name: 'Prism Galaxy', icon: '🌌', price: 350, tier: 'Mythic', light: '#e6fff9', mid: '#9eb3ff', dark: '#ff70c8', blush: 'rgba(255, 215, 100, 0.55)' },
 
     // ---- HATS & ACCESSORIES ----

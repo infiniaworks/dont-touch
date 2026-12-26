@@ -4560,7 +4560,7 @@
       this.versusKnockVx = 0;
       this.versusKnockVy = 0;
       triggerHaptic('hit');
-      audio.playGameOver();
+      audio.playHit();
 
       this.orbExplosion = {
         x: this.orb.x,
@@ -4637,6 +4637,8 @@
           this.orb.targetX = this.orb.x;
           this.orb.targetY = this.orb.y;
           this.orb.trail = [];
+          this.orb.shocked = false;
+          this.orbExplosion = null;
           this.versusShieldTimer = 1.4;
           this.versusLastRespawnTxt = '';
           if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');

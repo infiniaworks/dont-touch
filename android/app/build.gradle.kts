@@ -34,16 +34,16 @@ android {
         minSdk = 24
         targetSdk = 36
         versionCode = 44
-        versionName = "2.8.4"
+        versionName = "2.8.5"
 
         // AdMob App ID is in AndroidManifest.xml (ca-app-pub-9045780182822407~5204943683).
-        // Set live Ad Unit IDs (with "/" not "~") in android/gradle.properties or via -P flags:
+        // Live AdMob Ad Unit IDs (release builds only; debug builds keep Google test IDs!):
         val releaseBannerId = project.findProperty("ADMOB_BANNER_ID") as String?
-            ?: "ca-app-pub-3940256099942544/9214589741" // Google official test adaptive banner
+            ?: "ca-app-pub-9045780182822407/6611633936"
         val releaseInterstitialId = project.findProperty("ADMOB_INTERSTITIAL_ID") as String?
-            ?: "ca-app-pub-3940256099942544/1033173712" // Google official test interstitial
+            ?: "ca-app-pub-9045780182822407/5079060414"
         val releaseRewardedId = project.findProperty("ADMOB_REWARDED_ID") as String?
-            ?: "ca-app-pub-3940256099942544/5224354917" // Google official test rewarded
+            ?: "ca-app-pub-9045780182822407/8307858984"
 
         buildConfigField("String", "ADMOB_BANNER_ID", "\"$releaseBannerId\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$releaseInterstitialId\"")

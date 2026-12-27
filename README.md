@@ -29,4 +29,4 @@ cd android
 ```
 
 ## Contact
-InfiniaWorks — [contact@infiniaworks.id](mailto:contact@infiniaworks.id)
+[InfiniaWorks](https://infiniaworks.id) — [contact@infiniaworks.id](mailto:contact@infiniaworks.id)

@@ -617,21 +617,24 @@
       if (spotRoute) spotRoute.textContent = rt.name;
       if (spotLevels) spotLevels.textContent = `${w.maxLevel.toLocaleString()} Levels`;
       if (spotTag) spotTag.textContent = w.tagline || '';
-      cards.forEach((c, i) => c.btn.classList.toggle('is-active', i === idx));
+      cards.forEach((c) => c.btn.classList.toggle('is-active', c.worldIdx === idx));
     }
 
-    worldsApi.WORLDS.forEach((w, idx) => {
+    // Duplicate the 11-world sequence once so the CSS marquee loops seamlessly forever!
+    const marqueeList = [...worldsApi.WORLDS, ...worldsApi.WORLDS];
+    marqueeList.forEach((w, seqIdx) => {
+      const worldIdx = seqIdx % worldsApi.WORLDS.length;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `w3d-card${idx === 0 ? ' is-active' : ''}`;
+      btn.className = `w3d-card${worldIdx === 0 ? ' is-active' : ''}`;
       btn.innerHTML = `
         <canvas class="w3d-canvas" width="68" height="60" aria-hidden="true"></canvas>
         <span class="w3d-name">${w.shortName || w.name}</span>
       `;
-      btn.addEventListener('click', () => selectWorldSpotlight(idx));
+      btn.addEventListener('click', () => selectWorldSpotlight(worldIdx));
       worldsGrid.appendChild(btn);
       const cv = btn.querySelector('.w3d-canvas');
-      cards.push({ btn, canvas: cv, ctx: cv.getContext('2d'), world: w });
+      cards.push({ btn, canvas: cv, ctx: cv.getContext('2d'), world: w, worldIdx });
     });
 
     selectWorldSpotlight(0);

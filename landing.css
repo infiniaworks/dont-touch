@@ -637,13 +637,37 @@ body {
   gap: 14px;
 }
 
+.worlds-marquee-wrap {
+  width: 100%;
+  overflow: hidden;
+  padding: 4px 0 6px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 5%, #000 95%, transparent 100%);
+}
+
 .worlds-3d-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
   gap: 10px;
+  padding-right: 10px;
+  animation: worldsMarquee 32s linear infinite;
+  will-change: transform;
+}
+
+.worlds-marquee-wrap:hover .worlds-3d-grid,
+.worlds-marquee-wrap:focus-within .worlds-3d-grid {
+  animation-play-state: paused;
+}
+
+@keyframes worldsMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 
 .w3d-card {
+  flex: 0 0 88px;
+  width: 88px;
   appearance: none;
   border: 1.5px solid #eee7f8;
   background: linear-gradient(180deg, #ffffff 0%, #faf7ff 100%);

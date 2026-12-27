@@ -519,7 +519,7 @@ body.ads-removed .web-ad-bottom {
 }
 
 /* ---- Full-Screen Cloud Sky World Map ---- */
-.overlay-worldmap {
+.overlay.overlay-worldmap {
   padding: 0;
   justify-content: space-between;
   background: #e9f3ff;
@@ -550,7 +550,7 @@ body.ads-removed .web-ad-bottom {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 10px;
-  padding: 16px 16px 0;
+  padding: max(12px, env(safe-area-inset-top)) 14px 0;
   pointer-events: none;
 }
 
@@ -595,7 +595,7 @@ body.ads-removed .web-ad-bottom {
   display: flex;
   align-items: stretch;
   gap: 7px;
-  padding: 8px 12px 6px;
+  padding: 6px 10px 8px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;

@@ -2465,6 +2465,9 @@
 
     openLevelSelect() {
       if (!this.levelSelectOverlay) return;
+      if (window.DT_Loader && typeof window.DT_Loader.pulse === 'function') {
+        window.DT_Loader.pulse('Opening World Map', 240);
+      }
       const w = this.activeWorld || getWorldByIndex(0);
       const maxLv = Math.max(0, this.maxReachedLevel);
       if (this.levelMaxHint) this.levelMaxHint.textContent = String(maxLv);
@@ -3752,7 +3755,9 @@
       this.globalLoading = true;
       this.globalError = null;
       if (targetContainer) {
-        targetContainer.innerHTML = '<div class="lb-empty">Loading global scores…</div>';
+        targetContainer.innerHTML = window.DT_Loader && typeof window.DT_Loader.inline === 'function'
+          ? window.DT_Loader.inline('Loading global scores…')
+          : '<div class="lb-empty">Loading global scores…</div>';
       }
       try {
         const res = await onlineBoard.fetchGlobalTop(limit);
@@ -4383,6 +4388,9 @@
         this.cloudAuthMode === 'signup' ? 'Creating account & saving journey…' : 'Checking login & restoring journey…',
         'loading'
       );
+      if (window.DT_Loader && typeof window.DT_Loader.show === 'function') {
+        window.DT_Loader.show(this.cloudAuthMode === 'signup' ? 'Saving Your Journey' : 'Loading Your Journey');
+      }
       this._syncCloudUI();
 
       try {
@@ -4404,6 +4412,7 @@
       } catch (err) {
         this._setCloudStatus(this.cloudStatus, err && err.message ? err.message : 'Could not connect.', '');
       } finally {
+        if (window.DT_Loader && typeof window.DT_Loader.hide === 'function') window.DT_Loader.hide();
         this.cloudSyncBusy = false;
         if (this.cloudSubmitBtn) this.cloudSubmitBtn.disabled = false;
         this._syncCloudUI();
@@ -4636,6 +4645,9 @@
       triggerHaptic('bonus');
       audio.playPop();
       this._closeAllForVersusJoin();
+      if (window.DT_Loader && typeof window.DT_Loader.show === 'function') {
+        window.DT_Loader.show('Joining Versus Match');
+      }
       try {
         await this.versus.respondInvite(this.cloudSession.usernameKey, inv, 'accepted');
         const room = await this.versus.joinRoom({
@@ -4653,6 +4665,8 @@
         if (this.versusOverlay) this.versusOverlay.classList.remove('hidden');
         this._showVersusWorldPicker();
         this._setCloudStatus(this.vsStatus, err && err.message ? err.message : 'Could not join room.', '');
+      } finally {
+        if (window.DT_Loader && typeof window.DT_Loader.hide === 'function') window.DT_Loader.hide();
       }
     }
 
@@ -4732,6 +4746,9 @@
       triggerHaptic('tap');
       audio.playPop();
       this._setCloudStatus(this.vsStatus, `Creating ${world.name} room…`, 'loading');
+      if (window.DT_Loader && typeof window.DT_Loader.show === 'function') {
+        window.DT_Loader.show(`Creating ${world.name}`);
+      }
       try {
         const room = await this.versus.createRoom({
           hostKey: this.cloudSession.usernameKey,
@@ -4746,6 +4763,8 @@
         this._startVersusLobbyPolling();
       } catch (err) {
         this._setCloudStatus(this.vsStatus, err && err.message ? err.message : 'Could not create room.', '');
+      } finally {
+        if (window.DT_Loader && typeof window.DT_Loader.hide === 'function') window.DT_Loader.hide();
       }
     }
 
@@ -4870,11 +4889,16 @@
       this.versusRoom.status = 'playing';
       this.versusRoom.startedAtMs = now;
       this.versusRoom.endsAtMs = now + (this.versusRoom.durationSec * 1000);
+      if (window.DT_Loader && typeof window.DT_Loader.show === 'function') {
+        window.DT_Loader.show('Starting Versus Match');
+      }
       try {
         this.versusRoom = await this.versus.writeRoom(this.versusRoom);
         this._beginVersusMatch(this.versusRoom);
       } catch (err) {
         this._setCloudStatus(this.vsLobbyStatus, err && err.message ? err.message : 'Could not start match.', '');
+      } finally {
+        if (window.DT_Loader && typeof window.DT_Loader.hide === 'function') window.DT_Loader.hide();
       }
     }
 

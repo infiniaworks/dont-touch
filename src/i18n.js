@@ -773,6 +773,72 @@
     return page;
   }
 
+  function fitButtonEl(el) {
+    if (!el || !el.isConnected) return;
+    if (el.offsetParent === null && (!el.getClientRects || el.getClientRects().length === 0)) return;
+    // Reset to natural stylesheet size first so switching back to a shorter language restores full crisp size
+    if (!el.dataset.dtBaseFont) {
+      const cs = window.getComputedStyle(el);
+      const px = parseFloat(cs.fontSize);
+      if (Number.isFinite(px) && px > 0) el.dataset.dtBaseFont = String(px);
+    }
+    const basePx = parseFloat(el.dataset.dtBaseFont || '0');
+    if (!Number.isFinite(basePx) || basePx <= 0) return;
+
+    el.style.fontSize = '';
+    el.style.letterSpacing = '';
+    el.style.whiteSpace = '';
+
+    // Check overflow on both the button itself and its inner span text
+    const maxW = el.clientWidth;
+    if (maxW <= 12) return;
+    const minPx = Math.max(10, Math.round(basePx * 0.68 * 10) / 10);
+    let curPx = basePx;
+    let guard = 0;
+
+    const isOverflowing = () => el.scrollWidth > el.clientWidth + 1;
+
+    if (!isOverflowing()) return;
+    el.style.letterSpacing = '0.01em';
+    while (isOverflowing() && curPx > minPx && guard < 18) {
+      curPx = Math.max(minPx, Math.round((curPx - 0.6) * 10) / 10);
+      el.style.fontSize = `${curPx}px`;
+      guard += 1;
+    }
+    // If still slightly wider than a narrow button even at minPx, wrap cleanly inside instead of spilling over
+    if (isOverflowing()) {
+      el.style.whiteSpace = 'normal';
+      el.style.lineHeight = '1.12';
+    }
+  }
+
+  function fitButtons() {
+    if (typeof document === 'undefined') return;
+    const sel = [
+      '.start-main-btns .primary-btn',
+      '.gameover-card .continue-btn',
+      '.gameover-card .btn-again',
+      '.coffee-btn',
+      '.cloud-save-pill',
+      '.music-pill',
+      '.story-skip-btn',
+      '.story-next-btn',
+      '.web-home-btn',
+      '.nav-play',
+      '.hero-actions .btn',
+      '.hc-tab',
+      '.studio-chip-btn',
+      '.studio-cta',
+      '.vs-start-btn',
+      '.map-play-btn',
+      '.wardrobe-buy-btn',
+      '.wardrobe-done-btn',
+    ].join(',');
+    try {
+      document.querySelectorAll(sel).forEach((el) => fitButtonEl(el));
+    } catch (_) {}
+  }
+
   function applyDomTranslations() {
     try { document.documentElement.lang = currentLang; } catch (_) {}
     document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -789,6 +855,46 @@
     document.querySelectorAll('.dt-lang-opt').forEach((opt) => {
       opt.classList.toggle('is-active', opt.getAttribute('data-lang') === currentLang);
     });
+    // Auto-fit button text sizes after DOM updates paint
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => fitButtons());
+    } else {
+      setTimeout(fitButtons, 0);
+    }
+  }
+
+  // Re-fit buttons whenever the viewport resizes or webfonts finish loading
+  if (typeof window !== 'undefined') {
+    let dtFitTimer = null;
+    window.addEventListener('resize', () => {
+      if (dtFitTimer) clearTimeout(dtFitTimer);
+      dtFitTimer = setTimeout(fitButtons, 140);
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => fitButtons()).catch(() => {});
+    }
+    if (typeof MutationObserver === 'function') {
+      const watchOverlays = () => {
+        if (!document.body) return;
+        const obs = new MutationObserver((muts) => {
+          for (let i = 0; i < muts.length; i++) {
+            const t = muts[i].target;
+            if (t && t.classList && !t.classList.contains('hidden')) {
+              requestAnimationFrame(() => fitButtons());
+              break;
+            }
+          }
+        });
+        document.querySelectorAll('.overlay').forEach((ov) => {
+          obs.observe(ov, { attributes: true, attributeFilter: ['class'] });
+        });
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', watchOverlays, { once: true });
+      } else {
+        watchOverlays();
+      }
+    }
   }
 
   function setLang(code) {
@@ -925,6 +1031,7 @@
     translateStoryPage,
     translateStoryPageAsync,
     applyDomTranslations,
+    fitButtons,
     onChange,
     mountPicker,
   };

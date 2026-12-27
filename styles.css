@@ -4168,6 +4168,33 @@ body.ads-removed .web-adst-corner {
   filter: grayscale(0.7);
 }
 
+/* ---- Auto-fit safety net for translated button labels (zero overflow / overlap) ---- */
+.start-main-btns .primary-btn,
+.gameover-card .continue-btn,
+.gameover-card .btn-again,
+.coffee-btn,
+.cloud-save-pill,
+.music-pill,
+.web-home-btn,
+.story-skip-btn,
+.story-next-btn,
+.primary-btn,
+.secondary-btn {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: center;
+}
+
+.start-main-btns .primary-btn span,
+.gameover-card .continue-btn span,
+.gameover-card .btn-again span,
+.coffee-btn span,
+.web-home-btn span {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* Reduced motion friendliness */
 @media (prefers-reduced-motion: reduce) {
   .title-block,

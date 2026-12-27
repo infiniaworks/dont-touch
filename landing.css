@@ -1199,3 +1199,17 @@ body.ads-removed .adst-home-wide {
     transform: scale(0.82);
   }
 }
+
+/* ---- Auto-fit safety net for translated button labels (zero overflow / overlap) ---- */
+.nav-play,
+.hero-actions .btn,
+.hc-tab,
+.studio-chip-btn,
+.studio-cta,
+.world-explore-btn {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+}

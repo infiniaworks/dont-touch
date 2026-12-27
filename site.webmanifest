@@ -1,0 +1,25 @@
+{
+  "name": "Don't Touch — Cute Arcade Dodging Game",
+  "short_name": "Don't Touch",
+  "description": "Guide Pip across 11 floating pastel worlds, collect cute costumes, enjoy narrated stories, and compete in 4-Player Versus on Web & Android.",
+  "start_url": "/play.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fff3eb",
+  "theme_color": "#ff7aa2",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

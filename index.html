@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fff3eb" />
   <title>Don't Touch — Cute Arcade Dodging Game</title>
   <link rel="icon" type="image/png" href="store-assets/icon-512.png" />
-  <link rel="stylesheet" href="landing.css?v=1.5.7" />
+  <link rel="stylesheet" href="landing.css?v=1.6.0" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9045780182822407"
      crossorigin="anonymous"></script>
 </head>
@@ -98,26 +98,63 @@
       </div>
     </section>
 
-    <!-- Versus, Costumes & Cloud Save -->
+    <!-- Interactive Pip Closet & Live Versus Showcase -->
     <section class="section">
-      <h2 class="section-title">Versus, Costumes &amp; Cloud Save</h2>
-      <p class="section-sub">Compete live with friends, dress up Pip with free &amp; unlockable looks, and keep your journey synced everywhere!</p>
-      <div class="grid-3">
-        <article class="card card-versus">
-          <div class="card-emoji">⚔️</div>
-          <h3>4-Player Versus</h3>
-          <p>Host your completed worlds in <strong>60s, 90s, or 2-minute</strong> battles! Invite up to 4 friends by username, shove rivals across the arena for <strong>+10 KO</strong> bonuses, and respawn in 1.5s until time runs out.</p>
-        </article>
-        <article class="card card-closet">
-          <div class="card-emoji">👕</div>
-          <h3>Pip's Closet</h3>
-          <p>Mix &amp; match <strong>18 cute colors</strong> (with <strong>5 FREE starter colors!</strong>), hats, scarves, sailor collars, hero capes, and sparkly eyes — try any look live on Pip before unlocking!</p>
-        </article>
-        <article class="card card-cloud">
-          <div class="card-emoji">☁️</div>
-          <h3>Cloud Journey Save</h3>
-          <p>Create a simple username &amp; password to save your best score, all <strong>11 worlds</strong>, unlocked stories, coins, costumes, and saved friends across web &amp; Android.</p>
-        </article>
+      <h2 class="section-title">Dress Up Pip &amp; Clash Live</h2>
+      <p class="section-sub">Tap Pip or try every color, hat, outfit &amp; eye right here — no download needed!</p>
+
+      <div class="showcase-grid">
+        <!-- Live Interactive Pip Try-On Studio -->
+        <div class="closet-studio">
+          <div class="studio-stage">
+            <canvas id="homePipCanvas" width="220" height="184" title="Tap Pip to boop!"></canvas>
+            <div class="studio-look-pill" id="homePipLookName">Pip Pink</div>
+            <div class="studio-mini-actions">
+              <button type="button" class="studio-chip-btn" id="homePipRandomBtn">🎲 Surprise Me</button>
+              <button type="button" class="studio-chip-btn is-ghost" id="homePipResetBtn">Reset</button>
+            </div>
+          </div>
+
+          <div class="studio-picker">
+            <div class="hc-tabs" id="homeClosetTabs" role="tablist">
+              <button type="button" class="hc-tab active" data-slot="color">🎨 Color</button>
+              <button type="button" class="hc-tab" data-slot="hat">👑 Hat</button>
+              <button type="button" class="hc-tab" data-slot="outfit">🧣 Outfit</button>
+              <button type="button" class="hc-tab" data-slot="eyes">😊 Eyes</button>
+            </div>
+            <div class="hc-grid" id="homeClosetGrid"></div>
+            <a class="btn btn-play-web studio-cta" href="play.html">
+              <span>Play with Pip →</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Compact Animated Versus Preview + Cloud Save -->
+        <div class="showcase-side">
+          <article class="card card-versus vs-demo-card">
+            <div class="vs-demo-head">
+              <h3>⚔️ 4-Player Versus</h3>
+              <span class="mini-pill">60s · 90s · 2m</span>
+            </div>
+            <canvas id="homeVersusCanvas" class="vs-demo-canvas" width="290" height="148" aria-label="Animated 4-player orb clash preview"></canvas>
+            <p class="vs-demo-caption">Invite friends by username, shove rivals for <strong>+10 KO</strong>, respawn in <strong>1.5s</strong>!</p>
+            <a class="mini-link-btn" href="play.html">Try Versus →</a>
+          </article>
+
+          <article class="card card-cloud cloud-mini-card">
+            <div class="vs-demo-head">
+              <h3>☁️ Cloud Save</h3>
+              <span class="mini-pill is-mint">Web + Android</span>
+            </div>
+            <div class="cloud-mini-chips">
+              <span>🌍 11 Worlds</span>
+              <span>📖 Stories</span>
+              <span>🪙 Coins</span>
+              <span>👕 Looks</span>
+              <span>👥 Friends</span>
+            </div>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -210,6 +247,8 @@
            data-ad-slot="9249643247"></ins>
     </div>
   </aside>
+  <script src="src/wardrobe.js?v=2.6.4"></script>
+  <script src="src/home-showcase.js?v=1.0.0"></script>
   <script>
     (function () {
       function pushVisibleAds() {

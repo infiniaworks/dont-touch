@@ -384,6 +384,38 @@
     };
   }
 
+  async function checkEmailAvailable(emailRaw, ignoreUsernameKey) {
+    const cleanEmail = String(emailRaw || '').trim().toLowerCase();
+    if (!cleanEmail) return true;
+    const cfg = getConfig();
+    const excludeKey = normalizeUsername(ignoreUsernameKey || '');
+    // Scan player_saves directly so 1-email-per-username works everywhere even offline from API!
+    let pageToken = '';
+    for (let page = 0; page < 8; page += 1) {
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/${encodeURIComponent(cfg.collection)}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+      const res = await fetch(url);
+      if (!res.ok) return true;
+      const data = await res.json();
+      const docs = Array.isArray(data && data.documents) ? data.documents : [];
+      for (let i = 0; i < docs.length; i += 1) {
+        const f = docs[i] && docs[i].fields;
+        if (!f) continue;
+        const uKey = normalizeUsername(readField(f, 'usernameKey', ''));
+        if (excludeKey && uKey === excludeKey) continue;
+        try {
+          const j = JSON.parse(readField(f, 'journeyJson', '{}'));
+          const savedEmail = String((j && j.email) || '').trim().toLowerCase();
+          if (savedEmail && savedEmail === cleanEmail) {
+            return false;
+          }
+        } catch (_) {}
+      }
+      if (!data || !data.nextPageToken) break;
+      pageToken = data.nextPageToken;
+    }
+    return true;
+  }
+
   async function registerAccount(usernameRaw, passwordRaw, localJourney, emailRaw) {
     if (!isConfigured()) throw new Error('Cloud Save is not configured.');
     const { key, display, password } = validateCredentials(usernameRaw, passwordRaw);
@@ -394,6 +426,12 @@
     const existing = await fetchAccount(key);
     if (existing) {
       throw new Error('That username is already taken. Try logging in!');
+    }
+    if (cleanEmail) {
+      const available = await checkEmailAvailable(cleanEmail, key);
+      if (!available) {
+        throw new Error('That email is already linked to another username.');
+      }
     }
     const salt = randomSaltHex();
     const passwordHash = await hashPassword(password, salt);
@@ -469,23 +507,20 @@
     return true;
   }
 
-  async function requestPasswordReset(usernameRaw, emailRaw) {
-    const key = normalizeUsername(usernameRaw);
+  async function requestPasswordReset(emailRaw) {
     const email = String(emailRaw || '').trim().toLowerCase();
-    if (key.length < 3) throw new Error('Enter your username (3+ characters).');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid recovery email.');
     const res = await fetch(DEFAULT_CONFIG.resetEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'request', username: key, email }),
+      body: JSON.stringify({ action: 'request', email }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Could not send reset code (HTTP ${res.status}).`);
-    return { usernameKey: key, email, token: data.token };
+    return { usernameKey: data.usernameKey, displayName: data.displayName || data.usernameKey, email, token: data.token };
   }
 
   async function completePasswordReset({ usernameKey, email, code, token, newPassword, localJourney }) {
-    const key = normalizeUsername(usernameKey);
     const pw = String(newPassword || '');
     if (pw.length < 4) throw new Error('New password must be at least 4 characters.');
     if (!/^\d{6}$/.test(String(code || '').trim())) throw new Error('Enter the 6-digit code from your email.');
@@ -493,18 +528,19 @@
     const res = await fetch(DEFAULT_CONFIG.resetEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'verify', username: key, email, code: String(code).trim(), token }),
+      body: JSON.stringify({ action: 'verify', username: usernameKey || '', email, code: String(code).trim(), token }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.verified) throw new Error(data.error || 'Invalid or expired reset code.');
 
-    const existing = await fetchAccount(key);
+    const resolvedKey = normalizeUsername(data.usernameKey || usernameKey);
+    const existing = await fetchAccount(resolvedKey);
     if (!existing) throw new Error('Account not found.');
     const salt = randomSaltHex();
     const passwordHash = await hashPassword(pw, salt);
     const session = {
-      usernameKey: existing.usernameKey || key,
-      displayName: existing.displayName || key,
+      usernameKey: existing.usernameKey || resolvedKey,
+      displayName: existing.displayName || resolvedKey,
       salt,
       passwordHash,
       lastSyncAt: new Date().toISOString(),
@@ -527,6 +563,7 @@
     registerAccount,
     loginAccount,
     syncAccount,
+    checkEmailAvailable,
     notifyRecoveryEmailSaved,
     requestPasswordReset,
     completePasswordReset,

@@ -604,14 +604,10 @@
             </form>
           </div>
 
-          <!-- Forgot Password View (Resend 6-digit email reset code) -->
+          <!-- Forgot Password View (Email-only — 1 email binds to 1 username!) -->
           <div id="cloudResetView" class="cloud-view hidden">
-            <p class="cloud-desc">We'll email a 6-digit reset code to your saved recovery email via InfiniaWorks.</p>
+            <p class="cloud-desc">Enter your recovery email — we'll send your 6-digit reset code &amp; linked username!</p>
             <div class="cloud-form" id="cloudResetStep1">
-              <label class="cloud-field">
-                <span>Username</span>
-                <input type="text" id="cloudResetUserInput" class="cloud-input" maxlength="20" placeholder="your username" autocapitalize="none" spellcheck="false" />
-              </label>
               <label class="cloud-field">
                 <span>Recovery Email</span>
                 <input type="email" id="cloudResetEmailInput" class="cloud-input" maxlength="120" placeholder="you@gmail.com" autocomplete="email" />
@@ -789,9 +785,9 @@
   <script src="src/wardrobe.js?v=2.7.1"></script>
   <script src="src/patterns.js?v=2.7.1"></script>
   <script src="src/leaderboard.js?v=2.7.1"></script>
-  <script src="src/cloudsave.js?v=2.7.3"></script>
-  <script src="src/versus.js?v=2.7.3"></script>
-  <script src="src/game.js?v=2.7.3"></script>
+  <script src="src/cloudsave.js?v=2.7.4"></script>
+  <script src="src/versus.js?v=2.7.4"></script>
+  <script src="src/game.js?v=2.7.4"></script>
   <script>
     if (window.DT_I18n) {
       window.DT_I18n.mountPicker(document.getElementById('playLangMount'), { compact: true });

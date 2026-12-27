@@ -3940,19 +3940,28 @@
       if (this.cloudSaveEmailBtn) {
         this.cloudSaveEmailBtn.addEventListener('click', async () => {
           const val = String(this.cloudAccountEmailInput ? this.cloudAccountEmailInput.value : '').trim().toLowerCase();
-          if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-            this._setCloudStatus(this.cloudAccountStatus, 'Please enter a valid email address.', '');
-            return;
-          }
-          this.savedRecoveryEmail = val;
-          try { localStorage.setItem('dont_touch_recovery_email_v1', val); } catch (_) {}
           if (!val) {
+            this.savedRecoveryEmail = '';
+            try { localStorage.removeItem('dont_touch_recovery_email_v1'); } catch (_) {}
             this._scheduleCloudSync(400);
             this._setCloudStatus(this.cloudAccountStatus, 'Recovery email cleared.', 'ok');
             return;
           }
-          this._setCloudStatus(this.cloudAccountStatus, 'Saving & sending confirmation email…', 'loading');
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+            this._setCloudStatus(this.cloudAccountStatus, 'Please enter a valid email address.', '');
+            return;
+          }
+          this._setCloudStatus(this.cloudAccountStatus, 'Checking & saving recovery email…', 'loading');
           try {
+            if (this.cloudSave && this.cloudSession && typeof this.cloudSave.checkEmailAvailable === 'function') {
+              const available = await this.cloudSave.checkEmailAvailable(val, this.cloudSession.usernameKey);
+              if (!available) {
+                this._setCloudStatus(this.cloudAccountStatus, 'That email is already linked to another username.', '');
+                return;
+              }
+            }
+            this.savedRecoveryEmail = val;
+            try { localStorage.setItem('dont_touch_recovery_email_v1', val); } catch (_) {}
             await this._performCloudSync(false);
             if (this.cloudSave && this.cloudSession && typeof this.cloudSave.notifyRecoveryEmailSaved === 'function') {
               await this.cloudSave.notifyRecoveryEmailSaved(this.cloudSession.usernameKey, this.cloudSession.displayName, val);
@@ -4256,17 +4265,16 @@
 
     async _requestPasswordResetCode() {
       if (!this.cloudSave) return;
-      const user = this.cloudResetUserInput ? this.cloudResetUserInput.value : '';
       const email = this.cloudResetEmailInput ? this.cloudResetEmailInput.value : '';
       if (this.cloudSendCodeBtn) this.cloudSendCodeBtn.disabled = true;
       if (this.cloudSendCodeLabel) this.cloudSendCodeLabel.textContent = 'SENDING…';
-      this._setCloudStatus(this.cloudResetStatus, 'Sending 6-digit code via email…', 'loading');
+      this._setCloudStatus(this.cloudResetStatus, 'Finding account & sending 6-digit code…', 'loading');
       try {
-        const state = await this.cloudSave.requestPasswordReset(user, email);
+        const state = await this.cloudSave.requestPasswordReset(email);
         this.cloudResetState = state;
         if (this.cloudResetStep1) this.cloudResetStep1.classList.add('hidden');
         if (this.cloudResetStep2) this.cloudResetStep2.classList.remove('hidden');
-        this._setCloudStatus(this.cloudResetStatus, `Code sent to ${state.email}! Check your inbox.`, 'ok');
+        this._setCloudStatus(this.cloudResetStatus, `Code sent to ${state.email} for @${state.displayName}!`, 'ok');
       } catch (err) {
         this._setCloudStatus(this.cloudResetStatus, err && err.message ? err.message : 'Could not send reset code.', '');
       } finally {

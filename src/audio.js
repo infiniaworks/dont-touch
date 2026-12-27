@@ -22,6 +22,8 @@
       this.musicStep = 0;
       this.musicLevel = 0;
       this.musicTrack = 'auto';
+      this.voiceEl = null;
+      this.voiceHandlers = null;
       try {
         const savedTrack = localStorage.getItem(STORAGE_MUSIC_TRACK_KEY);
         if (savedTrack && MUSIC_TRACKS.some((t) => t.id === savedTrack)) {
@@ -80,12 +82,25 @@
       return this._buildLevelMusic(level);
     }
 
+    _ensureVoiceEl() {
+      if (!this.voiceEl && typeof Audio !== 'undefined') {
+        const el = new Audio();
+        el.preload = 'auto';
+        el.volume = 0.9;
+        el.playsInline = true;
+        this.voiceEl = el;
+      }
+      return this.voiceEl;
+    }
+
     unlock() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        this.ctx = new AudioCtx();
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
       }
+      this._ensureVoiceEl();
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().then(() => {
           if (this.musicPlaying && !this.muted && !this.musicTimer && this.musicTrack !== 'off') {
@@ -185,8 +200,16 @@
       }
       this.musicPlaying = true;
       this._clearMusicTimer();
-      if (!this.muted && this.ctx && this.ctx.state === 'running') {
-        this._scheduleNextBeat();
+      if (!this.muted && this.ctx) {
+        if (this.ctx.state === 'running') {
+          this._scheduleNextBeat();
+        } else if (this.ctx.state === 'suspended') {
+          this.ctx.resume().then(() => {
+            if (this.musicPlaying && !this.muted && !this.musicTimer && this.musicTrack !== 'off') {
+              this._scheduleNextBeat();
+            }
+          }).catch(() => {});
+        }
       }
     }
 
@@ -211,13 +234,16 @@
       const cfg = this.musicConfig;
       const step = this.musicStep % cfg.melody.length;
       if (this.ctx && this.ctx.state === 'running') {
+        // Gently duck cozy background music while the storyteller voiceover is speaking
+        const voiceActive = Boolean((this.voiceEl && !this.voiceEl.paused && !this.voiceEl.ended) || ('speechSynthesis' in window && window.speechSynthesis.speaking));
+        const duck = voiceActive ? 0.48 : 1.0;
         const noteIdx = cfg.melody[step];
         if (noteIdx >= 0) {
           this._tone({
             freq: cfg.scale[noteIdx] * cfg.transpose,
             type: cfg.leadWave,
             duration: (cfg.stepMs / 1000) * 1.4,
-            gain: 0.032,
+            gain: 0.044 * duck,
           });
         }
         const bassIdx = cfg.bass[step];
@@ -226,7 +252,7 @@
             freq: cfg.scale[bassIdx] * cfg.transpose * 0.5,
             type: 'sine',
             duration: (cfg.stepMs / 1000) * 2.6,
-            gain: 0.028,
+            gain: 0.036 * duck,
           });
         }
         if (step === 6 && this.musicStep % 16 === 14) {
@@ -234,7 +260,7 @@
             freq: cfg.scale[cfg.scale.length - 1] * cfg.transpose * 2,
             type: 'sine',
             duration: 0.22,
-            gain: 0.015,
+            gain: 0.02 * duck,
           });
         }
       }
@@ -263,39 +289,64 @@
       });
     }
 
-    playVoiceFile(src, onEnd) {
+    playVoiceFile(src, onEnd, fallbackText, fallbackLang) {
       this.stopSpeech();
       if (this.muted || !src) return false;
       try {
-        const el = new Audio(src);
-        el.preload = 'auto';
-        el.volume = 0.86;
-        this.voiceEl = el;
+        const el = this._ensureVoiceEl();
+        if (!el) {
+          return fallbackText ? this.speakText(fallbackText, fallbackLang || 'en-US', onEnd) : false;
+        }
         let finished = false;
-        const done = () => {
+        const clearHandlers = () => {
+          if (this.voiceHandlers) {
+            el.removeEventListener('ended', this.voiceHandlers.onEnded);
+            el.removeEventListener('error', this.voiceHandlers.onError);
+            this.voiceHandlers = null;
+          }
+        };
+        const tryFallback = () => {
           if (finished) return;
           finished = true;
-          if (this.voiceEl === el) this.voiceEl = null;
+          clearHandlers();
+          if (fallbackText && !this.muted && this.speakText(fallbackText, fallbackLang || 'en-US', onEnd)) {
+            return;
+          }
           if (typeof onEnd === 'function') onEnd();
         };
-        el.addEventListener('ended', done);
-        el.addEventListener('error', done);
+        const onEnded = () => {
+          if (finished) return;
+          finished = true;
+          clearHandlers();
+          if (typeof onEnd === 'function') onEnd();
+        };
+        const onError = () => tryFallback();
+        this.voiceHandlers = { onEnded, onError };
+        el.addEventListener('ended', onEnded);
+        el.addEventListener('error', onError);
+        el.src = src;
+        el.currentTime = 0;
+        el.volume = 0.9;
         const promise = el.play();
         if (promise && typeof promise.catch === 'function') {
-          promise.catch(() => done());
+          promise.catch(() => tryFallback());
         }
         return true;
       } catch (_) {
-        return false;
+        return fallbackText ? this.speakText(fallbackText, fallbackLang || 'en-US', onEnd) : false;
       }
     }
 
     stopSpeech() {
       try {
         if (this.voiceEl) {
+          if (this.voiceHandlers) {
+            this.voiceEl.removeEventListener('ended', this.voiceHandlers.onEnded);
+            this.voiceEl.removeEventListener('error', this.voiceHandlers.onError);
+            this.voiceHandlers = null;
+          }
           this.voiceEl.pause();
-          this.voiceEl.currentTime = 0;
-          this.voiceEl = null;
+          try { this.voiceEl.currentTime = 0; } catch (_) {}
         }
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       } catch (_) {}

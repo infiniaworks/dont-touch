@@ -3569,13 +3569,18 @@
         fromLibrary: Boolean(opts.fromLibrary),
         onDone: typeof opts.onDone === 'function' ? opts.onDone : null,
       };
-      this._renderStoryPage();
-      this.storyOverlay.classList.remove('hidden');
+      // Unlock AudioContext + reusable voice element BEFORE starting voiceover & music!
+      audio.unlock();
+      if (!audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
+        if (!audio.musicPlaying) audio.startMusic(this.currentLevel || 0);
+      }
       if (mode === 'ending' || mode === 'close_book') {
         audio.playEndingFanfare();
       } else {
         audio.playStoryChime();
       }
+      this._renderStoryPage();
+      this.storyOverlay.classList.remove('hidden');
     }
 
     _renderStoryPage() {
@@ -3635,9 +3640,14 @@
         } else {
           voiceFile = `assets/audio/${s.chapterId || s.mode}-${s.idx}.mp3`;
         }
-        spoken = audio.playVoiceFile(voiceFile, () => {
-          if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
-        });
+        spoken = audio.playVoiceFile(
+          voiceFile,
+          () => {
+            if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
+          },
+          `${displayPage.title}. ${displayPage.text}`,
+          'en-US'
+        );
       } else if (typeof audio.speakText === 'function') {
         spoken = audio.speakText(`${displayPage.title}. ${displayPage.text}`, curLang, () => {
           if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
@@ -5970,6 +5980,10 @@
 
       this.playBtn.addEventListener('click', () => {
         triggerHaptic('tap');
+        audio.unlock();
+        if (!audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
+          if (!audio.musicPlaying) audio.startMusic(this.currentLevel || 0);
+        }
         const nextUncompleted = this._findNextUncompletedWorld();
         if (!nextUncompleted) {
           // Every world is already complete — skip the opening story and open the World Map!
@@ -5993,7 +6007,7 @@
             || (WORLD_STORIES && WORLD_STORIES[targetWorld.id]);
           if (ws) {
             this._openStory('chapter', true, {
-              chapterId: ws.id,
+              chapterId: ws.voiceId || ws.id,
               pages: ws.pages,
               townId: targetWorld.id,
               unlockLv: ws.unlockLv || 0,

@@ -109,17 +109,25 @@
         ctx.fillStyle = 'rgba(255,255,255,0.65)';
         ctx.fillRect(-10.5, -3.2, 3.2, 1.9); ctx.fillRect(4, -3.2, 3.2, 1.9);
       } else if (eyes === 'eyes_heart') {
-        ctx.fillStyle = '#c9124e';
-        ctx.strokeStyle = '#470a24';
-        ctx.lineWidth = 1.2;
-        [-6, 6].forEach((hx) => {
+        // Plump kawaii Bezier hearts — vibrant cherry-ruby red with crisp soft white rim (NO black outline!)
+        ctx.fillStyle = '#ff245e';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 0.85;
+        [-5.9, 5.9].forEach((cx) => {
+          const cy = -0.9;
+          const s = 4.9;
           ctx.beginPath();
-          ctx.arc(hx - 1.7, -2.1, 2.3, 0, Math.PI * 2);
-          ctx.arc(hx + 1.7, -2.1, 2.3, 0, Math.PI * 2);
-          ctx.lineTo(hx, 3.8); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = 'rgba(255,255,255,0.85)';
-          ctx.beginPath(); ctx.arc(hx - 1.5, -2.7, 0.95, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#c9124e';
+          ctx.moveTo(cx, cy + s * 0.88);
+          ctx.bezierCurveTo(cx - s * 1.18, cy + s * 0.12, cx - s * 1.18, cy - s * 0.88, cx, cy - s * 0.26);
+          ctx.bezierCurveTo(cx + s * 1.18, cy - s * 0.88, cx + s * 1.18, cy + s * 0.12, cx, cy + s * 0.88);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.beginPath();
+          ctx.arc(cx - s * 0.34, cy - s * 0.18, s * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ff245e';
         });
       } else if (eyes === 'eyes_halo') {
         [-6.2, 6.2].forEach((sx) => {

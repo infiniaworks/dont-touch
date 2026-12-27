@@ -1923,6 +1923,12 @@ body.ads-removed .web-ad-bottom {
   line-height: 1;
 }
 
+.vs-world-planet {
+  width: 64px;
+  height: 58px;
+  display: block;
+}
+
 .vs-world-name {
   font-size: 12px;
   font-weight: 700;

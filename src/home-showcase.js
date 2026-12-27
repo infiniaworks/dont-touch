@@ -595,4 +595,67 @@
     }
     requestAnimationFrame(tickVs);
   }
+
+  // ---- 3. 11 INTERACTIVE 3D-STYLED WORLDS GALLERY ----
+  const worldsGrid = document.getElementById('homeWorldsGrid');
+  const spotCanvas = document.getElementById('homeSpotlightCanvas');
+  const spotName = document.getElementById('homeSpotName');
+  const spotRoute = document.getElementById('homeSpotRoute');
+  const spotLevels = document.getElementById('homeSpotLevels');
+  const spotTag = document.getElementById('homeSpotTag');
+  const worldsApi = window.DT_Worlds;
+
+  if (worldsGrid && worldsApi && Array.isArray(worldsApi.WORLDS) && typeof worldsApi.drawWorldPlanet === 'function') {
+    let activeWorldIdx = 0;
+    const cards = [];
+
+    function selectWorldSpotlight(idx) {
+      activeWorldIdx = idx;
+      const w = worldsApi.WORLDS[idx] || worldsApi.WORLDS[0];
+      const rt = (worldsApi.ROUTE_LABELS && worldsApi.ROUTE_LABELS[w.routeMode]) || { name: 'Vertical Sky' };
+      if (spotName) spotName.textContent = w.name;
+      if (spotRoute) spotRoute.textContent = rt.name;
+      if (spotLevels) spotLevels.textContent = `${w.maxLevel.toLocaleString()} Levels`;
+      if (spotTag) spotTag.textContent = w.tagline || '';
+      cards.forEach((c, i) => c.btn.classList.toggle('is-active', i === idx));
+    }
+
+    worldsApi.WORLDS.forEach((w, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `w3d-card${idx === 0 ? ' is-active' : ''}`;
+      btn.innerHTML = `
+        <canvas class="w3d-canvas" width="68" height="60" aria-hidden="true"></canvas>
+        <span class="w3d-name">${w.shortName || w.name}</span>
+      `;
+      btn.addEventListener('click', () => selectWorldSpotlight(idx));
+      worldsGrid.appendChild(btn);
+      const cv = btn.querySelector('.w3d-canvas');
+      cards.push({ btn, canvas: cv, ctx: cv.getContext('2d'), world: w });
+    });
+
+    selectWorldSpotlight(0);
+
+    const sctx = spotCanvas ? spotCanvas.getContext('2d') : null;
+    let wt = 0;
+    let lastW = performance.now();
+    function tickWorlds(now) {
+      const dt = Math.min(0.05, (now - lastW) / 1000);
+      lastW = now;
+      wt += dt;
+
+      for (let i = 0; i < cards.length; i += 1) {
+        const c = cards[i];
+        c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
+        worldsApi.drawWorldPlanet(c.ctx, c.world, 34, 30, 17, wt + i * 0.4, { locked: false });
+      }
+      if (sctx && spotCanvas) {
+        sctx.clearRect(0, 0, spotCanvas.width, spotCanvas.height);
+        const w = worldsApi.WORLDS[activeWorldIdx] || worldsApi.WORLDS[0];
+        worldsApi.drawWorldPlanet(sctx, w, 64, 58, 34, wt * 1.1, { locked: false });
+      }
+      requestAnimationFrame(tickWorlds);
+    }
+    requestAnimationFrame(tickWorlds);
+  }
 })();

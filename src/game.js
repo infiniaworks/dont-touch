@@ -1,7 +1,7 @@
 /* Don't Touch — Cute & Simple Hyper-Casual Arcade Game */
 (function () {
   const { STAGES, getStageForTime, getLevelProfile, getSmoothInterval, PatternSpawner } = window.DT_Patterns;
-  const { WORLDS, ROUTE_LABELS, CREATURE_STYLES, WORLD_STORIES, getWorldByIndex, getWorldWeather, getWorldCheckpointStory } = window.DT_Worlds || {
+  const { WORLDS, ROUTE_LABELS, CREATURE_STYLES, WORLD_STORIES, getWorldByIndex, getWorldWeather, getWorldCheckpointStory, drawWorldPlanet } = window.DT_Worlds || {
     WORLDS: [{ id: 'pastel_sky', index: 0, name: 'Pastel Sky', shortName: 'Sky', icon: '☁️', maxLevel: 999, routeMode: 'vertical', skyTop: '#ffefe6', skyBot: '#dff1ff', accent: '#ff8da6', islandTop: '#a8e3a8', islandRim: '#76c27e', weatherPool: ['sunny'] }],
     ROUTE_LABELS: { vertical: { name: 'Vertical', icon: '⬇️' }, horizontal: { name: 'Horizontal', icon: '➡️' }, pan_route: { name: 'Panning', icon: '🎥' }, tilt_3d: { name: '3D Route', icon: '🧭' } },
     CREATURE_STYLES: {},
@@ -4329,10 +4329,14 @@
         btn.type = 'button';
         btn.className = `vs-world-item${done ? '' : ' is-locked'}`;
         btn.innerHTML = `
-          <span class="vs-world-icon">${w.icon || '☁️'}</span>
+          <canvas class="vs-world-planet" width="64" height="58" aria-hidden="true"></canvas>
           <span class="vs-world-name">${this._escapeHtml(w.shortName || w.name)}</span>
           <span class="vs-world-badge">${done ? '✓ Completed · Host' : `🔒 Beat Lv. ${w.maxLevel}`}</span>
         `;
+        const pCanvas = btn.querySelector('.vs-world-planet');
+        if (pCanvas && typeof drawWorldPlanet === 'function') {
+          drawWorldPlanet(pCanvas.getContext('2d'), w, 32, 29, 17, w.index * 0.7, { locked: !done });
+        }
         btn.addEventListener('click', () => {
           if (!done) {
             triggerHaptic('tap');

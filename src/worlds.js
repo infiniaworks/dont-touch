@@ -373,6 +373,242 @@
     };
   }
 
+  // Shared miniature 3D-shaded floating planet/diorama renderer for each of the 11 worlds
+  function drawWorldPlanet(ctx, world, cx, cy, r, t = 0, opts = {}) {
+    const id = (world && world.id) || 'pastel_sky';
+    const locked = Boolean(opts && opts.locked);
+    ctx.save();
+    if (locked) ctx.globalAlpha = 0.62;
+    ctx.translate(cx, cy + Math.sin(t * 2.1 + ((world && world.index) || 0) * 0.9) * (r * 0.08));
+
+    // Soft floating drop shadow underneath planet
+    ctx.save();
+    ctx.fillStyle = 'rgba(84, 62, 118, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 1.24, r * 0.72, r * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Helper for tilted back/front ring
+    const drawRing = (color, innerW, tilt, frontHalf) => {
+      ctx.save();
+      ctx.rotate(tilt);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.48, r * 0.42, 0, frontHalf ? 0 : Math.PI, frontHalf ? Math.PI : Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = innerW;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // Back ring layer for ringed worlds
+    if (id === 'frost_nebula') drawRing('rgba(120, 245, 230, 0.55)', r * 0.16, -0.26, false);
+    if (id === 'sugar_galaxy') drawRing('rgba(255, 246, 224, 0.92)', r * 0.19, 0.14, false);
+    if (id === 'clockwork_skies') drawRing('rgba(217, 154, 54, 0.78)', r * 0.13, -0.18, false);
+    if (id === 'astral_express') drawRing('rgba(255, 223, 107, 0.78)', r * 0.11, -0.32, false);
+    if (id === 'mythic_prism') drawRing('rgba(255, 168, 232, 0.7)', r * 0.12, 0.28, false);
+
+    // Core 3D shape: crystal prism diamond for mythic_prism, plump globe for others
+    if (id === 'mythic_prism') {
+      ctx.save();
+      const wob = Math.sin(t * 1.6) * 0.06;
+      ctx.rotate(wob);
+      const pg = ctx.createLinearGradient(-r, -r, r, r);
+      pg.addColorStop(0, '#fff7ff');
+      pg.addColorStop(0.35, '#a8ecff');
+      pg.addColorStop(0.7, '#e2b0ff');
+      pg.addColorStop(1, '#ff9bd4');
+      ctx.fillStyle = pg;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.2, r * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.08);
+      ctx.lineTo(r * 0.88, -r * 0.1);
+      ctx.lineTo(0, r * 1.06);
+      ctx.lineTo(-r * 0.88, -r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Inner 3D facet highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.48)';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.08);
+      ctx.lineTo(r * 0.24, -r * 0.05);
+      ctx.lineTo(-r * 0.88, -r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(130, 88, 210, 0.2)';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.24, -r * 0.05);
+      ctx.lineTo(r * 0.88, -r * 0.1);
+      ctx.lineTo(0, r * 1.06);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else {
+      // Base 3D shaded sphere with world-specific lighting
+      const palettes = {
+        pastel_sky: ['#fff6fa', '#ffb8cf', '#d67da2'],
+        coral_lagoon: ['#d9fffb', '#44d0de', '#1b7a9e'],
+        emerald_canopy: ['#e6ffe0', '#5ed182', '#267a48'],
+        frost_nebula: ['#f2f8ff', '#9ec0ff', '#5664b8'],
+        amber_canyon: ['#fff0cc', '#f2a65a', '#b35429'],
+        neon_breeze: ['#f2d6ff', '#8f69f0', '#382a7a'],
+        sugar_galaxy: ['#fff2fa', '#ff9cd2', '#b86bd4'],
+        ember_peaks: ['#ffd5bd', '#eb6752', '#7a252c'],
+        clockwork_skies: ['#fff6df', '#e0b775', '#8f6331'],
+        astral_express: ['#e8edff', '#6c7cd9', '#2b2f6e'],
+      };
+      const pal = palettes[id] || palettes.pastel_sky;
+      const sg = ctx.createRadialGradient(-r * 0.34, -r * 0.36, r * 0.08, 0, 0, r);
+      sg.addColorStop(0, pal[0]);
+      sg.addColorStop(0.56, pal[1]);
+      sg.addColorStop(1, pal[2]);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Clip interior thematic land/texture bands
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      if (id === 'pastel_sky') {
+        // Green meadow cap + tiny pink castle spire
+        ctx.fillStyle = '#9fe39f';
+        ctx.beginPath(); ctx.ellipse(0, -r * 0.72, r * 1.1, r * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.beginPath(); ctx.ellipse(-r * 0.42, r * 0.28, r * 0.36, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(r * 0.34, r * 0.52, r * 0.42, r * 0.15, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'coral_lagoon') {
+        // Swirling ocean current stripes + warm sand reef
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+        ctx.beginPath(); ctx.ellipse(-r * 0.1, -r * 0.25, r * 1.0, r * 0.13, -0.18, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(r * 0.15, r * 0.28, r * 0.9, r * 0.14, 0.15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe3a8';
+        ctx.beginPath(); ctx.ellipse(r * 0.38, -r * 0.38, r * 0.36, r * 0.2, 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff8a7a';
+        ctx.beginPath(); ctx.arc(r * 0.34, -r * 0.42, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'emerald_canopy') {
+        // Lush leafy hills + glowing fireflies
+        ctx.fillStyle = '#2d8f52';
+        ctx.beginPath(); ctx.arc(-r * 0.45, r * 0.2, r * 0.48, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#92eb96';
+        ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.26, r * 0.34, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffe875';
+        ctx.beginPath();
+        ctx.arc(-r * 0.15 + Math.sin(t * 2) * r * 0.1, -r * 0.2, r * 0.08, 0, Math.PI * 2);
+        ctx.arc(r * 0.28, r * 0.34, r * 0.07, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === 'frost_nebula') {
+        // Snowy polar cap + crystalline facets
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.ellipse(0, -r * 0.72, r * 0.95, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(136, 250, 240, 0.45)';
+        ctx.beginPath(); ctx.moveTo(-r * 0.8, r * 0.1); ctx.lineTo(r * 0.1, -r * 0.18); ctx.lineTo(r * 0.85, r * 0.25); ctx.lineTo(0, r * 0.55); ctx.closePath(); ctx.fill();
+      } else if (id === 'amber_canyon') {
+        // Layered desert mesa bands
+        ctx.fillStyle = '#d46c31';
+        ctx.fillRect(-r, -r * 0.22, r * 2, r * 0.24);
+        ctx.fillStyle = '#ffd58a';
+        ctx.fillRect(-r, r * 0.12, r * 2, r * 0.2);
+        ctx.fillStyle = '#9e431f';
+        ctx.fillRect(-r, r * 0.48, r * 2, r * 0.22);
+      } else if (id === 'neon_breeze') {
+        // Synthwave pink sunset stripe + cyan grid lines
+        ctx.fillStyle = '#ff6ec7';
+        ctx.beginPath(); ctx.arc(0, -r * 0.2, r * 0.46, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(66, 230, 255, 0.75)';
+        ctx.lineWidth = Math.max(1, r * 0.05);
+        for (let gy = 0.05; gy <= 0.75; gy += 0.24) {
+          ctx.beginPath(); ctx.moveTo(-r, r * gy); ctx.lineTo(r, r * gy); ctx.stroke();
+        }
+      } else if (id === 'sugar_galaxy') {
+        // Macaron cream stripe + colorful rainbow sprinkles
+        ctx.fillStyle = '#fff5e6';
+        ctx.fillRect(-r, -r * 0.12, r * 2, r * 0.24);
+        const spr = [['#ff70c8', -0.4, -0.45], ['#6fe6ff', 0.3, -0.42], ['#ffe45c', -0.1, -0.62], ['#7de69a', 0.42, 0.36], ['#ff966b', -0.42, 0.42]];
+        spr.forEach(([c, sx, sy]) => {
+          ctx.fillStyle = c;
+          ctx.beginPath(); ctx.ellipse(sx * r, sy * r, r * 0.11, r * 0.05, 0.5, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (id === 'ember_peaks') {
+        // Glowing lava cracks across volcano orb
+        ctx.strokeStyle = '#ffcf4d';
+        ctx.lineWidth = Math.max(1.4, r * 0.08);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.55, r * 0.18); ctx.lineTo(-r * 0.1, -r * 0.06); ctx.lineTo(r * 0.26, r * 0.24); ctx.lineTo(r * 0.68, r * 0.02);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe580';
+        ctx.beginPath(); ctx.arc(-r * 0.1, -r * 0.06, r * 0.11, 0, Math.PI * 2); ctx.fill();
+      } else if (id === 'clockwork_skies') {
+        // Brass gear seam + riveted dial band
+        ctx.strokeStyle = '#734a1a';
+        ctx.lineWidth = Math.max(1.1, r * 0.06);
+        ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.stroke();
+        ctx.fillStyle = '#ffe599';
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#8f6331'; ctx.stroke();
+      } else if (id === 'astral_express') {
+        // Twinkling constellation dots
+        ctx.fillStyle = '#fff5ad';
+        [[-0.4, -0.35], [0.32, -0.5], [0.46, 0.2], [-0.25, 0.42], [0.05, 0.05]].forEach(([sx, sy]) => {
+          ctx.beginPath(); ctx.arc(sx * r, sy * r, r * 0.075, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+
+      // Soft 3D crescent shadow + bright glossy rim specular
+      ctx.fillStyle = 'rgba(42, 24, 68, 0.14)';
+      ctx.beginPath(); ctx.arc(r * 0.28, r * 0.28, r * 0.92, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Subtle glossy highlight bubble
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.36, -r * 0.4, r * 0.24, r * 0.13, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Clean white rim stroke
+      ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+      ctx.lineWidth = Math.max(1.2, r * 0.06);
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Little 3D topper landmark protruding off the top edge!
+    if (id === 'pastel_sky') {
+      // Tiny castle spire topper
+      ctx.fillStyle = '#ff98b9';
+      ctx.beginPath(); ctx.moveTo(-r * 0.18, -r * 0.94); ctx.lineTo(0, -r * 1.32); ctx.lineTo(r * 0.18, -r * 0.94); ctx.closePath(); ctx.fill();
+    } else if (id === 'ember_peaks') {
+      // Glowing volcano crown
+      ctx.fillStyle = '#8f2d2c';
+      ctx.beginPath(); ctx.moveTo(-r * 0.34, -r * 0.92); ctx.lineTo(-r * 0.14, -r * 1.24); ctx.lineTo(r * 0.14, -r * 1.24); ctx.lineTo(r * 0.34, -r * 0.92); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath(); ctx.arc(0, -r * 1.24, r * 0.12, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Front ring layer
+    if (id === 'frost_nebula') drawRing('rgba(160, 255, 245, 0.85)', r * 0.14, -0.26, true);
+    if (id === 'sugar_galaxy') drawRing('rgba(255, 250, 236, 0.95)', r * 0.16, 0.14, true);
+    if (id === 'clockwork_skies') drawRing('rgba(255, 210, 102, 0.9)', r * 0.11, -0.18, true);
+    if (id === 'astral_express') drawRing('rgba(255, 235, 130, 0.92)', r * 0.1, -0.32, true);
+    if (id === 'mythic_prism') drawRing('rgba(255, 224, 248, 0.88)', r * 0.1, 0.28, true);
+
+    // Orbiting mini sparkle / moon for extra life
+    const ox = Math.cos(t * 1.8 + ((world && world.index) || 0)) * r * 1.18;
+    const oy = Math.sin(t * 1.8 + ((world && world.index) || 0)) * r * 0.42 - r * 0.12;
+    ctx.fillStyle = (world && world.accent) || '#ffcf5c';
+    ctx.beginPath();
+    ctx.arc(ox, oy, Math.max(2, r * 0.14), 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   window.DT_Worlds = {
     WORLDS,
     ROUTE_LABELS,
@@ -382,5 +618,6 @@
     getWorldById,
     getWorldWeather,
     getWorldCheckpointStory,
+    drawWorldPlanet,
   };
 })();

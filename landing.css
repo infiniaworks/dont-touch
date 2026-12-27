@@ -283,6 +283,18 @@ body {
   background: linear-gradient(155deg, rgba(224, 250, 255, 0.94), rgba(255, 249, 224, 0.94));
 }
 
+.card-versus {
+  background: linear-gradient(155deg, rgba(235, 231, 255, 0.94), rgba(255, 230, 240, 0.94));
+}
+
+.card-closet {
+  background: linear-gradient(155deg, rgba(255, 236, 244, 0.94), rgba(255, 247, 218, 0.94));
+}
+
+.card-cloud {
+  background: linear-gradient(155deg, rgba(228, 245, 255, 0.94), rgba(226, 252, 239, 0.94));
+}
+
 .card-emoji {
   font-size: 32px;
   margin-bottom: 10px;

@@ -691,6 +691,9 @@
       this.closetBtnStart = document.getElementById('closetBtnStart');
       this.coinBadgeStart = document.getElementById('coinBadgeStart');
       this.coinBalanceStart = document.getElementById('coinBalanceStart');
+      this.startMoreWrap = document.getElementById('startMoreWrap');
+      this.startMoreBtn = document.getElementById('startMoreBtn');
+      this.startMoreMenu = document.getElementById('startMoreMenu');
       this.wardrobeOverlay = document.getElementById('wardrobeOverlay');
       this.wardrobeCanvas = document.getElementById('wardrobeCanvas');
       this.wardrobeCtx = this.wardrobeCanvas ? this.wardrobeCanvas.getContext('2d') : null;
@@ -1496,9 +1499,9 @@
         if (isLockedTry) {
           this.wardrobeBuyBtn.classList.remove('hidden');
           const affordable = this.coins >= it.price;
-          this.wardrobeBuyLabel.textContent = affordable
-            ? `BUY ${it.name.toUpperCase()} · 🪙 ${it.price}`
-            : `GET COINS · 🪙 ${it.price}`;
+          this.wardrobeBuyLabel.innerHTML = affordable
+            ? `BUY ${it.name.toUpperCase()} · <img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> ${it.price}`
+            : `GET COINS · <img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> ${it.price}`;
         } else {
           this.wardrobeBuyBtn.classList.add('hidden');
         }
@@ -1552,7 +1555,13 @@
             item.slot === 'color'
               ? `<span class="wardrobe-item-swatch" style="background:linear-gradient(135deg,${item.light},${item.mid},${item.dark})"></span>`
               : `<span class="wardrobe-item-icon">${item.icon}</span>`;
-          const pill = equipped ? 'Equipped' : isTrying ? 'Trying!' : owned ? 'Wear' : `🪙 ${item.price}`;
+          const pill = equipped
+            ? 'Equipped'
+            : isTrying
+              ? 'Trying!'
+              : owned
+                ? 'Wear'
+                : `<img src="assets/pip-coin.png" alt="" class="dt-coin-img dt-coin-img-xs" /> ${item.price}`;
           return `
             <button type="button" class="wardrobe-item${owned ? ' is-owned' : ''}${equipped ? ' is-equipped' : ''}${isTrying ? ' is-trying' : ''}" data-item-id="${item.id}">
               ${visual}
@@ -1584,10 +1593,10 @@
             this.previewCostume[item.slot] = item.id;
             this.tryingItem = item;
             if (this.wardrobeStatus) {
-              this.wardrobeStatus.textContent =
+              this.wardrobeStatus.innerHTML =
                 this.coins >= item.price
                   ? `Previewing ${item.name} — tap Buy below to keep it!`
-                  : `Previewing ${item.name} (🪙 ${item.price}). Need ${item.price - this.coins} more coins.`;
+                  : `Previewing ${item.name} (<img src="assets/pip-coin.png" alt="" class="dt-coin-img dt-coin-img-xs" /> ${item.price}). Need ${item.price - this.coins} more coins.`;
               this.wardrobeStatus.style.color = '#7c67c9';
               this.wardrobeStatus.classList.remove('hidden');
             }
@@ -1642,7 +1651,7 @@
         const displayPrice = this.coinPrices[p.sku] || p.price;
         return `
           <button type="button" class="coinpack-btn" data-sku="${p.sku}">
-            <span class="coinpack-icon">🪙</span>
+            <span class="coinpack-icon"><img src="assets/pip-coins.png" alt="" class="dt-coin-img-pack" /></span>
             <span class="coinpack-meta">
               <span class="coinpack-title">${p.label}</span>
               <span class="coinpack-badge">${p.badge}</span>
@@ -5838,8 +5847,38 @@
       if (this.wardrobeBuyBtn) {
         this.wardrobeBuyBtn.addEventListener('click', () => this._purchasePreviewItem());
       }
+      if (this.startMoreBtn && this.startMoreMenu) {
+        const setMoreOpen = (open) => {
+          this.startMoreMenu.classList.toggle('hidden', !open);
+          this.startMoreBtn.setAttribute('aria-expanded', String(open));
+          this.startMoreBtn.classList.toggle('is-open', open);
+        };
+        this.startMoreBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          audio.unlock();
+          audio.playPop();
+          triggerHaptic('tap');
+          setMoreOpen(this.startMoreMenu.classList.contains('hidden'));
+        });
+        document.addEventListener('pointerdown', (e) => {
+          if (this.startMoreWrap && !this.startMoreWrap.contains(e.target)) {
+            setMoreOpen(false);
+          }
+        }, { passive: true });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') setMoreOpen(false);
+        });
+      }
       if (this.coinBadgeStart) {
-        this.coinBadgeStart.addEventListener('click', () => this.openCoinShop());
+        this.coinBadgeStart.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (this.startMoreMenu) this.startMoreMenu.classList.add('hidden');
+          if (this.startMoreBtn) {
+            this.startMoreBtn.setAttribute('aria-expanded', 'false');
+            this.startMoreBtn.classList.remove('is-open');
+          }
+          this.openCoinShop();
+        });
       }
       if (this.coinBadgeWardrobe) {
         this.coinBadgeWardrobe.addEventListener('click', () => this.openCoinShop());

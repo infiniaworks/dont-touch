@@ -323,13 +323,13 @@
           btn.innerHTML = `
             <span class="hc-swatch" style="background:radial-gradient(circle at 35% 32%, ${item.light}, ${item.mid} 55%, ${item.dark})"></span>
             <span class="hc-item-name">${item.name}</span>
-            <span class="hc-item-tag${item.price === 0 ? ' is-free' : ''}">${item.price === 0 ? 'FREE' : `🪙 ${item.price}`}</span>
+            <span class="hc-item-tag${item.price === 0 ? ' is-free' : ''}">${item.price === 0 ? 'FREE' : `<img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> ${item.price}`}</span>
           `;
         } else {
           btn.innerHTML = `
             <span class="hc-item-icon">${item.icon}</span>
             <span class="hc-item-name">${item.name}</span>
-            <span class="hc-item-tag${item.price === 0 ? ' is-free' : ''}">${item.price === 0 ? 'FREE' : `🪙 ${item.price}`}</span>
+            <span class="hc-item-tag${item.price === 0 ? ' is-free' : ''}">${item.price === 0 ? 'FREE' : `<img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> ${item.price}`}</span>
           `;
         }
         btn.addEventListener('click', () => {

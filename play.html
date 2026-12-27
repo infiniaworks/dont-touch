@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.7.5" />
+  <link rel="stylesheet" href="styles.css?v=2.7.6" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -153,22 +153,41 @@
         </div>
 
         <div class="start-top-right">
-          <button class="coin-pill" id="coinBadgeStart" type="button" title="Buy coins">
-            <span aria-hidden="true">🪙</span>
-            <strong id="coinBalanceStart">50</strong>
-            <span class="coin-plus">+</span>
-          </button>
           <span id="playLangMount"></span>
-          <button class="icon-btn overlay-mute-inline" id="muteBtnStart" type="button" aria-label="Toggle sound" title="Sound">
-            <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
-              <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-            </svg>
-            <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
-              <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-            </svg>
-          </button>
+          <div class="start-more-wrap" id="startMoreWrap">
+            <button class="icon-btn start-more-btn" id="startMoreBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More options" title="Coins &amp; Sound">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="5.5" r="2" fill="currentColor" />
+                <circle cx="12" cy="12" r="2" fill="currentColor" />
+                <circle cx="12" cy="18.5" r="2" fill="currentColor" />
+              </svg>
+            </button>
+            <div class="start-more-menu hidden" id="startMoreMenu" role="menu" aria-label="Coins and sound">
+              <button class="start-more-item start-more-coin" id="coinBadgeStart" type="button" role="menuitem" title="Buy coins">
+                <img src="assets/pip-coin.png" alt="" class="dt-coin-img dt-coin-img-md" />
+                <span class="start-more-label">Coins</span>
+                <span class="start-more-coin-right">
+                  <strong id="coinBalanceStart">50</strong>
+                  <span class="coin-plus">+</span>
+                </span>
+              </button>
+              <button class="start-more-item start-more-sound" id="muteBtnStart" type="button" role="menuitem" aria-label="Toggle sound" title="Sound">
+                <span class="start-more-sound-icon" aria-hidden="true">
+                  <svg class="icon-sound-on" viewBox="0 0 24 24">
+                    <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
+                    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                  </svg>
+                  <svg class="icon-sound-off" viewBox="0 0 24 24">
+                    <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
+                    <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                  </svg>
+                </span>
+                <span class="start-more-label more-sound-on-txt">Sound On</span>
+                <span class="start-more-label more-sound-off-txt">Sound Off</span>
+                <span class="start-more-toggle" aria-hidden="true"></span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="title-block">
@@ -269,7 +288,7 @@
             </div>
             <div class="wardrobe-header-right">
               <button class="coin-pill" id="coinBadgeWardrobe" type="button" title="Buy coins">
-                <span aria-hidden="true">🪙</span>
+                <img src="assets/pip-coin.png" alt="" class="dt-coin-img" />
                 <strong id="coinBalanceWardrobe">50</strong>
                 <span class="coin-plus">+</span>
               </button>
@@ -298,7 +317,7 @@
 
           <div class="wardrobe-actions">
             <button class="primary-btn wardrobe-buy-btn hidden" id="wardrobeBuyBtn" type="button">
-              <span id="wardrobeBuyLabel">BUY · 🪙 100</span>
+              <span id="wardrobeBuyLabel" class="wardrobe-buy-label">BUY · <img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> 100</span>
             </button>
             <button class="secondary-btn wardrobe-done-btn" id="wardrobeDoneBtn" type="button">
               <span>SAVE &amp; BACK</span>
@@ -311,7 +330,7 @@
       <section class="overlay overlay-pause hidden" id="coinShopOverlay" aria-label="Coin Shop">
         <div class="result-card coinshop-card">
           <div class="board-header">
-            <div class="gameover-title" style="font-size:26px;">🪙 Coin Shop</div>
+            <div class="gameover-title coinshop-title"><img src="assets/pip-coins.png" alt="" class="dt-coin-img-lg" /> Coin Shop</div>
             <button class="icon-btn close-mini" id="closeCoinShopBtn" type="button" aria-label="Close coin shop">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
@@ -806,7 +825,7 @@
   <script src="src/leaderboard.js?v=2.7.1"></script>
   <script src="src/cloudsave.js?v=2.7.4"></script>
   <script src="src/versus.js?v=2.7.4"></script>
-  <script src="src/game.js?v=2.7.4"></script>
+  <script src="src/game.js?v=2.7.6"></script>
   <script>
     if (window.DT_I18n) {
       window.DT_I18n.mountPicker(document.getElementById('playLangMount'), { compact: true });

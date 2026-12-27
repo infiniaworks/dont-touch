@@ -144,6 +144,16 @@
         ctx.arc(4.6, -2.3, 1.25, 0, Math.PI * 2);
         ctx.arc(-4.7, -0.2, 0.65, 0, Math.PI * 2);
         ctx.arc(6.5, -0.2, 0.65, 0, Math.PI * 2); ctx.fill();
+      } else if (petHappy > 0) {
+        // Super cute curved happy ^ ^ eyes when being petted!
+        ctx.strokeStyle = '#3d1936';
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.arc(-5.6, -0.4, 3.0, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(5.6, -0.4, 3.0, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
       } else if (blinking) {
         ctx.strokeStyle = '#3d1936';
         ctx.lineWidth = 1.9;
@@ -325,24 +335,94 @@
       });
     }
 
-    function spawnHearts(count) {
+    let petHappy = 0;
+    let petRubAccum = 0;
+    let pipX = pipCanvas.width / 2;
+    let pipY = pipCanvas.height * 0.56;
+    let targetX = pipX;
+    let targetY = pipY;
+    let pipTilt = 0;
+    let roamTimer = 1.6;
+    let draggingPip = false;
+    let dragPointerId = null;
+
+    function toCanvasCoords(clientX, clientY) {
+      const rect = pipCanvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * pipCanvas.width,
+        y: ((clientY - rect.top) / rect.height) * pipCanvas.height,
+      };
+    }
+
+    function spawnHearts(count, cx, cy) {
+      const baseX = typeof cx === 'number' ? cx : pipX;
+      const baseY = typeof cy === 'number' ? cy : pipY - 14;
+      const chars = ['💖', '💕', '✨', '🩷'];
       for (let i = 0; i < count; i += 1) {
         hearts.push({
-          x: 110 + (Math.random() - 0.5) * 80,
-          y: 92 + (Math.random() - 0.5) * 24,
-          vx: (Math.random() - 0.5) * 44,
-          vy: -42 - Math.random() * 34,
+          x: baseX + (Math.random() - 0.5) * 48,
+          y: baseY + (Math.random() - 0.5) * 18,
+          vx: (Math.random() - 0.5) * 42,
+          vy: -44 - Math.random() * 34,
           life: 1,
           size: 11 + Math.random() * 5,
-          char: i % 2 === 0 ? '💖' : '✨',
+          char: chars[i % chars.length],
         });
       }
     }
 
-    pipCanvas.addEventListener('click', () => {
-      squish = 1.0;
-      spawnHearts(5);
+    pipCanvas.addEventListener('pointerdown', (e) => {
+      const p = toCanvasCoords(e.clientX, e.clientY);
+      const dist = Math.hypot(p.x - pipX, p.y - pipY);
+      if (dist <= 56) {
+        draggingPip = true;
+        dragPointerId = e.pointerId;
+        try { pipCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        petHappy = 1.4;
+        squish = 1.0;
+        spawnHearts(4, pipX, pipY - 18);
+      } else {
+        // Tap anywhere else in the stage to call Pip right over!
+        targetX = Math.max(52, Math.min(pipCanvas.width - 52, p.x));
+        targetY = Math.max(66, Math.min(pipCanvas.height - 46, p.y));
+        roamTimer = 3.2;
+        squish = 0.65;
+        spawnHearts(2, targetX, targetY - 12);
+      }
     });
+
+    pipCanvas.addEventListener('pointermove', (e) => {
+      const p = toCanvasCoords(e.clientX, e.clientY);
+      if (draggingPip && e.pointerId === dragPointerId) {
+        targetX = Math.max(52, Math.min(pipCanvas.width - 52, p.x));
+        targetY = Math.max(66, Math.min(pipCanvas.height - 46, p.y));
+        roamTimer = 2.8;
+        petHappy = Math.max(petHappy, 1.0);
+        petRubAccum += 1;
+        if (petRubAccum >= 9) {
+          petRubAccum = 0;
+          spawnHearts(1, pipX, pipY - 22);
+        }
+        return;
+      }
+      // Gentle hover-rub petting right over Pip!
+      if (Math.hypot(p.x - pipX, p.y - pipY) <= 52) {
+        petHappy = Math.max(petHappy, 0.9);
+        petRubAccum += 1;
+        if (petRubAccum >= 7) {
+          petRubAccum = 0;
+          squish = Math.max(squish, 0.55);
+          spawnHearts(1, pipX, pipY - 24);
+        }
+      }
+    });
+
+    const endDrag = () => {
+      draggingPip = false;
+      dragPointerId = null;
+    };
+    pipCanvas.addEventListener('pointerup', endDrag);
+    pipCanvas.addEventListener('pointercancel', endDrag);
 
     tabsWrap.querySelectorAll('.hc-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
@@ -383,6 +463,7 @@
       lastPipTs = now;
       t += dt;
       squish = Math.max(0, squish - dt * 3.8);
+      petHappy = Math.max(0, petHappy - dt);
       blinkTimer -= dt;
       let blinking = false;
       if (blinkTimer < 0) {
@@ -392,34 +473,54 @@
 
       const W = pipCanvas.width;
       const H = pipCanvas.height;
+
+      // Free autonomous Tamagotchi roaming when not being dragged!
+      if (!draggingPip) {
+        roamTimer -= dt;
+        if (roamTimer <= 0) {
+          targetX = 56 + Math.random() * (W - 112);
+          targetY = 74 + Math.random() * (H - 122);
+          roamTimer = 2.0 + Math.random() * 2.2;
+        }
+      }
+      const dx = targetX - pipX;
+      const dy = targetY - pipY;
+      const moveAlpha = 1 - Math.exp(-(draggingPip ? 14 : 3.2) * dt);
+      pipX += dx * moveAlpha;
+      pipY += dy * moveAlpha;
+      const desiredTilt = Math.max(-0.22, Math.min(0.22, dx * 0.0045)) + (petHappy > 0 ? Math.sin(t * 14) * 0.06 : 0);
+      pipTilt += (desiredTilt - pipTilt) * (1 - Math.exp(-9 * dt));
+
       ctx.clearRect(0, 0, W, H);
 
       // Soft floating pastel sparkles around Pip
       for (let i = 0; i < 6; i += 1) {
         const angle = t * 0.45 + (i * Math.PI * 2) / 6;
-        const sx = W / 2 + Math.cos(angle) * (72 + (i % 2) * 14);
-        const sy = H / 2 + Math.sin(angle * 1.4) * 34 - 4;
+        const sx = W / 2 + Math.cos(angle) * (W * 0.34 + (i % 2) * 14);
+        const sy = H / 2 + Math.sin(angle * 1.4) * (H * 0.24) - 4;
         ctx.save();
-        ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 2.8 + i);
+        ctx.globalAlpha = 0.32 + 0.32 * Math.sin(t * 2.8 + i);
         ctx.fillStyle = i % 2 === 0 ? '#ffd86b' : '#ff9cc2';
         drawStar(ctx, sx, sy, 4, 5.5, 2, t);
         ctx.fill();
         ctx.restore();
       }
 
-      // Soft ground shadow
-      const bounceY = Math.sin(t * 3.2) * 5.5;
+      // Soft moving ground shadow right underneath Pip
+      const hopSpeed = Math.hypot(dx, dy) > 8 ? 8.5 : 3.4;
+      const bounceY = Math.sin(t * hopSpeed) * (Math.hypot(dx, dy) > 8 ? 6.5 : 4.5);
       ctx.save();
       ctx.fillStyle = 'rgba(130, 100, 165, 0.16)';
       ctx.beginPath();
-      ctx.ellipse(W / 2, H * 0.8 + 4, 34 - bounceY * 0.7, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(pipX, pipY + 46, 32 - bounceY * 0.6, 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       // Pip!
       ctx.save();
-      ctx.translate(W / 2, H * 0.54 + bounceY);
-      const scale = 2.2;
+      ctx.translate(pipX, pipY + bounceY);
+      ctx.rotate(pipTilt);
+      const scale = 2.05;
       const sx = scale * (1 + squish * 0.18);
       const sy = scale * (1 - squish * 0.15);
       ctx.scale(sx, sy);
@@ -440,13 +541,13 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.95)';
       ctx.stroke();
 
-      // Gloss highlight & blush cheeks
+      // Gloss highlight & blush cheeks (deeper rosy blush while petted!)
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.beginPath(); ctx.ellipse(-6, -8, 4.6, 2.6, -0.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = colItem.blush;
+      ctx.fillStyle = petHappy > 0 ? 'rgba(255, 76, 128, 0.68)' : colItem.blush;
       ctx.beginPath();
-      ctx.ellipse(-9, 3, 2.8, 1.6, 0, 0, Math.PI * 2);
-      ctx.ellipse(9, 3, 2.8, 1.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(-9, 3, petHappy > 0 ? 3.5 : 2.8, petHappy > 0 ? 2.0 : 1.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(9, 3, petHappy > 0 ? 3.5 : 2.8, petHappy > 0 ? 2.0 : 1.6, 0, 0, Math.PI * 2);
       ctx.fill();
 
       renderCostume(r, blinking);

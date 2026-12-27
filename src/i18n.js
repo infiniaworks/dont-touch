@@ -525,85 +525,150 @@
     },
   };
 
-  // Localized story prologue/summary voiceovers for key chapters across all 12 languages
+  const STORAGE_TR_CACHE_KEY = 'dt_story_tr_cache_v1';
+  const TR_LANG_MAP = {
+    'en-US': 'en',
+    'id': 'id',
+    'es-419': 'es',
+    'pt-BR': 'pt',
+    'ja-JP': 'ja',
+    'ko-KR': 'ko',
+    'zh-CN': 'zh-CN',
+    'ms': 'ms',
+    'th': 'th',
+    'vi': 'vi',
+    'fr-FR': 'fr',
+    'de-DE': 'de',
+  };
+
+  let trCache = {};
+  try {
+    const rawCache = localStorage.getItem(STORAGE_TR_CACHE_KEY);
+    if (rawCache) trCache = JSON.parse(rawCache) || {};
+  } catch (_) { trCache = {}; }
+
+  function saveTrCache() {
+    try {
+      const keys = Object.keys(trCache);
+      if (keys.length > 260) {
+        keys.slice(0, keys.length - 200).forEach((k) => { delete trCache[k]; });
+      }
+      localStorage.setItem(STORAGE_TR_CACHE_KEY, JSON.stringify(trCache));
+    } catch (_) {}
+  }
+
+  // Localized story lines matching exact English titles in game.js across all 12 languages (instant 0ms offline!)
   const STORY_LINES = {
     'en-US': null, // Uses native English + recorded soft Ava MP3 files!
     'id': {
       'Meet Pip, the Glow-Orb': ['Kenalkan Pip, Bola Bercahaya', 'Lahir di Langit Pastel yang tenang, Pip membawa gelembung bintang kecil yang makin terang semakin jauh ia terbang.'],
-      'A Tiny Fragile Heart': ['Hati Gelembung yang Rapuh', 'Tapi gelembung Pip sangat lembut — satu sentuhan monster nakal bisa memecahkannya. Itulah sebabnya semua berbisik: Jangan Sentuh!'],
-      'The 999-Level Journey': ['Perjalanan 999 Level', 'Terbanglah melewati 7 kota awan menuju Kastil Cahaya Hati. Setiap checkpoint menyimpan tempatmu selamanya!'],
-      'Keep Soaring, Pip!': ['Terus Terbang, Pip!', 'Terus jelajahi setiap dunia awan untuk membuka cerita dan bintang baru!'],
-      'Journey Complete!': ['Perjalanan Selesai!', 'Cahaya Pip bersinar abadi di seluruh langit!'],
+      'Too Fragile to Bump!': ['Terlalu Rapuh untuk Tersentuh!', 'Gelembung Pip sangat lembut — satu sentuhan monster nakal bisa memecahkannya. Itulah sebabnya semua berbisik: Jangan Sentuh!'],
+      'Reach the Heartlight Star': ['Raih Bintang Cahaya Hati', 'Terbanglah melewati 999 level dan 7 kota awan menuju Kastil Cahaya Hati. Setiap checkpoint menyimpan perjalananmu selamanya!'],
+      'You Did It!': ['Kamu Berhasil!', 'Di puncak langit, Pip meraih Bintang Cahaya Hati dan memeluknya erat dengan bahagia!'],
+      'Pip Wasn\'t Weak': ['Pip Tidak Lemah', 'Perjalanan lembut ini membuat Pip kuat dan pemberani. Cahaya hangatnya kini menerangi seluruh langit.'],
+      'Guardian of the Sky': ['Penjaga Langit', 'Kini setiap awan dan bintang tersenyum damai di bawah cahaya lembut Pip selamanya.'],
+      'The Last Page': ['Halaman Terakhir', 'Buku cerita perlahan menutup dengan cahaya hangat. Terima kasih telah menjaga Pip!'],
+      'Thank You for Flying!': ['Terima Kasih Sudah Terbang!', 'Dunia-dunia baru masih menanti — sampai jumpa di petualangan berikutnya bersama Pip!'],
     },
     'es-419': {
       'Meet Pip, the Glow-Orb': ['Conoce a Pip', 'Nacida en el tranquilo Cielo Pastel, Pip lleva un pequeño corazón de luz que brilla más cuanto más lejos vuela.'],
-      'A Tiny Fragile Heart': ['Un Corazón Delicado', 'Pero su burbuja es suave: un solo toque puede romperla. ¡Por eso todos susurran: No Toques!'],
-      'The 999-Level Journey': ['El Viaje de 999 Niveles', 'Vuela por 7 pueblos en las nubes hasta el Castillo de Luz. ¡Cada punto de control guarda tu avance!'],
-      'Keep Soaring, Pip!': ['¡Sigue Volando, Pip!', '¡Continúa avanzando para descubrir nuevos mundos e historias!'],
-      'Journey Complete!': ['¡Viaje Completo!', '¡El brillo de Pip ilumina todo el cielo para siempre!'],
+      'Too Fragile to Bump!': ['¡Demasiado Frágil para Chocar!', 'Su burbuja es muy suave: un solo toque puede romperla. ¡Por eso todos susurran: No Toques!'],
+      'Reach the Heartlight Star': ['Alcanza la Estrella del Corazón', 'Vuela por 999 niveles y 7 pueblos en las nubes hasta el Castillo de Luz. ¡Cada punto de control guarda tu avance!'],
+      'You Did It!': ['¡Lo Lograste!', 'En lo más alto del cielo, Pip alcanzó la Estrella del Corazón llena de alegría.'],
+      'Pip Wasn\'t Weak': ['Pip No Era Débil', 'El largo viaje volvió a Pip fuerte y valiente. Ahora su luz abraza todo el cielo.'],
+      'Guardian of the Sky': ['Guardiana del Cielo', 'Cada nube y cada estrella descansan en paz bajo el suave brillo de Pip.'],
+      'The Last Page': ['La Última Página', 'El libro se cierra suavemente con un cálido resplandor. ¡Gracias por cuidar de Pip!'],
+      'Thank You for Flying!': ['¡Gracias por Volar!', '¡Aún te esperan nuevos mundos mágicos junto a Pip!'],
     },
     'pt-BR': {
       'Meet Pip, the Glow-Orb': ['Conheça Pip', 'Nascida no calmo Céu Pastel, Pip carrega um coração de luz que brilha mais a cada voo.'],
-      'A Tiny Fragile Heart': ['Um Coração Frágil', 'Mas sua bolha é delicada — um único toque pode estourá-la. Por isso todos dizem: Não Toque!'],
-      'The 999-Level Journey': ['A Jornada de 999 Níveis', 'Voe por 7 vilas nas nuvens até o Castelo da Luz. Cada checkpoint salva sua jornada!'],
-      'Keep Soaring, Pip!': ['Continue Voando, Pip!', 'Siga explorando novos mundos e histórias brilhantes!'],
-      'Journey Complete!': ['Jornada Completa!', 'O brilho de Pip ilumina todos os céus para sempre!'],
+      'Too Fragile to Bump!': ['Frágil Demais para Encostar!', 'Sua bolha é delicada — um único toque pode estourá-la. Por isso todos dizem: Não Toque!'],
+      'Reach the Heartlight Star': ['Alcance a Estrela da Luz', 'Voe por 999 níveis e 7 vilas nas nuvens até o Castelo da Luz. Cada checkpoint salva sua jornada!'],
+      'You Did It!': ['Você Conseguiu!', 'No alto do céu, Pip alcançou a Estrela da Luz cheia de alegria!'],
+      'Pip Wasn\'t Weak': ['Pip Não Era Fraca', 'Cada desafio deixou Pip mais corajosa e brilhante.'],
+      'Guardian of the Sky': ['Guardiã do Céu', 'Agora todas as nuvens e estrelas brilham em paz com a luz gentil de Pip.'],
+      'The Last Page': ['A Última Página', 'O livro se fecha devagar em um brilho acolhedor. Obrigado por cuidar de Pip!'],
+      'Thank You for Flying!': ['Obrigado por Voar!', 'Novos mundos mágicos continuam esperando por você e Pip!'],
     },
     'ja-JP': {
       'Meet Pip, the Glow-Orb': ['光るオーブ「ピップ」', '静かなパステルの空に生まれたピップは、飛ぶほどに輝く小さな星の心を持っています。'],
-      'A Tiny Fragile Heart': ['こわれやすいシャボンの心', 'でもピップの泡はとても繊細。モンスターに触れると割れてしまうので、みんな「さわらないで！」とささやきます。'],
-      'The 999-Level Journey': ['999レベルの空の旅', '7つの雲の町を越えて光のお城へ。チェックポイントで進行状況はしっかり保存されます！'],
-      'Keep Soaring, Pip!': ['そのまま飛んで、ピップ！', '次のワールドで新しい物語を見つけよう！'],
-      'Journey Complete!': ['旅の完結！', 'ピップの光は永遠に空を照らします！'],
+      'Too Fragile to Bump!': ['ぶつかるとこわれちゃう！', 'ピップの泡はとても繊細。モンスターに触れると割れてしまうので、みんな「さわらないで！」とささやきます。'],
+      'Reach the Heartlight Star': ['ハートライトの星へ', '999レベルと7つの雲の町を越えて光のお城へ。チェックポイントで進行状況はしっかり保存されます！'],
+      'You Did It!': ['やったね！', '空のてっぺんで、ピップはついにハートライトの星にたどり着きました！'],
+      'Pip Wasn\'t Weak': ['ピップは弱くなかった', '長い旅がピップを強くやさしくしてくれました。その光が空いっぱいに広がります。'],
+      'Guardian of the Sky': ['空の守り人', 'これからは雲も星も、ピップのあたたかな光に見守られて眠ります。'],
+      'The Last Page': ['最後のページ', '物語の本はやさしく閉じられました。ピップと一緒に旅をしてくれてありがとう！'],
+      'Thank You for Flying!': ['飛んでくれてありがとう！', 'まだまだ新しいワールドがピップとあなたを待っています！'],
     },
     'ko-KR': {
       'Meet Pip, the Glow-Orb': ['빛의 구슬 핍을 만나요', '고요한 파스텔 하늘에서 태어난 핍은 멀리 날수록 더 밝게 빛나는 작은 별의 마음을 품고 있어요.'],
-      'A Tiny Fragile Heart': ['여린 비눗방울 마음', '하지만 핍은 아주 여려서 한 번만 부딪혀도 터질 수 있어요. 그래서 모두가 속삭입니다: 만지지 마!'],
-      'The 999-Level Journey': ['999레벨 하늘 여행', '7개의 구름 마을을 지나 빛의 성으로! 체크포인트마다 여행이 안전하게 저장됩니다!'],
-      'Keep Soaring, Pip!': ['계속 날아라, 핍!', '새로운 월드와 이야기를 계속 만나 보세요!'],
-      'Journey Complete!': ['여정 완료!', '핍의 빛이 하늘 가득 영원히 반짝입니다!'],
+      'Too Fragile to Bump!': ['부딪히면 깨져요!', '핍의 비눗방울은 아주 여려서 한 번만 닿아도 터질 수 있어요. 그래서 모두가 속삭입니다: 만지지 마!'],
+      'Reach the Heartlight Star': ['하트라이트 별을 향해', '999레벨과 7개의 구름 마을을 지나 빛의 성으로! 체크포인트마다 여행이 안전하게 저장됩니다!'],
+      'You Did It!': ['해냈어요!', '하늘 가장 높은 곳에서 핍은 마침내 하트라이트 별을 만났어요!'],
+      'Pip Wasn\'t Weak': ['핍은 약하지 않았어요', '긴 여정이 핍을 더 강하고 용감하게 만들어 주었어요.'],
+      'Guardian of the Sky': ['하늘의 수호자', '이제 모든 구름과 별이 핍의 따뜻한 빛 아래 평화롭게 반짝입니다.'],
+      'The Last Page': ['마지막 페이지', '동화책이 따뜻한 빛과 함께 천천히 덮입니다. 핍을 지켜 주어 고마워요!'],
+      'Thank You for Flying!': ['함께 날아 주어 고마워요!', '새로운 월드와 모험이 아직 핍을 기다리고 있어요!'],
     },
     'zh-CN': {
       'Meet Pip, the Glow-Orb': ['遇见发光球 Pip', '诞生于宁静粉彩天空的 Pip，怀揣一颗越飞越明亮的小小星光之心。'],
-      'A Tiny Fragile Heart': ['脆弱的小泡泡心', '但 Pip 的泡泡非常柔软，轻轻一碰就可能破裂。所以大家都在轻声说：别碰！'],
-      'The 999-Level Journey': ['999关云端之旅', '飞越7座云端小镇前往心光城堡，每个检查点都会永久保存你的进度！'],
-      'Keep Soaring, Pip!': ['继续飞翔吧，Pip！', '探索更多世界，解锁新的故事篇章！'],
-      'Journey Complete!': ['旅程圆满完成！', 'Pip 的光芒永远闪耀在整片天空！'],
+      'Too Fragile to Bump!': ['太脆弱，不能碰！', 'Pip 的泡泡非常柔软，轻轻一碰就可能破裂。所以大家都在轻声说：别碰！'],
+      'Reach the Heartlight Star': ['抵达心光之星', '飞越999关和7座云端小镇前往心光城堡，每个检查点都会永久保存你的进度！'],
+      'You Did It!': ['你做到了！', '在天空之巅，Pip 终于拥抱了梦寐以求的心光之星！'],
+      'Pip Wasn\'t Weak': ['Pip 并不脆弱', '这段温柔的旅程让 Pip 变得勇敢又坚强，光芒照亮整片天空。'],
+      'Guardian of the Sky': ['天空守护者', '从此每一朵云和每一颗星，都在 Pip 温暖的守护下安静闪耀。'],
+      'The Last Page': ['最后一页', '故事书在暖光中缓缓合上，谢谢你一路守护 Pip！'],
+      'Thank You for Flying!': ['谢谢你陪我飞翔！', '更多奇妙新世界正等待着你和 Pip 一起探索！'],
     },
     'ms': {
       'Meet Pip, the Glow-Orb': ['Kenali Pip, Bola Bercahaya', 'Lahir di Langit Pastel yang tenang, Pip membawa cahaya bintang kecil yang makin terang apabila terbang jauh.'],
-      'A Tiny Fragile Heart': ['Hati Buih yang Lembut', 'Tetapi buih Pip sangat halus — satu sentuhan boleh memecahkannya. Sebab itu semua berbisik: Jangan Sentuh!'],
-      'The 999-Level Journey': ['Pengembaraan 999 Tahap', 'Terbang melepasi 7 pekan awan ke Istana Cahaya Hati. Setiap checkpoint menyimpan kemajuanmu!'],
-      'Keep Soaring, Pip!': ['Terus Terbang, Pip!', 'Terokai dunia baharu untuk membuka cerita seterusnya!'],
-      'Journey Complete!': ['Pengembaraan Tamat!', 'Cahaya Pip bersinar abadi di langit!'],
+      'Too Fragile to Bump!': ['Terlalu Halus untuk Disentuh!', 'Buih Pip sangat lembut — satu sentuhan boleh memecahkannya. Sebab itu semua berbisik: Jangan Sentuh!'],
+      'Reach the Heartlight Star': ['Capai Bintang Cahaya Hati', 'Terbang melepasi 999 tahap dan 7 pekan awan ke Istana Cahaya Hati. Setiap checkpoint menyimpan kemajuanmu!'],
+      'You Did It!': ['Tahniah, Berjaya!', 'Di puncak langit, Pip akhirnya mencapai Bintang Cahaya Hati dengan penuh gembira!'],
+      'Pip Wasn\'t Weak': ['Pip Tidak Lemah', 'Perjalanan ini menjadikan Pip lebih kuat dan berani.'],
+      'Guardian of the Sky': ['Penjaga Langit', 'Kini setiap awan dan bintang bersinar damai di bawah cahaya lembut Pip.'],
+      'The Last Page': ['Muka Surat Terakhir', 'Buku cerita ditutup perlahan dengan cahaya hangat. Terima kasih kerana menjaga Pip!'],
+      'Thank You for Flying!': ['Terima Kasih Kerana Terbang!', 'Dunia baharu masih menanti pengembaraan seterusnya bersama Pip!'],
     },
     'th': {
       'Meet Pip, the Glow-Orb': ['รู้จักกับ Pip ลูกบอลเรืองแสง', 'Pip เกิดในท้องฟ้าพาสเทลอันเงียบสงบ พร้อมหัวใจดวงดาวดวงน้อยที่ยิ่งบินไกลยิ่งสว่างไสว'],
-      'A Tiny Fragile Heart': ['หัวใจฟองสบู่แสนบอบบาง', 'แต่ฟองของ Pip อ่อนโยนมาก แตะเพียงครั้งเดียวก็อาจแตกได้ ทุกคนจึงกระซิบว่า: อย่าแตะ!'],
-      'The 999-Level Journey': ['การเดินทาง 999 ด่าน', 'บินผ่าน 7 เมืองเมฆสู่ปราสาทแสงหัวใจ ทุกจุดเช็คพอยท์บันทึกการเดินทางของคุณเสมอ!'],
-      'Keep Soaring, Pip!': ['บินต่อไปเลย Pip!', 'ออกสำรวจโลกใหม่เพื่อปลดล็อกเรื่องราวต่อไป!'],
-      'Journey Complete!': ['การเดินทางเสร็จสมบูรณ์!', 'แสงของ Pip ส่องสว่างชั่วนิรันดร์บนท้องฟ้า!'],
+      'Too Fragile to Bump!': ['บอบบางเกินกว่าจะชน!', 'ฟองของ Pip อ่อนโยนมาก แตะเพียงครั้งเดียวก็อาจแตกได้ ทุกคนจึงกระซิบว่า: อย่าแตะ!'],
+      'Reach the Heartlight Star': ['ไปให้ถึงดวงดาวแสงหัวใจ', 'บินผ่าน 999 ด่านและ 7 เมืองเมฆสู่ปราสาทแสงหัวใจ ทุกจุดเช็คพอยท์บันทึกการเดินทางของคุณเสมอ!'],
+      'You Did It!': ['คุณทำสำเร็จแล้ว!', 'บนยอดฟ้าสูง Pip ก็ได้สัมผัสกับดวงดาวแสงหัวใจอย่างมีความสุข!'],
+      'Pip Wasn\'t Weak': ['Pip ไม่ได้อ่อนแอ', 'การเดินทางครั้งนี้ทำให้ Pip แข็งแกร่งและกล้าหาญขึ้นมาก'],
+      'Guardian of the Sky': ['ผู้พิทักษ์แห่งท้องฟ้า', 'นับจากนี้เมฆและดวงดาวทุกดวงจะส่องแสงอย่างสงบภายใต้แสงอ่อนโยนของ Pip'],
+      'The Last Page': ['หน้าสุดท้าย', 'หนังสือนิทานค่อย ๆ ปิดลงพร้อมแสงอบอุ่น ขอบคุณที่ดูแล Pip นะ!'],
+      'Thank You for Flying!': ['ขอบคุณที่บินไปด้วยกัน!', 'โลกใบใหม่มากมายยังคงรอ Pip และคุณอยู่!'],
     },
     'vi': {
       'Meet Pip, the Glow-Orb': ['Gặp gỡ Pip, Quả Cầu Phát Sáng', 'Sinh ra trên bầu trời Pastel yên bình, Pip mang trái tim ánh sao càng bay xa càng rực rỡ.'],
-      'A Tiny Fragile Heart': ['Trái Tim Bong Bóng Mong Manh', 'Nhưng bong bóng của Pip rất dịu dàng — chỉ một cú chạm cũng có thể vỡ. Vì vậy mọi người đều thì thầm: Đừng Chạm!'],
-      'The 999-Level Journey': ['Hành Trình 999 Cấp Độ', 'Bay qua 7 thị trấn mây tới Lâu Đài Ánh Sáng. Mỗi điểm lưu giữ vững hành trình của bạn!'],
-      'Keep Soaring, Pip!': ['Tiếp Tục Bay Nhé, Pip!', 'Khám phá thêm nhiều thế giới và câu chuyện mới!'],
-      'Journey Complete!': ['Hành Trình Hoàn Thành!', 'Ánh sáng của Pip tỏa sáng mãi trên bầu trời!'],
+      'Too Fragile to Bump!': ['Mong Manh Quá, Đừng Chạm!', 'Bong bóng của Pip rất dịu dàng — chỉ một cú chạm cũng có thể vỡ. Vì vậy mọi người đều thì thầm: Đừng Chạm!'],
+      'Reach the Heartlight Star': ['Chạm Tới Ngôi Sao Ánh Tim', 'Bay qua 999 cấp độ và 7 thị trấn mây tới Lâu Đài Ánh Sáng. Mỗi điểm lưu giữ vững hành trình của bạn!'],
+      'You Did It!': ['Bạn Đã Làm Được!', 'Trên đỉnh bầu trời, Pip cuối cùng đã ôm trọn Ngôi Sao Ánh Tim!'],
+      'Pip Wasn\'t Weak': ['Pip Không Hề Yếu Đuối', 'Hành trình dịu dàng này đã giúp Pip trở nên mạnh mẽ và dũng cảm hơn.'],
+      'Guardian of the Sky': ['Người Bảo Vệ Bầu Trời', 'Từ nay mọi đám mây và ngôi sao đều tỏa sáng bình yên dưới ánh sáng ấm áp của Pip.'],
+      'The Last Page': ['Trang Cuối Cùng', 'Cuốn truyện nhẹ nhàng khép lại trong ánh sáng ấm áp. Cảm ơn bạn đã đồng hành cùng Pip!'],
+      'Thank You for Flying!': ['Cảm Ơn Đã Cùng Bay!', 'Nhiều thế giới mới vẫn đang chờ đợi bạn và Pip khám phá!'],
     },
     'fr-FR': {
       'Meet Pip, the Glow-Orb': ['Voici Pip, la Bulle de Lumière', 'Née dans le calme Ciel Pastel, Pip porte un cœur d’étoile qui brille plus fort à chaque vol.'],
-      'A Tiny Fragile Heart': ['Un Cœur Tout Fragile', 'Sa bulle est si douce qu’un seul contact peut la briser. C’est pourquoi tout le monde murmure : Ne Touche Pas !'],
-      'The 999-Level Journey': ['Le Voyage des 999 Niveaux', 'Survole 7 villages célestes jusqu’au Château de Lumière. Chaque étape sauvegarde ta route !'],
-      'Keep Soaring, Pip!': ['Continue de Voler, Pip !', 'Découvre de nouveaux mondes et chapitres lumineux !'],
-      'Journey Complete!': ['Voyage Terminé !', 'La lumière de Pip brille à jamais dans les nuages !'],
+      'Too Fragile to Bump!': ['Trop Fragile pour Toucher !', 'Sa bulle est si douce qu’un seul contact peut la briser. C’est pourquoi tout le monde murmure : Ne Touche Pas !'],
+      'Reach the Heartlight Star': ['Atteins l’Étoile de Lumière', 'Survole 999 niveaux et 7 villages célestes jusqu’au Château de Lumière. Chaque étape sauvegarde ta route !'],
+      'You Did It!': ['Tu as Réussi !', 'Tout en haut du ciel, Pip a enfin rejoint l’Étoile de Lumière !'],
+      'Pip Wasn\'t Weak': ['Pip N’était Pas Fragile', 'Ce voyage a rendu Pip courageuse et lumineuse pour toujours.'],
+      'Guardian of the Sky': ['Gardienne du Ciel', 'Chaque nuage et chaque étoile brillent désormais paisiblement sous la douce lumière de Pip.'],
+      'The Last Page': ['La Dernière Page', 'Le livre se referme doucement dans une lueur chaleureuse. Merci d’avoir veillé sur Pip !'],
+      'Thank You for Flying!': ['Merci d’Avoir Volé !', 'De nouveaux mondes magiques t’attendent encore avec Pip !'],
     },
     'de-DE': {
       'Meet Pip, the Glow-Orb': ['Triff Pip, die Leuchtkugel', 'Im ruhigen Pastellhimmel geboren, trägt Pip ein kleines Sternenherz, das immer heller strahlt.'],
-      'A Tiny Fragile Heart': ['Ein Zartes Seifenblasenherz', 'Doch Pips Hülle ist zerbrechlich — eine Berührung genügt. Deshalb flüstern alle: Nicht berühren!'],
-      'The 999-Level Journey': ['Die Reise durch 999 Level', 'Fliege über 7 Wolkendörfer bis zum Lichtschloss. Jeder Checkpoint speichert deinen Weg!'],
-      'Keep Soaring, Pip!': ['Flieg weiter, Pip!', 'Entdecke neue Welten und magische Geschichten!'],
-      'Journey Complete!': ['Reise abgeschlossen!', 'Pips Leuchten strahlt für immer am Himmel!'],
+      'Too Fragile to Bump!': ['Zu Zerbrechlich zum Anstoßen!', 'Pips Hülle ist sehr zart — eine einzige Berührung genügt. Deshalb flüstern alle: Nicht berühren!'],
+      'Reach the Heartlight Star': ['Erreiche den Herzlicht-Stern', 'Fliege über 999 Level und 7 Wolkendörfer bis zum Lichtschloss. Jeder Checkpoint speichert deinen Weg!'],
+      'You Did It!': ['Geschafft!', 'Ganz oben am Himmel hat Pip endlich den Herzlicht-Stern erreicht!'],
+      'Pip Wasn\'t Weak': ['Pip War Nicht Schwach', 'Diese lange Reise hat Pip mutig und stark gemacht.'],
+      'Guardian of the Sky': ['Hüterin des Himmels', 'Nun leuchten alle Wolken und Sterne friedlich in Pips sanftem Glanz.'],
+      'The Last Page': ['Die Letzte Seite', 'Das Geschichtenbuch schließt sich sanft in warmem Licht. Danke, dass du Pip beschützt hast!'],
+      'Thank You for Flying!': ['Danke fürs Mitfliegen!', 'Viele neue Welten warten noch auf dich und Pip!'],
     },
   };
 
@@ -642,6 +707,68 @@
     const map = STORY_LINES[currentLang];
     if (map && map[page.title]) {
       return { ...page, title: map[page.title][0], text: map[page.title][1] };
+    }
+    const cacheKey = `${currentLang}::${page.title}::${page.text}`;
+    if (trCache[cacheKey]) {
+      return { ...page, ...trCache[cacheKey] };
+    }
+    return page;
+  }
+
+  async function translateBatchAsync(lines, targetLang) {
+    const tl = TR_LANG_MAP[targetLang];
+    if (!tl || tl === 'en') return lines;
+    const SEP = '\n[[[DT]]]\n';
+    const joined = lines.join(SEP);
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(joined)}`;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 2600) : null;
+    try {
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const raw = Array.isArray(data && data[0]) ? data[0].map((part) => (part && part[0]) || '').join('') : '';
+      if (!raw) return null;
+      const parts = raw.split(/\s*\[\[\[DT\]\]\]\s*/);
+      if (parts.length !== lines.length) return null;
+      return parts.map((p) => String(p || '').trim());
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  // Translates badge, title & text FIRST (cached permanently in localStorage!) so voiceover ALWAYS reads translated text!
+  async function translateStoryPageAsync(page, langCode) {
+    const lang = langCode || currentLang;
+    if (!page || lang === 'en-US') return page;
+
+    const map = STORY_LINES[lang];
+    const cacheKey = `${lang}::${page.title}::${page.text}`;
+    if (trCache[cacheKey]) {
+      return { ...page, ...trCache[cacheKey] };
+    }
+    if (map && map[page.title]) {
+      const res = { badge: page.badge, title: map[page.title][0], text: map[page.title][1] };
+      // Also translate badge if dynamic
+      const trBadge = await translateBatchAsync([page.badge], lang);
+      if (trBadge && trBadge[0]) res.badge = trBadge[0];
+      trCache[cacheKey] = res;
+      saveTrCache();
+      return { ...page, ...res };
+    }
+
+    const translated = await translateBatchAsync([page.badge || '', page.title || '', page.text || ''], lang);
+    if (translated && translated[1] && translated[2]) {
+      const res = {
+        badge: translated[0] || page.badge,
+        title: translated[1],
+        text: translated[2],
+      };
+      trCache[cacheKey] = res;
+      saveTrCache();
+      return { ...page, ...res };
     }
     return page;
   }
@@ -796,6 +923,7 @@
     setLang,
     t,
     translateStoryPage,
+    translateStoryPageAsync,
     applyDomTranslations,
     onChange,
     mountPicker,

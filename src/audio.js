@@ -101,6 +101,11 @@
         }
       }
       this._ensureVoiceEl();
+      try {
+        if ('speechSynthesis' in window && window.speechSynthesis.getVoices) {
+          window.speechSynthesis.getVoices();
+        }
+      } catch (_) {}
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().then(() => {
           if (this.musicPlaying && !this.muted && !this.musicTimer && this.musicTrack !== 'off') {
@@ -352,35 +357,113 @@
       } catch (_) {}
     }
 
+    _pickBestVoice(langCode) {
+      if (!('speechSynthesis' in window) || !window.speechSynthesis.getVoices) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const targetFull = String(langCode || 'en-US').toLowerCase();
+      const targetBase = targetFull.split('-')[0];
+
+      // Curated warm, natural, soft storyteller female voice names per language
+      const PREFERRED = {
+        en: /ava|aria|jenny|emma|samantha|sonia|natasha|allison|claire|karen|moira|tessa/i,
+        id: /gadis|damayanti|id-id-x-idc|id-id-x-ide|google bahasa indonesia/i,
+        ms: /yasmin|amira|ms-my-x-|google bahasa melayu/i,
+        es: /dalia|paulina|sabina|monica|paloma|elena|camila|salome|google español/i,
+        pt: /francisca|luciana|camila|maria|raquel|google português/i,
+        ja: /nanami|haruka|kyoko|o-ren|ayumi|sayaka|google 日本語/i,
+        ko: /sunhi|yuna|heami|ji-?min|google 한국의/i,
+        zh: /xiaoxiao|xiaoyi|ting-?ting|huihui|mei-?jia|google 普通话/i,
+        th: /premwadee|kanya|niwat|google ภาษาไทย/i,
+        vi: /hoaimy|linh|vi-vn-x-|google tiếng việt/i,
+        fr: /denise|amelie|audrey|hortense|celine|julie|google français/i,
+        de: /katja|amala|anna|hedda|vicki|petra|google deutsch/i,
+      };
+      const prefRe = PREFERRED[targetBase] || /female|soft|natural|neural/i;
+      const badRe = /espeak|festival|novelty|bad news|good news|bells|boing|bubbles|cellos|deranged|fred|albert|ralph|zarvox|whisper|trinoids|organ|hysterical|jester|superstar|wobble|bahh/i;
+      const maleDesktopRe = /\b(david|mark|george|richard|paul|james|stefan|pablo|daniel|arthur|thomas|henrik|reed|rocko|eddy|grandpa)\b/i;
+
+      let best = null;
+      let bestScore = -999;
+      for (let i = 0; i < voices.length; i++) {
+        const v = voices[i];
+        const vl = String(v.lang || '').toLowerCase();
+        const vn = String(v.name || '');
+        if (!vl) continue;
+
+        let score = 0;
+        if (vl === targetFull) score += 60;
+        else if (vl.replace('_', '-') === targetFull) score += 58;
+        else if (vl.startsWith(targetBase + '-') || vl === targetBase) score += 40;
+        else continue; // Strict language match so it never reads foreign words in the wrong language!
+
+        if (badRe.test(vn)) score -= 120;
+        if (maleDesktopRe.test(vn)) score -= 22;
+        if (prefRe.test(vn)) score += 45;
+        if (/natural|neural|online|wavenet|multilingual/i.test(vn)) score += 35;
+        if (/enhanced|premium|siri/i.test(vn)) score += 28;
+        if (/google/i.test(vn)) score += 22;
+        if (/female|woman|girl|soft|warm/i.test(vn)) score += 18;
+        if (v.localService === false) score += 8; // Cloud neural voices sound much softer & more natural!
+
+        if (score > bestScore) {
+          bestScore = score;
+          best = v;
+        }
+      }
+      return best;
+    }
+
     speakText(text, langCode, onEnd) {
       this.stopSpeech();
       if (this.muted || !text || !('speechSynthesis' in window)) return false;
-      try {
-        const utter = new SpeechSynthesisUtterance(String(text));
-        utter.lang = langCode || 'en-US';
-        utter.rate = 0.94;
-        utter.pitch = 1.06;
-        utter.volume = 0.88;
-        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        const base = String(langCode || 'en-US').toLowerCase().split('-')[0];
-        const match =
-          voices.find((v) => v.lang && v.lang.toLowerCase() === String(langCode).toLowerCase() && /female|ava|aria|samantha|natural|neural|google/i.test(v.name)) ||
-          voices.find((v) => v.lang && v.lang.toLowerCase() === String(langCode).toLowerCase()) ||
-          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(base));
-        if (match) utter.voice = match;
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
+      const cleanText = String(text).replace(/\s+/g, ' ').trim();
+      if (!cleanText) return false;
+
+      const base = String(langCode || 'en-US').toLowerCase().split('-')[0];
+      const doSpeak = () => {
+        if (this.muted) return;
+        try {
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          utter.lang = langCode || 'en-US';
+          // Cozy, gentle, soft storytelling cadence (slightly calmer for tonal/syllabic languages)
+          utter.rate = (base === 'ja' || base === 'zh' || base === 'th') ? 0.86 : 0.91;
+          utter.pitch = 1.04;
+          utter.volume = 0.92;
+          const match = this._pickBestVoice(langCode);
+          if (match) {
+            utter.voice = match;
+            utter.lang = match.lang || langCode;
+          }
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            if (typeof onEnd === 'function') onEnd();
+          };
+          utter.onend = finish;
+          utter.onerror = finish;
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
           if (typeof onEnd === 'function') onEnd();
+        }
+      };
+
+      // Chrome/Android WebView often populates getVoices() asynchronously on first call
+      const voicesNow = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      if (!voicesNow || !voicesNow.length) {
+        let started = false;
+        const kick = () => {
+          if (started) return;
+          started = true;
+          doSpeak();
         };
-        utter.onend = finish;
-        utter.onerror = finish;
-        window.speechSynthesis.speak(utter);
-        return true;
-      } catch (_) {
-        return false;
+        try { window.speechSynthesis.addEventListener('voiceschanged', kick, { once: true }); } catch (_) {}
+        setTimeout(kick, 320);
+      } else {
+        doSpeak();
       }
+      return true;
     }
 
     _tone({ freq, endFreq, type = 'sine', duration = 0.12, gain = 0.12, delay = 0 }) {

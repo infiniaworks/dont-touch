@@ -3639,11 +3639,51 @@
       }
       const i18n = window.DT_I18n;
       const curLang = i18n ? i18n.getLang() : 'en-US';
-      const displayPage = i18n ? i18n.translateStoryPage(page) : page;
-      this.storyBadge.textContent = displayPage.badge;
-      this.storyEmoji.textContent = displayPage.emoji;
-      this.storyTitle.textContent = displayPage.title;
-      this.storyText.textContent = displayPage.text;
+      const token = (this.storyRenderToken = (this.storyRenderToken || 0) + 1);
+
+      const paintAndSpeak = (displayPage) => {
+        if (this.storyRenderToken !== token || this.activeStory !== s) return;
+        this.storyBadge.textContent = displayPage.badge;
+        this.storyEmoji.textContent = displayPage.emoji;
+        this.storyTitle.textContent = displayPage.title;
+        this.storyText.textContent = displayPage.text;
+        this.storyAutoDuration = Math.max(4.8, Math.min(9.5, String(displayPage.text || '').length * 0.06 + 2.0));
+
+        const scheduleAdvance = (delayMs) => {
+          if (this.storyAutoTimer) clearTimeout(this.storyAutoTimer);
+          this.storyAutoTimer = setTimeout(() => {
+            if (this.activeStory === s && this.storyRenderToken === token) {
+              this._advanceStory();
+            }
+          }, delayMs);
+        };
+
+        // English uses our soft neural Ava MP3 voiceovers; other 11 languages read the TRANSLATED text
+        // using our scored natural & soft storyteller voice picker!
+        let spoken = false;
+        if (curLang === 'en-US') {
+          let voiceFile = null;
+          if (s.mode === 'ending' && s.idx >= ENDING_STORY.length) {
+            voiceFile = `assets/audio/close_book-${s.idx - ENDING_STORY.length}.mp3`;
+          } else {
+            voiceFile = `assets/audio/${s.chapterId || s.mode}-${s.idx}.mp3`;
+          }
+          spoken = audio.playVoiceFile(
+            voiceFile,
+            () => {
+              if (this.activeStory === s && this.storyRenderToken === token) scheduleAdvance(900);
+            },
+            `${displayPage.title}. ${displayPage.text}`,
+            'en-US'
+          );
+        } else if (typeof audio.speakText === 'function') {
+          spoken = audio.speakText(`${displayPage.title}. ${displayPage.text}`, curLang, () => {
+            if (this.activeStory === s && this.storyRenderToken === token) scheduleAdvance(950);
+          });
+        }
+        scheduleAdvance(spoken ? 19000 : Math.round(this.storyAutoDuration * 1000));
+      };
+
       this.storyDots.innerHTML = s.pages
         .map((_, i) => `<span class="story-dot${i === s.idx ? ' active' : ''}"></span>`)
         .join('');
@@ -3656,39 +3696,30 @@
           : (i18n ? i18n.t('story_start', 'START') : 'START')
         : (i18n ? i18n.t('story_next', 'NEXT') : 'NEXT');
 
-      // Auto voiceover + auto-advance after narration ends (with fallback timer)
-      const scheduleAdvance = (delayMs) => {
-        if (this.storyAutoTimer) clearTimeout(this.storyAutoTimer);
-        this.storyAutoTimer = setTimeout(() => {
-          if (this.activeStory === s && this.activeStory.idx === s.idx) {
-            this._advanceStory();
-          }
-        }, delayMs);
-      };
-
-      // English uses our soft neural Ava MP3 voiceovers; other 11 languages use matching native Web Speech voice!
-      let spoken = false;
-      if (curLang === 'en-US') {
-        let voiceFile = null;
-        if (s.mode === 'ending' && s.idx >= ENDING_STORY.length) {
-          voiceFile = `assets/audio/close_book-${s.idx - ENDING_STORY.length}.mp3`;
+      if (curLang === 'en-US' || !i18n) {
+        paintAndSpeak(page);
+      } else {
+        // Show instant cached/built-in translation right away; otherwise translate TEXT FIRST before speaking!
+        const quick = i18n.translateStoryPage(page);
+        const alreadyTranslated = quick.title !== page.title || quick.text !== page.text;
+        if (alreadyTranslated) {
+          paintAndSpeak(quick);
+        } else if (typeof i18n.translateStoryPageAsync === 'function') {
+          this.storyBadge.textContent = page.badge;
+          this.storyEmoji.textContent = page.emoji;
+          this.storyTitle.textContent = '…';
+          this.storyText.textContent = '';
+          i18n.translateStoryPageAsync(page, curLang).then((translated) => {
+            if (this.storyRenderToken !== token || this.activeStory !== s) return;
+            paintAndSpeak(translated || page);
+          }).catch(() => {
+            if (this.storyRenderToken !== token || this.activeStory !== s) return;
+            paintAndSpeak(page);
+          });
         } else {
-          voiceFile = `assets/audio/${s.chapterId || s.mode}-${s.idx}.mp3`;
+          paintAndSpeak(quick);
         }
-        spoken = audio.playVoiceFile(
-          voiceFile,
-          () => {
-            if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
-          },
-          `${displayPage.title}. ${displayPage.text}`,
-          'en-US'
-        );
-      } else if (typeof audio.speakText === 'function') {
-        spoken = audio.speakText(`${displayPage.title}. ${displayPage.text}`, curLang, () => {
-          if (this.activeStory === s && this.activeStory.idx === s.idx) scheduleAdvance(900);
-        });
       }
-      scheduleAdvance(spoken ? 16000 : Math.round(this.storyAutoDuration * 1000));
     }
 
     _advanceStory() {

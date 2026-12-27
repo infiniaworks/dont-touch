@@ -977,7 +977,9 @@
       this.currentRunId = null;
       this.currentRunSubmittedScore = -1;
       this.currentGlobalEntryId = null;
+      this.pendingGlobalEntry = null;
       this.globalRows = [];
+      this.pendingGlobalEntry = null;
       this.globalLoading = false;
       this.globalError = null;
       this.activeLbTab = 'top';
@@ -1014,6 +1016,7 @@
       this.currentRunId = null;
       this.currentRunSubmittedScore = -1;
       this.currentGlobalEntryId = null;
+      this.pendingGlobalEntry = null;
       this.continueUsed = false;
       this._setNicknameStatus('');
       this.hitTimer = 0;
@@ -3789,20 +3792,38 @@
           '<div class="lb-empty">Global database not linked yet — connect Google Firebase in <code>src/leaderboard.js</code>!</div>';
         return;
       }
-      if (this.globalError) {
+      if (this.globalError && !this.pendingGlobalEntry) {
         container.innerHTML = `<div class="lb-empty">${this._escapeHtml(this.globalError)}</div>`;
         return;
       }
-      if (!this.globalRows.length) {
+      // Always merge the just-finished run immediately so the player sees their name & score highlighted right away!
+      let rows = Array.isArray(this.globalRows) ? this.globalRows.slice() : [];
+      if (this.pendingGlobalEntry) {
+        const alreadyPresent = rows.some((r) =>
+          (this.currentGlobalEntryId && r.id === this.currentGlobalEntryId) ||
+          r.id === this.pendingGlobalEntry.id
+        );
+        if (!alreadyPresent) {
+          rows.push(this.pendingGlobalEntry);
+        }
+        rows.sort((a, b) => b.score - a.score || a.ts - b.ts);
+      }
+      if (!rows.length) {
         container.innerHTML = '<div class="lb-empty">No global scores yet — be the first!</div>';
         return;
       }
-      container.innerHTML = this.globalRows
-        .slice(0, limit)
-        .map((entry, idx) => {
-          const rank = idx + 1;
+      const currentTargetId = this.currentGlobalEntryId || (this.pendingGlobalEntry && this.pendingGlobalEntry.id) || null;
+      const topRows = rows.slice(0, limit);
+      const curIdxAll = currentTargetId ? rows.findIndex((r) => r.id === currentTargetId) : -1;
+      const displayItems = topRows.map((entry, idx) => ({ entry, rank: idx + 1 }));
+      // If the player's just-finished score is below Top 15, still pin it at the bottom with its exact rank!
+      if (curIdxAll >= limit) {
+        displayItems.push({ entry: rows[curIdxAll], rank: curIdxAll + 1 });
+      }
+      container.innerHTML = displayItems
+        .map(({ entry, rank }) => {
           const rankClass = rank <= 3 ? `rank-${rank}` : '';
-          const isCurrent = entry.id && entry.id === this.currentGlobalEntryId;
+          const isCurrent = Boolean(currentTargetId && entry.id === currentTargetId);
           const safeName = this._escapeHtml(entry.nickname || 'Player');
           const safeStage = this._escapeHtml(entry.stageLabel || 'Easy');
           const safeColor = String(entry.stageColor || '#5dd8a8').replace(/[^#a-fA-F0-9]/g, '');
@@ -3823,6 +3844,12 @@
           `;
         })
         .join('');
+      const curEl = container.querySelector('.lb-row.is-current');
+      if (curEl) {
+        requestAnimationFrame(() => {
+          try { curEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+        });
+      }
     }
 
     async submitCurrentScore(opts = {}) {
@@ -3869,6 +3896,20 @@
       this._setNicknameStatus(opts.silent ? `Posting score as ${cleanName}…` : '', 'info');
       try {
         const stage = getStageForTime(this.elapsed);
+        // Show the player's name & last score highlighted immediately while posting!
+        this.pendingGlobalEntry = {
+          id: this.currentGlobalEntryId || '__current_run__',
+          nickname: cleanName,
+          score: this.totalScore,
+          time: this.timeScore,
+          bonus: this.bonusScore,
+          stageLabel: stage.label,
+          stageColor: stage.dotColor,
+          ts: Date.now(),
+        };
+        if (this.activeLbTab === 'global' && this.gameOverLeaderboardList && !this.globalLoading) {
+          this._renderGlobalRows(this.gameOverLeaderboardList, 25);
+        }
         const res = await onlineBoard.submitScore({
           nickname: cleanName,
           score: this.totalScore,
@@ -3879,16 +3920,20 @@
         });
         this.currentRunSubmittedScore = this.totalScore;
         this.currentGlobalEntryId = res.id || null;
+        if (this.pendingGlobalEntry && res.id) {
+          this.pendingGlobalEntry.id = res.id;
+        }
         this._setNicknameStatus(
           opts.silent ? `Posted as ${cleanName} ✓` : `Posted globally as ${cleanName}! 🎉`,
           'ok'
         );
         if (this.activeLbTab === 'global') {
-          this._loadGlobalBoard(this.gameOverLeaderboardList, 15);
+          this.refreshGlobalLeaderboard(this.gameOverLeaderboardList, 25);
         } else if (!opts.silent) {
           this.setLeaderboardTab('global');
         }
       } catch (err) {
+        console.warn('Leaderboard submit failed:', err);
         this._setNicknameStatus('Could not post online — saved locally.', 'error');
       } finally {
         if (this.saveScoreBtn) {
@@ -6628,6 +6673,7 @@
       this.currentRunId = null;
       this.currentRunSubmittedScore = -1;
       this.currentGlobalEntryId = null;
+      this.pendingGlobalEntry = null;
       this.continueUsed = false;
       this._setNicknameStatus('');
       this.hitTimer = 0;
@@ -7061,11 +7107,32 @@
       this.newBestRibbon.classList.toggle('hidden', !this.newBestAchieved);
 
       // Players who already have a Cloud Save username or saved nickname don't need to tap Save again —
-      // hide the input bar and auto-post every run under their name!
+      // hide the input bar, attach name immediately, and show & highlight the last run right away!
       const knownNameRaw = (this.cloudSession && this.cloudSession.displayName) || this.savedNickname || '';
       const knownName = onlineBoard ? onlineBoard.sanitizeName(knownNameRaw) : String(knownNameRaw).trim().slice(0, 18);
       const nickBar = document.getElementById('nicknameBar');
       if (nickBar) nickBar.classList.toggle('hidden', Boolean(knownName));
+
+      if (knownName) {
+        const localEntry = this.currentRunId
+          ? this.history.find((h) => h.id === this.currentRunId)
+          : null;
+        if (localEntry) {
+          localEntry.nickname = knownName;
+          this._saveHistory();
+        }
+        const curStage = getStageForTime(this.elapsed);
+        this.pendingGlobalEntry = {
+          id: this.currentGlobalEntryId || '__current_run__',
+          nickname: knownName,
+          score: this.totalScore,
+          time: this.timeScore,
+          bonus: this.bonusScore,
+          stageLabel: curStage.label,
+          stageColor: curStage.dotColor,
+          ts: Date.now(),
+        };
+      }
 
       if (this.nicknameInput) {
         this.nicknameInput.value = knownName || '';

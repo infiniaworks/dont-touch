@@ -3009,8 +3009,9 @@ body.ads-removed .web-only-qr {
 }
 
 .lb-row.is-current {
-  background: #fff0f5;
-  border-color: #ffb3cb;
+  background: linear-gradient(90deg, #fff0f5 0%, #fff8e6 100%);
+  border-color: #ff8fb3;
+  box-shadow: 0 4px 14px rgba(240, 96, 132, 0.22);
 }
 
 .lb-rank {

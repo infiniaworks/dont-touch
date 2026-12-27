@@ -4024,6 +4024,88 @@ a.mobile-home-btn {
   }
 }
 
+/* ---- Adsterra Web Slots (Mobile Top 320x50 + Desktop Bottom-Left/Right Corners 468x60) ---- */
+.web-ad-top-adst,
+.web-adst-corner {
+  display: none;
+}
+
+html.is-android-app .web-ad-top-adst,
+html.is-android-app .web-adst-corner,
+body.is-android-app .web-ad-top-adst,
+body.is-android-app .web-adst-corner,
+body.ads-removed .web-ad-top-adst,
+body.ads-removed .web-adst-corner {
+  display: none !important;
+}
+
+.adst-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-soft);
+  opacity: 0.72;
+  line-height: 1;
+}
+
+.adst-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 252, 249, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 8px 22px rgba(105, 81, 138, 0.12);
+}
+
+.adst-slot-320 { width: 320px; height: 50px; }
+.adst-slot-468 { width: 468px; height: 60px; }
+
+@media (max-width: 899px) {
+  body:not(.is-android-app):not(.ads-removed) .web-ad-top-adst {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 58px;
+    flex: 0 0 58px;
+    padding: 4px 6px;
+    background: rgba(255, 252, 249, 0.92);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 30;
+  }
+}
+
+@media (min-width: 1080px) and (min-height: 600px) {
+  body:not(.is-android-app):not(.ads-removed) .web-adst-corner {
+    position: fixed;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    z-index: 25;
+  }
+  .web-adst-corner-left {
+    left: 10px;
+    align-items: flex-start;
+    transform-origin: bottom left;
+  }
+  .web-adst-corner-right {
+    right: 10px;
+    align-items: flex-end;
+    transform-origin: bottom right;
+  }
+}
+
+@media (min-width: 1080px) and (max-width: 1460px) {
+  body:not(.is-android-app):not(.ads-removed) .web-adst-corner {
+    transform: scale(0.76);
+  }
+}
+
 /* Reduced motion friendliness */
 @media (prefers-reduced-motion: reduce) {
   .title-block,

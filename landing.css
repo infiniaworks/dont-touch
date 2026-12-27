@@ -1094,3 +1094,108 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Adsterra Banners (Desktop bottom corners 468x60, Desktop wide 728x90, Mobile top 320x50) ---- */
+.adst-mobile-top,
+.adst-corner,
+.adst-home-wide {
+  display: none;
+}
+
+body.ads-removed .adst-mobile-top,
+body.ads-removed .adst-corner,
+body.ads-removed .adst-home-wide {
+  display: none !important;
+}
+
+.adst-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-soft);
+  opacity: 0.72;
+  line-height: 1;
+}
+
+.adst-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 252, 249, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 8px 22px rgba(105, 81, 138, 0.12);
+}
+
+.adst-slot-320 { width: 320px; height: 50px; }
+.adst-slot-468 { width: 468px; height: 60px; }
+.adst-slot-728 { width: 728px; height: 90px; max-width: 100%; }
+
+/* Mobile web top banner (< 900px) */
+@media (max-width: 899px) {
+  body {
+    padding-top: 58px;
+  }
+  .adst-mobile-top {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 6px;
+    background: rgba(255, 252, 249, 0.94);
+    border-bottom: 2px solid #ffffff;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 45;
+  }
+}
+
+/* Desktop wide 728x90 banner above footer */
+@media (min-width: 900px) {
+  .adst-home-wide {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin: 18px auto 6px;
+    max-width: 740px;
+    position: relative;
+    z-index: 4;
+  }
+}
+
+/* Desktop bottom-left & bottom-right corners (468x60) */
+@media (min-width: 1024px) {
+  body {
+    padding-bottom: 84px;
+  }
+  .adst-corner {
+    position: fixed;
+    bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    z-index: 30;
+  }
+  .adst-corner-left {
+    left: 10px;
+    align-items: flex-start;
+    transform-origin: bottom left;
+  }
+  .adst-corner-right {
+    right: 10px;
+    align-items: flex-end;
+    transform-origin: bottom right;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .adst-corner {
+    transform: scale(0.82);
+  }
+}

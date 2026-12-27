@@ -42,7 +42,7 @@
   <meta name="twitter:image" content="https://donttouch.infiniaworks.id/icons/share-icon-512.jpg" />
   <meta name="twitter:image:alt" content="Don't Touch — Pip cute pink glowing orb icon" />
 
-  <link rel="stylesheet" href="styles.css?v=2.7.7" />
+  <link rel="stylesheet" href="styles.css?v=2.7.8" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -66,6 +66,10 @@
 </head>
 <body>
   <div class="page-shell" id="pageShell">
+    <!-- Mobile Web Top Adsterra Banner (320x50, web only, hidden on desktop, Android APK & ad-free) -->
+    <aside class="web-ad-top-adst" aria-label="Advertisement">
+      <div class="adst-slot adst-slot-320" data-adsterra="320x50"></div>
+    </aside>
     <!-- Desktop Left Column: Back-to-Home button above Left Ad Rail (web only, hidden inside Android app) -->
     <div class="web-left-col">
       <a href="index.html" class="web-home-btn" id="desktopHomeBtn" aria-label="Back to homepage" title="Back to Homepage">
@@ -852,6 +856,16 @@
     </aside>
   </div>
 
+  <!-- Desktop Corner Adsterra Banners (468x60 bottom-left & bottom-right, hidden in Android APK & ad-free) -->
+  <aside class="web-adst-corner web-adst-corner-left" aria-label="Advertisement">
+    <span class="adst-label">AD</span>
+    <div class="adst-slot adst-slot-468" data-adsterra="468x60"></div>
+  </aside>
+  <aside class="web-adst-corner web-adst-corner-right" aria-label="Advertisement">
+    <span class="adst-label">AD</span>
+    <div class="adst-slot adst-slot-468" data-adsterra="468x60"></div>
+  </aside>
+
   <script src="src/i18n.js?v=2.7.1"></script>
   <script src="src/audio.js?v=2.7.3"></script>
   <script src="src/worlds.js?v=2.7.1"></script>
@@ -862,6 +876,7 @@
   <script src="src/cloudsave.js?v=2.7.4"></script>
   <script src="src/versus.js?v=2.7.7"></script>
   <script src="src/game.js?v=2.7.7"></script>
+  <script src="src/adsterra.js?v=1.0.0"></script>
   <script>
     if (window.DT_I18n) {
       window.DT_I18n.mountPicker(document.getElementById('playLangMount'), { compact: true });

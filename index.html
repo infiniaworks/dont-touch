@@ -67,12 +67,27 @@
     }
   </script>
 
-  <link rel="stylesheet" href="landing.css?v=1.7.1" />
+  <link rel="stylesheet" href="landing.css?v=1.7.2" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9045780182822407"
      crossorigin="anonymous"></script>
 </head>
 <body>
   <div class="bg-clouds" aria-hidden="true"></div>
+
+  <!-- Mobile Top Adsterra Banner (320x50, shown only on mobile web) -->
+  <aside class="adst-mobile-top" aria-label="Advertisement">
+    <div class="adst-slot adst-slot-320" data-adsterra="320x50"></div>
+  </aside>
+
+  <!-- Desktop Corner Adsterra Banners (468x60 bottom-left & bottom-right) -->
+  <aside class="adst-corner adst-corner-left" aria-label="Advertisement">
+    <span class="adst-label">AD</span>
+    <div class="adst-slot adst-slot-468" data-adsterra="468x60"></div>
+  </aside>
+  <aside class="adst-corner adst-corner-right" aria-label="Advertisement">
+    <span class="adst-label">AD</span>
+    <div class="adst-slot adst-slot-468" data-adsterra="468x60"></div>
+  </aside>
 
   <!-- Desktop left/right ad rails (web homepage) -->
   <aside class="home-ad-rail home-ad-left" aria-label="Advertisement">
@@ -315,6 +330,12 @@
     </section>
   </main>
 
+  <!-- Desktop Wide Adsterra Banner (728x90 above footer) -->
+  <aside class="adst-home-wide" aria-label="Advertisement">
+    <span class="adst-label">AD</span>
+    <div class="adst-slot adst-slot-728" data-adsterra="728x90"></div>
+  </aside>
+
   <footer class="footer">
     <span>© 2026 Don't Touch</span>
     <span class="dot">·</span>
@@ -338,6 +359,7 @@
   <script src="src/worlds.js?v=2.7.0"></script>
   <script src="src/wardrobe.js?v=2.7.0"></script>
   <script src="src/home-showcase.js?v=1.5.2"></script>
+  <script src="src/adsterra.js?v=1.0.0"></script>
   <script>
     if (window.DT_I18n) {
       window.DT_I18n.mountPicker(document.getElementById('homeLangMount'));

@@ -838,6 +838,34 @@
       this.cloudSession = this.cloudSave ? this.cloudSave.loadSession() : null;
       this.cloudSyncTimer = null;
       this.cloudSyncBusy = false;
+      this.cloudEmailField = document.getElementById('cloudEmailField');
+      this.cloudEmailInput = document.getElementById('cloudEmailInput');
+      this.cloudForgotBtn = document.getElementById('cloudForgotBtn');
+      this.cloudResetView = document.getElementById('cloudResetView');
+      this.cloudResetStep1 = document.getElementById('cloudResetStep1');
+      this.cloudResetStep2 = document.getElementById('cloudResetStep2');
+      this.cloudResetUserInput = document.getElementById('cloudResetUserInput');
+      this.cloudResetEmailInput = document.getElementById('cloudResetEmailInput');
+      this.cloudSendCodeBtn = document.getElementById('cloudSendCodeBtn');
+      this.cloudSendCodeLabel = document.getElementById('cloudSendCodeLabel');
+      this.cloudResetCodeInput = document.getElementById('cloudResetCodeInput');
+      this.cloudResetNewPwInput = document.getElementById('cloudResetNewPwInput');
+      this.cloudConfirmResetBtn = document.getElementById('cloudConfirmResetBtn');
+      this.cloudConfirmResetLabel = document.getElementById('cloudConfirmResetLabel');
+      this.cloudResetStatus = document.getElementById('cloudResetStatus');
+      this.cloudBackLoginBtn = document.getElementById('cloudBackLoginBtn');
+      this.cloudAccountEmailInput = document.getElementById('cloudAccountEmailInput');
+      this.cloudSaveEmailBtn = document.getElementById('cloudSaveEmailBtn');
+      this.savedRecoveryEmail = this._loadRecoveryEmail();
+      this.cloudResetState = null;
+
+      // Music Picker elements
+      this.musicBtnStart = document.getElementById('musicBtnStart');
+      this.musicLabelStart = document.getElementById('musicLabelStart');
+      this.musicOverlay = document.getElementById('musicOverlay');
+      this.closeMusicBtn = document.getElementById('closeMusicBtn');
+      this.musicDoneBtn = document.getElementById('musicDoneBtn');
+      this.musicTrackList = document.getElementById('musicTrackList');
 
       // 4-Player Versus Multiplayer state & elements
       this.versus = window.DT_Versus || null;
@@ -3892,6 +3920,48 @@
           this.openCloudSave();
         });
       }
+
+      if (this.cloudForgotBtn) {
+        this.cloudForgotBtn.addEventListener('click', () => this._openCloudResetView());
+      }
+      if (this.cloudBackLoginBtn) {
+        this.cloudBackLoginBtn.addEventListener('click', () => {
+          if (this.cloudResetView) this.cloudResetView.classList.add('hidden');
+          if (this.cloudAuthView) this.cloudAuthView.classList.remove('hidden');
+          this._setCloudAuthMode('login');
+        });
+      }
+      if (this.cloudSendCodeBtn) {
+        this.cloudSendCodeBtn.addEventListener('click', () => this._requestPasswordResetCode());
+      }
+      if (this.cloudConfirmResetBtn) {
+        this.cloudConfirmResetBtn.addEventListener('click', () => this._confirmPasswordReset());
+      }
+      if (this.cloudSaveEmailBtn) {
+        this.cloudSaveEmailBtn.addEventListener('click', () => {
+          const val = String(this.cloudAccountEmailInput ? this.cloudAccountEmailInput.value : '').trim().toLowerCase();
+          if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+            this._setCloudStatus(this.cloudAccountStatus, 'Please enter a valid email address.', '');
+            return;
+          }
+          this.savedRecoveryEmail = val;
+          try { localStorage.setItem('dont_touch_recovery_email_v1', val); } catch (_) {}
+          this._scheduleCloudSync(400);
+          this._setCloudStatus(this.cloudAccountStatus, val ? 'Recovery email saved & syncing!' : 'Recovery email cleared.', 'ok');
+        });
+      }
+
+      // Music Picker bindings
+      if (this.musicBtnStart) {
+        this.musicBtnStart.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          this.openMusicPicker();
+        });
+      }
+      if (this.closeMusicBtn) this.closeMusicBtn.addEventListener('click', () => this.closeMusicPicker());
+      if (this.musicDoneBtn) this.musicDoneBtn.addEventListener('click', () => this.closeMusicPicker());
+      this._syncMusicUI();
     }
 
     _setCloudAuthMode(mode) {
@@ -3907,6 +3977,15 @@
       }
       if (this.cloudSubmitLabel) {
         this.cloudSubmitLabel.textContent = isSignup ? 'CREATE & SAVE' : 'LOG IN & RESTORE';
+      }
+      if (this.cloudEmailField) {
+        this.cloudEmailField.classList.toggle('hidden', !isSignup);
+      }
+      if (this.cloudForgotBtn) {
+        this.cloudForgotBtn.classList.toggle('hidden', isSignup);
+      }
+      if (this.cloudResetView) {
+        this.cloudResetView.classList.add('hidden');
       }
       if (this.cloudPasswordInput) {
         this.cloudPasswordInput.autocomplete = isSignup ? 'new-password' : 'current-password';
@@ -3973,6 +4052,8 @@
         equippedCostume: this.equippedCostume ? { ...this.equippedCostume } : { ...DEFAULT_EQUIPPED },
         adsRemoved: Boolean(this.adsRemoved),
         nickname: this.savedNickname || '',
+        email: this.savedRecoveryEmail || '',
+        selectedMusic: (typeof audio.getMusicTrack === 'function' ? audio.getMusicTrack() : 'auto'),
         friends: Array.isArray(this.versusFriends) ? this.versusFriends.slice(0, 20) : [],
         history: Array.isArray(this.history) ? this.history.slice(0, MAX_HISTORY_ENTRIES) : [],
       };
@@ -4044,6 +4125,16 @@
         try { localStorage.setItem(STORAGE_NICKNAME_KEY, this.savedNickname); } catch (_) {}
       }
 
+      if (journey.email) {
+        this.savedRecoveryEmail = String(journey.email).trim().toLowerCase().slice(0, 120);
+        try { localStorage.setItem('dont_touch_recovery_email_v1', this.savedRecoveryEmail); } catch (_) {}
+      }
+
+      if (journey.selectedMusic && typeof audio.setMusicTrack === 'function') {
+        audio.setMusicTrack(journey.selectedMusic, false);
+        this._syncMusicUI();
+      }
+
       if (Array.isArray(journey.friends) && journey.friends.length) {
         this.versusFriends = Array.from(new Set([...(this.versusFriends || []), ...journey.friends])).slice(0, 20);
         this._saveVersusFriends(false);
@@ -4095,6 +4186,10 @@
         if (this.cloudStatLevel) this.cloudStatLevel.textContent = String(snap.maxLevelOverall);
         if (this.cloudStatCoins) this.cloudStatCoins.textContent = String(snap.coins);
         if (this.cloudStatLooks) this.cloudStatLooks.textContent = String(snap.ownedCostumes.length);
+        if (this.cloudAccountEmailInput) this.cloudAccountEmailInput.value = this.savedRecoveryEmail || '';
+      }
+      if (this.cloudResetView && !this.cloudResetView.classList.contains('hidden')) {
+        if (this.cloudAuthView) this.cloudAuthView.classList.add('hidden');
       }
     }
 
@@ -4113,6 +4208,115 @@
       if (this.cloudSaveOverlay) this.cloudSaveOverlay.classList.add('hidden');
     }
 
+    _loadRecoveryEmail() {
+      try { return String(localStorage.getItem('dont_touch_recovery_email_v1') || '').trim().toLowerCase(); } catch (_) { return ''; }
+    }
+
+    _openCloudResetView() {
+      if (this.cloudAuthView) this.cloudAuthView.classList.add('hidden');
+      if (this.cloudAccountView) this.cloudAccountView.classList.add('hidden');
+      if (this.cloudResetView) this.cloudResetView.classList.remove('hidden');
+      if (this.cloudResetStep1) this.cloudResetStep1.classList.remove('hidden');
+      if (this.cloudResetStep2) this.cloudResetStep2.classList.add('hidden');
+      if (this.cloudResetUserInput && this.cloudUsernameInput) {
+        this.cloudResetUserInput.value = this.cloudUsernameInput.value || '';
+      }
+      this._setCloudStatus(this.cloudResetStatus, '', '');
+      this.cloudResetState = null;
+    }
+
+    async _requestPasswordResetCode() {
+      if (!this.cloudSave) return;
+      const user = this.cloudResetUserInput ? this.cloudResetUserInput.value : '';
+      const email = this.cloudResetEmailInput ? this.cloudResetEmailInput.value : '';
+      if (this.cloudSendCodeBtn) this.cloudSendCodeBtn.disabled = true;
+      if (this.cloudSendCodeLabel) this.cloudSendCodeLabel.textContent = 'SENDING…';
+      this._setCloudStatus(this.cloudResetStatus, 'Sending 6-digit code via email…', 'loading');
+      try {
+        const state = await this.cloudSave.requestPasswordReset(user, email);
+        this.cloudResetState = state;
+        if (this.cloudResetStep1) this.cloudResetStep1.classList.add('hidden');
+        if (this.cloudResetStep2) this.cloudResetStep2.classList.remove('hidden');
+        this._setCloudStatus(this.cloudResetStatus, `Code sent to ${state.email}! Check your inbox.`, 'ok');
+      } catch (err) {
+        this._setCloudStatus(this.cloudResetStatus, err && err.message ? err.message : 'Could not send reset code.', '');
+      } finally {
+        if (this.cloudSendCodeBtn) this.cloudSendCodeBtn.disabled = false;
+        if (this.cloudSendCodeLabel) this.cloudSendCodeLabel.textContent = 'SEND RESET CODE';
+      }
+    }
+
+    async _confirmPasswordReset() {
+      if (!this.cloudSave || !this.cloudResetState) return;
+      const code = this.cloudResetCodeInput ? this.cloudResetCodeInput.value : '';
+      const newPassword = this.cloudResetNewPwInput ? this.cloudResetNewPwInput.value : '';
+      if (this.cloudConfirmResetBtn) this.cloudConfirmResetBtn.disabled = true;
+      if (this.cloudConfirmResetLabel) this.cloudConfirmResetLabel.textContent = 'RESETTING…';
+      this._setCloudStatus(this.cloudResetStatus, 'Verifying code & updating password…', 'loading');
+      try {
+        const res = await this.cloudSave.completePasswordReset({
+          usernameKey: this.cloudResetState.usernameKey,
+          email: this.cloudResetState.email,
+          code,
+          token: this.cloudResetState.token,
+          newPassword,
+          localJourney: this._buildJourneySnapshot(),
+        });
+        this.cloudSession = res.session;
+        this._applyJourneySnapshot(res.journey);
+        if (this.cloudResetView) this.cloudResetView.classList.add('hidden');
+        this._setCloudStatus(this.cloudAccountStatus, 'Password updated & logged in!', 'ok');
+        this._syncCloudUI();
+      } catch (err) {
+        this._setCloudStatus(this.cloudResetStatus, err && err.message ? err.message : 'Reset failed.', '');
+      } finally {
+        if (this.cloudConfirmResetBtn) this.cloudConfirmResetBtn.disabled = false;
+        if (this.cloudConfirmResetLabel) this.cloudConfirmResetLabel.textContent = 'RESET & LOG IN';
+      }
+    }
+
+    _syncMusicUI() {
+      const cur = typeof audio.getMusicTrack === 'function' ? audio.getMusicTrack() : 'auto';
+      const tracks = typeof audio.getMusicTracks === 'function' ? audio.getMusicTracks() : [];
+      const meta = tracks.find((t) => t.id === cur) || { id: 'auto', name: 'Auto' };
+      if (this.musicLabelStart) {
+        const shortName = meta.id === 'auto' ? 'Auto' : meta.id === 'off' ? 'Off' : meta.name.split(' ')[0];
+        this.musicLabelStart.textContent = shortName;
+      }
+      if (this.musicTrackList) {
+        this.musicTrackList.innerHTML = tracks.map((t) => `
+          <button type="button" class="music-track-btn${t.id === cur ? ' is-active' : ''}" data-track="${t.id}">
+            <span>${t.icon} ${this._escapeHtml(t.name)}</span>
+            <span>${t.id === cur ? '✓' : '▶'}</span>
+          </button>
+        `).join('');
+        this.musicTrackList.querySelectorAll('.music-track-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-track') || 'auto';
+            if (typeof audio.setMusicTrack === 'function') {
+              audio.setMusicTrack(id, true);
+            }
+            triggerHaptic('tap');
+            this._syncMusicUI();
+            this._scheduleCloudSync(800);
+          });
+        });
+      }
+    }
+
+    openMusicPicker() {
+      if (!this.musicOverlay) return;
+      this._syncMusicUI();
+      this.musicOverlay.classList.remove('hidden');
+    }
+
+    closeMusicPicker() {
+      if (this.musicOverlay) this.musicOverlay.classList.add('hidden');
+      if (this.state === 'start') {
+        audio.stopMusic();
+      }
+    }
+
     async _submitCloudAuth() {
       if (!this.cloudSave || this.cloudSyncBusy) return;
       const username = this.cloudUsernameInput ? this.cloudUsernameInput.value : '';
@@ -4128,8 +4332,9 @@
 
       try {
         const localSnap = this._buildJourneySnapshot();
+        const emailVal = this.cloudEmailInput ? this.cloudEmailInput.value : '';
         const res = this.cloudAuthMode === 'signup'
-          ? await this.cloudSave.registerAccount(username, password, localSnap)
+          ? await this.cloudSave.registerAccount(username, password, localSnap, emailVal)
           : await this.cloudSave.loginAccount(username, password, localSnap);
         this.cloudSession = res.session;
         this._applyJourneySnapshot(res.journey);
@@ -6259,6 +6464,10 @@
     }
 
     handleBackPress() {
+      if (this.musicOverlay && !this.musicOverlay.classList.contains('hidden')) {
+        this.closeMusicPicker();
+        return true;
+      }
       if (this.versusResultOverlay && !this.versusResultOverlay.classList.contains('hidden')) {
         this._exitVersusToHome();
         return true;

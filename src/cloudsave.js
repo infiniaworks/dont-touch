@@ -10,6 +10,7 @@
     projectId: 'donttouch-game',
     apiKey: '',
     collection: 'player_saves',
+    resetEndpoint: 'https://www.infiniaworks.id/api/donttouch-reset',
   };
 
   const SESSION_KEY = 'dont_touch_cloud_session_v1';
@@ -376,14 +377,20 @@
         : (l.equippedCostume ? { ...l.equippedCostume } : (c.equippedCostume ? { ...c.equippedCostume } : null)),
       adsRemoved: Boolean(l.adsRemoved || c.adsRemoved),
       nickname: (opts.preferCloud ? (c.nickname || l.nickname) : (l.nickname || c.nickname)) || '',
+      email: String((opts.preferCloud ? (c.email || l.email) : (l.email || c.email)) || '').trim().toLowerCase().slice(0, 120),
+      selectedMusic: String((opts.preferCloud ? (c.selectedMusic || l.selectedMusic) : (l.selectedMusic || c.selectedMusic)) || 'auto'),
       friends,
       history: history.slice(0, 30),
     };
   }
 
-  async function registerAccount(usernameRaw, passwordRaw, localJourney) {
+  async function registerAccount(usernameRaw, passwordRaw, localJourney, emailRaw) {
     if (!isConfigured()) throw new Error('Cloud Save is not configured.');
     const { key, display, password } = validateCredentials(usernameRaw, passwordRaw);
+    const cleanEmail = String(emailRaw || '').trim().toLowerCase().slice(0, 120);
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid recovery email (or leave blank).');
+    }
     const existing = await fetchAccount(key);
     if (existing) {
       throw new Error('That username is already taken. Try logging in!');
@@ -397,7 +404,7 @@
       passwordHash,
       lastSyncAt: new Date().toISOString(),
     };
-    const merged = mergeJourney(localJourney, {}, { preferCloud: false, preserveMaxCoins: true });
+    const merged = mergeJourney({ ...(localJourney || {}), email: cleanEmail }, {}, { preferCloud: false, preserveMaxCoins: true });
     await writeAccount(session, merged, true);
     saveSession(session);
     return { session, journey: merged };
@@ -445,6 +452,52 @@
     return { session: updatedSession, journey: merged };
   }
 
+  async function requestPasswordReset(usernameRaw, emailRaw) {
+    const key = normalizeUsername(usernameRaw);
+    const email = String(emailRaw || '').trim().toLowerCase();
+    if (key.length < 3) throw new Error('Enter your username (3+ characters).');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid recovery email.');
+    const res = await fetch(DEFAULT_CONFIG.resetEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'request', username: key, email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Could not send reset code (HTTP ${res.status}).`);
+    return { usernameKey: key, email, token: data.token };
+  }
+
+  async function completePasswordReset({ usernameKey, email, code, token, newPassword, localJourney }) {
+    const key = normalizeUsername(usernameKey);
+    const pw = String(newPassword || '');
+    if (pw.length < 4) throw new Error('New password must be at least 4 characters.');
+    if (!/^\d{6}$/.test(String(code || '').trim())) throw new Error('Enter the 6-digit code from your email.');
+
+    const res = await fetch(DEFAULT_CONFIG.resetEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'verify', username: key, email, code: String(code).trim(), token }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.verified) throw new Error(data.error || 'Invalid or expired reset code.');
+
+    const existing = await fetchAccount(key);
+    if (!existing) throw new Error('Account not found.');
+    const salt = randomSaltHex();
+    const passwordHash = await hashPassword(pw, salt);
+    const session = {
+      usernameKey: existing.usernameKey || key,
+      displayName: existing.displayName || key,
+      salt,
+      passwordHash,
+      lastSyncAt: new Date().toISOString(),
+    };
+    const merged = mergeJourney(localJourney, existing.journey, { preferCloud: true, preserveMaxCoins: true });
+    await writeAccount(session, merged, false);
+    saveSession(session);
+    return { session, journey: merged };
+  }
+
   function logout() {
     saveSession(null);
   }
@@ -457,6 +510,8 @@
     registerAccount,
     loginAccount,
     syncAccount,
+    requestPasswordReset,
+    completePasswordReset,
     logout,
   };
 })();

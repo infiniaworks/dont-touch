@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.7.0" />
+  <link rel="stylesheet" href="styles.css?v=2.7.1" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -182,13 +182,19 @@
             <span id="coffeeLabelStart" data-i18n="btn_coffee_start">Buy Coffee · Remove Ads</span>
           </button>
 
-          <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
-            <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
-            <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
-            </svg>
-            <span id="cloudLabelStart" data-i18n="btn_save_progress">Save Progress</span>
-          </button>
+          <div class="start-sub-row">
+            <button class="music-pill" id="musicBtnStart" type="button" title="Choose background music">
+              <span aria-hidden="true">🎵</span>
+              <span id="musicLabelStart">Auto</span>
+            </button>
+            <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
+              <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
+              <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
+              </svg>
+              <span id="cloudLabelStart" data-i18n="btn_save_progress">Save Progress</span>
+            </button>
+          </div>
 
           <p class="start-tip" data-i18n="start_tip">Touch &amp; drag anywhere to move</p>
         </div>
@@ -533,6 +539,25 @@
         </div>
       </section>
 
+      <!-- Background Music Picker Modal (saved locally & synced to @username) -->
+      <section class="overlay overlay-pause hidden" id="musicOverlay" aria-label="Choose Background Music">
+        <div class="result-card cloud-card">
+          <div class="board-header">
+            <div class="gameover-title" style="font-size:24px;">🎵 Music</div>
+            <button class="icon-btn close-mini" id="closeMusicBtn" type="button" aria-label="Close music picker">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <p class="cloud-desc">Tap any track to preview live! Your favorite music is automatically saved to your account.</p>
+          <div class="music-track-list" id="musicTrackList"></div>
+          <button type="button" class="secondary-btn" id="musicDoneBtn" style="width:100%;">
+            <span>DONE</span>
+          </button>
+        </div>
+      </section>
+
       <!-- Cloud Journey Save Modal (Username + Password -> Google Firebase Firestore) -->
       <section class="overlay overlay-pause hidden" id="cloudSaveOverlay" aria-label="Cloud Journey Save">
         <div class="result-card cloud-card">
@@ -566,12 +591,50 @@
                   <button type="button" class="cloud-pw-toggle" id="cloudPwToggleBtn" aria-label="Show password">👁</button>
                 </div>
               </label>
+              <label class="cloud-field" id="cloudEmailField">
+                <span>Recovery Email <small style="font-weight:500;color:#8c7da0;">(for forgot password)</small></span>
+                <input type="email" id="cloudEmailInput" class="cloud-input" maxlength="120" placeholder="you@gmail.com (optional)" autocomplete="email" />
+              </label>
               <p class="cloud-safety-note">Pick a simple game password — don't reuse your real email or bank password.</p>
               <div class="cloud-status hidden" id="cloudStatus" aria-live="polite"></div>
               <button type="submit" class="primary-btn btn-again cloud-submit-btn" id="cloudSubmitBtn">
                 <span id="cloudSubmitLabel">CREATE &amp; SAVE</span>
               </button>
+              <button type="button" class="text-link-btn hidden" id="cloudForgotBtn" style="align-self:center;margin-top:2px;">Forgot password?</button>
             </form>
+          </div>
+
+          <!-- Forgot Password View (Resend 6-digit email reset code) -->
+          <div id="cloudResetView" class="cloud-view hidden">
+            <p class="cloud-desc">We'll email a 6-digit reset code to your saved recovery email via InfiniaWorks.</p>
+            <div class="cloud-form" id="cloudResetStep1">
+              <label class="cloud-field">
+                <span>Username</span>
+                <input type="text" id="cloudResetUserInput" class="cloud-input" maxlength="20" placeholder="your username" autocapitalize="none" spellcheck="false" />
+              </label>
+              <label class="cloud-field">
+                <span>Recovery Email</span>
+                <input type="email" id="cloudResetEmailInput" class="cloud-input" maxlength="120" placeholder="you@gmail.com" autocomplete="email" />
+              </label>
+              <button type="button" class="primary-btn btn-again cloud-submit-btn" id="cloudSendCodeBtn">
+                <span id="cloudSendCodeLabel">SEND RESET CODE</span>
+              </button>
+            </div>
+            <div class="cloud-form hidden" id="cloudResetStep2">
+              <label class="cloud-field">
+                <span>6-Digit Code</span>
+                <input type="text" id="cloudResetCodeInput" class="cloud-input" maxlength="6" inputmode="numeric" placeholder="123456" />
+              </label>
+              <label class="cloud-field">
+                <span>New Simple Password</span>
+                <input type="password" id="cloudResetNewPwInput" class="cloud-input" maxlength="64" minlength="4" placeholder="4+ characters" autocomplete="new-password" />
+              </label>
+              <button type="button" class="primary-btn btn-again cloud-submit-btn" id="cloudConfirmResetBtn">
+                <span id="cloudConfirmResetLabel">RESET &amp; LOG IN</span>
+              </button>
+            </div>
+            <div class="cloud-status hidden" id="cloudResetStatus" aria-live="polite"></div>
+            <button type="button" class="text-link-btn" id="cloudBackLoginBtn" style="align-self:center;">Back to Log In</button>
           </div>
 
           <!-- Logged-In: Account Summary & Sync -->
@@ -605,6 +668,13 @@
               </div>
             </div>
             <div class="cloud-status hidden" id="cloudAccountStatus" aria-live="polite"></div>
+            <label class="cloud-field" style="text-align:left;">
+              <span>Recovery Email <small style="font-weight:500;color:#8c7da0;">(for forgot password)</small></span>
+              <div class="nickname-bar">
+                <input type="email" id="cloudAccountEmailInput" class="nickname-input" maxlength="120" placeholder="you@gmail.com" autocomplete="email" />
+                <button type="button" class="nickname-save-btn" id="cloudSaveEmailBtn">Save</button>
+              </div>
+            </label>
             <button type="button" class="primary-btn btn-again cloud-submit-btn" id="cloudSyncNowBtn">
               <span id="cloudSyncNowLabel">SYNC NOW</span>
             </button>
@@ -712,16 +782,16 @@
     </aside>
   </div>
 
-  <script src="src/i18n.js?v=2.7.0"></script>
-  <script src="src/audio.js?v=2.7.0"></script>
-  <script src="src/worlds.js?v=2.7.0"></script>
-  <script src="src/powerups.js?v=2.7.0"></script>
-  <script src="src/wardrobe.js?v=2.7.0"></script>
-  <script src="src/patterns.js?v=2.7.0"></script>
-  <script src="src/leaderboard.js?v=2.7.0"></script>
-  <script src="src/cloudsave.js?v=2.7.0"></script>
-  <script src="src/versus.js?v=2.7.0"></script>
-  <script src="src/game.js?v=2.7.0"></script>
+  <script src="src/i18n.js?v=2.7.1"></script>
+  <script src="src/audio.js?v=2.7.1"></script>
+  <script src="src/worlds.js?v=2.7.1"></script>
+  <script src="src/powerups.js?v=2.7.1"></script>
+  <script src="src/wardrobe.js?v=2.7.1"></script>
+  <script src="src/patterns.js?v=2.7.1"></script>
+  <script src="src/leaderboard.js?v=2.7.1"></script>
+  <script src="src/cloudsave.js?v=2.7.1"></script>
+  <script src="src/versus.js?v=2.7.1"></script>
+  <script src="src/game.js?v=2.7.1"></script>
   <script>
     if (window.DT_I18n) {
       window.DT_I18n.mountPicker(document.getElementById('playLangMount'), { compact: true });

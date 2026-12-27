@@ -1,6 +1,17 @@
 /* Cute procedural Web Audio synthesizer for Don't Touch */
 (function () {
   const STORAGE_MUTE_KEY = 'dont_touch_muted_v1';
+  const STORAGE_MUSIC_TRACK_KEY = 'dont_touch_music_track_v1';
+
+  const MUSIC_TRACKS = [
+    { id: 'auto', name: 'Auto (by World)', icon: '✨' },
+    { id: 'pastel', name: 'Pastel Lullaby', icon: '🌸', scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33], leadWave: 'sine', stepMs: 280, melody: [0, 2, 4, 5, 4, 2, 3, -1], bass: [0, -1, -1, -1, 3, -1, -1, -1], transpose: 1.0 },
+    { id: 'cloud', name: 'Cloud Breeze', icon: '☁️', scale: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25], leadWave: 'sine', stepMs: 260, melody: [0, -1, 2, 4, 6, 4, 2, 1], bass: [0, -1, -1, -1, 2, -1, -1, -1], transpose: 1.02 },
+    { id: 'sakura', name: 'Sakura Chimes', icon: '🎐', scale: [329.63, 369.99, 392.0, 493.88, 523.25, 659.25, 739.99], leadWave: 'triangle', stepMs: 295, melody: [0, 3, 4, -1, 5, 4, 3, 1], bass: [0, -1, -1, -1, 4, -1, -1, -1], transpose: 1.0 },
+    { id: 'starlight', name: 'Starlight Synth', icon: '⭐', scale: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25], leadWave: 'triangle', stepMs: 230, melody: [0, 4, 3, 5, 6, 4, 2, 4], bass: [0, -1, 2, -1, 4, -1, 3, -1], transpose: 1.05 },
+    { id: 'coral', name: 'Coral Bounce', icon: '🌊', scale: [349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99], leadWave: 'sine', stepMs: 215, melody: [0, 2, 3, 5, 3, 4, 2, -1], bass: [0, -1, 3, -1, 2, -1, 4, -1], transpose: 0.96 },
+    { id: 'off', name: 'Music Off', icon: '🔇' },
+  ];
 
   class CuteAudio {
     constructor() {
@@ -10,12 +21,63 @@
       this.musicPlaying = false;
       this.musicStep = 0;
       this.musicLevel = 0;
-      this.musicConfig = this._buildLevelMusic(0);
+      this.musicTrack = 'auto';
+      try {
+        const savedTrack = localStorage.getItem(STORAGE_MUSIC_TRACK_KEY);
+        if (savedTrack && MUSIC_TRACKS.some((t) => t.id === savedTrack)) {
+          this.musicTrack = savedTrack;
+        }
+      } catch (_) {}
+      this.musicConfig = this._resolveMusicConfig(0);
       try {
         this.muted = localStorage.getItem(STORAGE_MUTE_KEY) === '1';
       } catch (_) {
         this.muted = false;
       }
+    }
+
+    getMusicTracks() {
+      return MUSIC_TRACKS.map((t) => ({ id: t.id, name: t.name, icon: t.icon }));
+    }
+
+    getMusicTrack() {
+      return this.musicTrack || 'auto';
+    }
+
+    setMusicTrack(trackId, preview = false) {
+      const valid = MUSIC_TRACKS.some((t) => t.id === trackId) ? trackId : 'auto';
+      this.musicTrack = valid;
+      try { localStorage.setItem(STORAGE_MUSIC_TRACK_KEY, valid); } catch (_) {}
+      if (valid === 'off') {
+        this._clearMusicTimer();
+        if (preview) this.musicPlaying = false;
+        return valid;
+      }
+      this.musicConfig = this._resolveMusicConfig(this.musicLevel);
+      if (preview) {
+        this.unlock();
+        this.musicStep = 0;
+        this.musicPlaying = true;
+        this._clearMusicTimer();
+        if (!this.muted) this._scheduleNextBeat();
+      }
+      return valid;
+    }
+
+    _resolveMusicConfig(level) {
+      const preset = MUSIC_TRACKS.find((t) => t.id === this.musicTrack && t.scale);
+      if (preset) {
+        return {
+          level: 0,
+          scale: preset.scale,
+          leadWave: preset.leadWave,
+          stepMs: preset.stepMs,
+          melody: preset.melody,
+          bass: preset.bass,
+          transpose: preset.transpose,
+        };
+      }
+      return this._buildLevelMusic(level);
     }
 
     unlock() {
@@ -108,8 +170,13 @@
 
     startMusic(level = 0) {
       this.musicLevel = level;
-      this.musicConfig = this._buildLevelMusic(level);
+      this.musicConfig = this._resolveMusicConfig(level);
       this.musicStep = 0;
+      if (this.musicTrack === 'off') {
+        this.musicPlaying = false;
+        this._clearMusicTimer();
+        return;
+      }
       this.musicPlaying = true;
       this._clearMusicTimer();
       if (!this.muted && this.ctx && this.ctx.state === 'running') {
@@ -121,7 +188,9 @@
       const lv = Math.max(0, Math.min(999, Math.floor(level || 0)));
       if (lv === this.musicLevel) return;
       this.musicLevel = lv;
-      this.musicConfig = this._buildLevelMusic(lv);
+      if (this.musicTrack === 'auto') {
+        this.musicConfig = this._buildLevelMusic(lv);
+      }
     }
 
     stopMusic() {
@@ -132,7 +201,7 @@
 
     _scheduleNextBeat() {
       this._clearMusicTimer();
-      if (!this.musicPlaying || this.muted) return;
+      if (!this.musicPlaying || this.muted || this.musicTrack === 'off') return;
       const cfg = this.musicConfig;
       const step = this.musicStep % cfg.melody.length;
       if (this.ctx && this.ctx.state === 'running') {

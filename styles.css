@@ -2061,6 +2061,74 @@ body.ads-removed .web-ad-bottom {
   padding: 12px 18px;
 }
 
+/* ---- Music Picker Pill & Modal ---- */
+.music-pill {
+  appearance: none;
+  pointer-events: auto;
+  border: 1.5px solid #ffd5e8;
+  background: linear-gradient(180deg, #fff5fa 0%, #ffe6f2 100%);
+  color: #8f2d5e;
+  font-family: var(--font-cute);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 13px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(212, 96, 150, 0.14);
+  transition: transform 0.14s ease, filter 0.15s ease;
+}
+
+.music-pill:hover {
+  transform: translateY(-1px) scale(1.02);
+  filter: brightness(1.02);
+}
+
+.music-pill:active {
+  transform: scale(0.96);
+}
+
+.music-track-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.music-track-btn {
+  appearance: none;
+  width: 100%;
+  border: 1.5px solid #ebe2f5;
+  background: #f9f6fd;
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 13.5px;
+  font-weight: 700;
+  padding: 10px 14px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.music-track-btn:hover {
+  border-color: #ffa6c2;
+  background: #fff7fb;
+}
+
+.music-track-btn.is-active {
+  background: linear-gradient(90deg, #ffe3ed, #f2ecff);
+  border-color: #ff6d9a;
+  color: #b52c58;
+}
+
 /* Soft thin transparent pastel scrollbars */
 
 *::-webkit-scrollbar {
@@ -2332,6 +2400,7 @@ body.ads-removed .web-only-qr {
 .overlay-start .primary-btn,
 .overlay-start .coffee-btn,
 .overlay-start .cloud-save-pill,
+.overlay-start .music-pill,
 .overlay-start .versus-pill,
 .overlay-start .best-badge {
   pointer-events: auto;

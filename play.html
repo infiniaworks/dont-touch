@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.6.8" />
+  <link rel="stylesheet" href="styles.css?v=2.7.0" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -139,6 +139,7 @@
             <strong id="coinBalanceStart">50</strong>
             <span class="coin-plus">+</span>
           </button>
+          <span id="playLangMount"></span>
           <button class="icon-btn overlay-mute-inline" id="muteBtnStart" type="button" aria-label="Toggle sound" title="Sound">
             <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
@@ -169,16 +170,16 @@
 
           <div class="start-main-btns">
             <button class="primary-btn" id="playBtn" type="button">
-              <span>PLAY</span>
+              <span data-i18n="btn_play">PLAY</span>
             </button>
             <button class="primary-btn versus-main-btn" id="versusBtnStart" type="button" title="Compete with up to 4 friends!">
-              <span>VERSUS</span>
+              <span data-i18n="btn_versus">VERSUS</span>
             </button>
           </div>
 
           <button class="coffee-btn" id="coffeeBtnStart" type="button">
             <span class="coffee-emoji" aria-hidden="true">☕</span>
-            <span id="coffeeLabelStart">Buy Coffee · Remove Ads</span>
+            <span id="coffeeLabelStart" data-i18n="btn_coffee_start">Buy Coffee · Remove Ads</span>
           </button>
 
           <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
@@ -186,10 +187,10 @@
             <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
             </svg>
-            <span id="cloudLabelStart">Save Progress</span>
+            <span id="cloudLabelStart" data-i18n="btn_save_progress">Save Progress</span>
           </button>
 
-          <p class="start-tip">Touch &amp; drag anywhere to move</p>
+          <p class="start-tip" data-i18n="start_tip">Touch &amp; drag anywhere to move</p>
         </div>
       </section>
 
@@ -340,9 +341,9 @@
           <p class="story-text" id="storyText">Long ago in the Pastel Sky, a tiny starlight spirit named Pip was born with a delicate glowing bubble-heart.</p>
           <div class="story-dots" id="storyDots" aria-hidden="true"></div>
           <div class="story-actions-row">
-            <button class="secondary-btn story-skip-btn" id="storySkipBtn" type="button">Skip</button>
+            <button class="secondary-btn story-skip-btn" id="storySkipBtn" type="button" data-i18n="story_skip">Skip</button>
             <button class="primary-btn story-next-btn" id="storyNextBtn" type="button">
-              <span id="storyNextLabel">NEXT</span>
+              <span id="storyNextLabel" data-i18n="story_next">NEXT</span>
             </button>
           </div>
         </div>
@@ -387,26 +388,26 @@
       <section class="overlay overlay-gameover hidden" id="gameOverOverlay" aria-label="Game over">
         <div class="result-card gameover-card">
           <div class="new-best-ribbon hidden" id="newBestRibbon">NEW BEST!</div>
-          <div class="gameover-title">Oops!</div>
+          <div class="gameover-title" data-i18n="go_title">Oops!</div>
 
           <div class="score-summary">
             <div class="score-box score-box-main">
-              <div class="score-box-label">SCORE</div>
+              <div class="score-box-label" data-i18n="go_score">SCORE</div>
               <div class="score-box-num" id="finalScore">0</div>
             </div>
             <div class="score-box">
-              <div class="score-box-label">BEST</div>
+              <div class="score-box-label" data-i18n="go_best">BEST</div>
               <div class="score-box-num best-num" id="finalBest">0</div>
             </div>
           </div>
 
           <div class="stat-row">
             <div class="stat-chip">
-              <span class="stat-chip-label">Time</span>
+              <span class="stat-chip-label" data-i18n="go_time">Time</span>
               <span class="stat-chip-val" id="finalTime">0s</span>
             </div>
             <div class="stat-chip stat-chip-bonus">
-              <span class="stat-chip-label">Bonus</span>
+              <span class="stat-chip-label" data-i18n="go_bonus">Bonus</span>
               <span class="stat-chip-val" id="finalBonus">+0</span>
             </div>
             <div class="stat-chip stat-chip-cp">
@@ -452,7 +453,7 @@
             </button>
 
             <button class="primary-btn btn-again" id="restartBtn" type="button">
-              <span>PLAY AGAIN</span>
+              <span data-i18n="go_again">PLAY AGAIN</span>
             </button>
 
             <div class="gameover-footer-row">
@@ -464,7 +465,7 @@
                 <svg class="home-mini-icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 10.6L12 4l8 6.6V19a1.8 1.8 0 0 1-1.8 1.8h-3.7v-5.3h-5v5.3H5.8A1.8 1.8 0 0 1 4 19v-8.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
-                <span>Home</span>
+                <span data-i18n="go_home">Home</span>
               </button>
             </div>
           </div>
@@ -711,15 +712,21 @@
     </aside>
   </div>
 
-  <script src="src/audio.js?v=2.6.8"></script>
-  <script src="src/worlds.js?v=2.6.8"></script>
-  <script src="src/powerups.js?v=2.6.8"></script>
-  <script src="src/wardrobe.js?v=2.6.8"></script>
-  <script src="src/patterns.js?v=2.6.8"></script>
-  <script src="src/leaderboard.js?v=2.6.8"></script>
-  <script src="src/cloudsave.js?v=2.6.8"></script>
-  <script src="src/versus.js?v=2.6.8"></script>
-  <script src="src/game.js?v=2.6.8"></script>
+  <script src="src/i18n.js?v=2.7.0"></script>
+  <script src="src/audio.js?v=2.7.0"></script>
+  <script src="src/worlds.js?v=2.7.0"></script>
+  <script src="src/powerups.js?v=2.7.0"></script>
+  <script src="src/wardrobe.js?v=2.7.0"></script>
+  <script src="src/patterns.js?v=2.7.0"></script>
+  <script src="src/leaderboard.js?v=2.7.0"></script>
+  <script src="src/cloudsave.js?v=2.7.0"></script>
+  <script src="src/versus.js?v=2.7.0"></script>
+  <script src="src/game.js?v=2.7.0"></script>
+  <script>
+    if (window.DT_I18n) {
+      window.DT_I18n.mountPicker(document.getElementById('playLangMount'), { compact: true });
+    }
+  </script>
   <script>
     // Push only visible web AdSense slots (handles position:fixed & flex, skips offline Android APK)
     (function () {

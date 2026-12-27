@@ -82,6 +82,12 @@ body {
   box-shadow: 0 6px 16px rgba(240, 96, 132, 0.22);
 }
 
+.nav-right-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .nav-play {
   text-decoration: none;
   font-weight: 700;

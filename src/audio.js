@@ -226,6 +226,37 @@
       } catch (_) {}
     }
 
+    speakText(text, langCode, onEnd) {
+      this.stopSpeech();
+      if (this.muted || !text || !('speechSynthesis' in window)) return false;
+      try {
+        const utter = new SpeechSynthesisUtterance(String(text));
+        utter.lang = langCode || 'en-US';
+        utter.rate = 0.94;
+        utter.pitch = 1.06;
+        utter.volume = 0.88;
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const base = String(langCode || 'en-US').toLowerCase().split('-')[0];
+        const match =
+          voices.find((v) => v.lang && v.lang.toLowerCase() === String(langCode).toLowerCase() && /female|ava|aria|samantha|natural|neural|google/i.test(v.name)) ||
+          voices.find((v) => v.lang && v.lang.toLowerCase() === String(langCode).toLowerCase()) ||
+          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(base));
+        if (match) utter.voice = match;
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          if (typeof onEnd === 'function') onEnd();
+        };
+        utter.onend = finish;
+        utter.onerror = finish;
+        window.speechSynthesis.speak(utter);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
     _tone({ freq, endFreq, type = 'sine', duration = 0.12, gain = 0.12, delay = 0 }) {
       if (this.muted || !this.ctx) return;
       const now = this.ctx.currentTime + delay;

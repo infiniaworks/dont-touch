@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fff3eb" />
   <title>Don't Touch — Cute Arcade Dodging Game</title>
   <link rel="icon" type="image/png" href="store-assets/icon-512.png" />
-  <link rel="stylesheet" href="landing.css?v=1.6.7" />
+  <link rel="stylesheet" href="landing.css?v=1.7.0" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9045780182822407"
      crossorigin="anonymous"></script>
 </head>
@@ -38,7 +38,10 @@
       <img src="store-assets/icon-512.png" alt="Don't Touch icon" class="brand-icon" />
       <span class="brand-name">Don't Touch</span>
     </a>
-    <a class="nav-play" href="play.html">Play Web</a>
+    <div class="nav-right-actions">
+      <div id="homeLangMount"></div>
+      <a class="nav-play" href="play.html" data-i18n="nav_play">Play Web</a>
+    </div>
   </header>
 
   <main class="container">
@@ -47,8 +50,8 @@
       <div class="hero-copy">
         <div class="pill-kicker">v2.6.8 · Android APK &amp; Web</div>
         <h1 class="hero-title">Don't Touch</h1>
-        <p class="hero-subtitle">
-          Guide your cute glowing orb through a cozy pastel sky! Dodge cheeky monsters, trigger awesome power-ups, and beat your local leaderboard.
+        <p class="hero-subtitle" data-i18n="hero_sub">
+          Guide your cute glowing orb through a cozy pastel sky! Dodge cheeky monsters, trigger awesome power-ups, and beat the global leaderboard.
         </p>
 
         <div class="hero-actions">
@@ -56,10 +59,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span>Download APK (Android)</span>
+            <span data-i18n="hero_dl">Download APK (Android)</span>
           </a>
           <a class="btn btn-play-web" href="play.html">
-            <span>Play in Browser</span>
+            <span data-i18n="hero_play">Play in Browser</span>
           </a>
         </div>
 
@@ -77,8 +80,8 @@
 
     <!-- 11 3D-Styled Interactive Worlds Gallery -->
     <section class="section">
-      <h2 class="section-title">11 Worlds to Explore</h2>
-      <p class="section-sub">Each floating 3D realm brings its own camera route, weather, creatures &amp; story!</p>
+      <h2 class="section-title" data-i18n="sec_worlds_title">11 Worlds to Explore</h2>
+      <p class="section-sub" data-i18n="sec_worlds_sub">Each floating 3D realm brings its own camera route, weather, creatures &amp; story!</p>
       <div class="worlds-3d-shell">
         <div class="worlds-marquee-wrap">
           <div class="worlds-3d-grid" id="homeWorldsGrid"></div>
@@ -94,7 +97,7 @@
             <p id="homeSpotTag">Classic cloud towns from Peach Meadow to Heartlight Castle</p>
           </div>
           <a class="btn btn-download world-spot-cta" href="play.html">
-            <span>Explore →</span>
+            <span data-i18n="btn_explore">Explore →</span>
           </a>
         </div>
       </div>
@@ -102,31 +105,31 @@
 
     <!-- Power-Ups -->
     <section class="section">
-      <h2 class="section-title">Collectible Power-Ups</h2>
-      <p class="section-sub">Grab glowing bonuses mid-flight to smash right through obstacles and monsters for +2 points each!</p>
+      <h2 class="section-title" data-i18n="sec_pow_title">Collectible Power-Ups</h2>
+      <p class="section-sub" data-i18n="sec_pow_sub">Grab glowing bonuses mid-flight to smash right through obstacles and monsters for +2 points each!</p>
       <div class="grid-3">
         <article class="card card-rainbow">
           <div class="card-emoji">🌈</div>
-          <h3>Rainbow Star</h3>
-          <p>Shimmering rainbow glow inspired by classic arcade stars — smash straight through every shape and monster on contact.</p>
+          <h3 data-i18n="pow1_t">Rainbow Star</h3>
+          <p data-i18n="pow1_p">Shimmering rainbow glow inspired by classic arcade stars — smash straight through every shape and monster on contact.</p>
         </article>
         <article class="card card-giant">
           <div class="card-emoji">👻</div>
-          <h3>Giant Ghost</h3>
-          <p>Phase translucent and grow huge! Bowl across the arena breaking every obstacle in your path with a dreamy halo.</p>
+          <h3 data-i18n="pow2_t">Giant Ghost</h3>
+          <p data-i18n="pow2_p">Phase translucent and grow huge! Bowl across the arena breaking every obstacle in your path with a dreamy halo.</p>
         </article>
         <article class="card card-laser">
           <div class="card-emoji">⚡</div>
-          <h3>Sparkle Laser</h3>
-          <p>Fire a glowing upward cyan beam that automatically zaps and breaks falling obstacles before they reach you.</p>
+          <h3 data-i18n="pow3_t">Sparkle Laser</h3>
+          <p data-i18n="pow3_p">Fire a glowing upward cyan beam that automatically zaps and breaks falling obstacles before they reach you.</p>
         </article>
       </div>
     </section>
 
     <!-- Interactive Pip Closet & Live Versus Showcase -->
     <section class="section">
-      <h2 class="section-title">Dress Up Pip &amp; Clash Live</h2>
-      <p class="section-sub">Tap Pip or try every color, hat, outfit &amp; eye right here — no download needed!</p>
+      <h2 class="section-title" data-i18n="sec_dress_title">Dress Up Pip &amp; Clash Live</h2>
+      <p class="section-sub" data-i18n="sec_dress_sub">Tap Pip or try every color, hat, outfit &amp; eye right here — no download needed!</p>
 
       <div class="showcase-grid">
         <!-- Live Interactive Pip Try-On Studio -->
@@ -135,24 +138,24 @@
             <canvas id="homePipCanvas" width="420" height="300" title="Tap to call, rub to pet, or drag Pip!"></canvas>
             <div class="studio-stage-hud">
               <div class="studio-look-pill" id="homePipLookName">Pip Pink</div>
-              <div class="studio-pet-hint">Tap to call · Rub to pet · Drag Pip!</div>
+              <div class="studio-pet-hint" data-i18n="pet_hint">Tap to call · Rub to pet · Drag Pip!</div>
               <div class="studio-mini-actions">
-                <button type="button" class="studio-chip-btn" id="homePipRandomBtn">🎲 Surprise Me</button>
-                <button type="button" class="studio-chip-btn is-ghost" id="homePipResetBtn">Reset</button>
+                <button type="button" class="studio-chip-btn" id="homePipRandomBtn" data-i18n="btn_surprise">🎲 Surprise Me</button>
+                <button type="button" class="studio-chip-btn is-ghost" id="homePipResetBtn" data-i18n="btn_reset">Reset</button>
               </div>
             </div>
           </div>
 
           <div class="studio-picker">
             <div class="hc-tabs" id="homeClosetTabs" role="tablist">
-              <button type="button" class="hc-tab active" data-slot="color">🎨 Color</button>
-              <button type="button" class="hc-tab" data-slot="hat">👑 Hat</button>
-              <button type="button" class="hc-tab" data-slot="outfit">🧣 Outfit</button>
-              <button type="button" class="hc-tab" data-slot="eyes">😊 Eyes</button>
+              <button type="button" class="hc-tab active" data-slot="color" data-i18n="tab_color">🎨 Color</button>
+              <button type="button" class="hc-tab" data-slot="hat" data-i18n="tab_hat">👑 Hat</button>
+              <button type="button" class="hc-tab" data-slot="outfit" data-i18n="tab_outfit">🧣 Outfit</button>
+              <button type="button" class="hc-tab" data-slot="eyes" data-i18n="tab_eyes">😊 Eyes</button>
             </div>
             <div class="hc-grid" id="homeClosetGrid"></div>
             <a class="btn btn-play-web studio-cta" href="play.html">
-              <span>Play with Pip →</span>
+              <span data-i18n="btn_play_pip">Play with Pip →</span>
             </a>
           </div>
         </div>
@@ -161,21 +164,21 @@
         <div class="showcase-side">
           <article class="card card-versus vs-demo-card">
             <div class="vs-demo-head">
-              <h3>⚔️ 4-Player Versus</h3>
+              <h3 data-i18n="vs_card_title">⚔️ 4-Player Versus</h3>
               <span class="mini-pill">60s · 90s · 2m</span>
             </div>
             <canvas id="homeVersusCanvas" class="vs-demo-canvas" width="290" height="148" aria-label="Animated 4-player orb clash preview"></canvas>
-            <p class="vs-demo-caption">Invite friends by username, shove rivals for <strong>+10 KO</strong>, respawn in <strong>1.5s</strong>!</p>
-            <a class="mini-link-btn" href="play.html">Try Versus →</a>
+            <p class="vs-demo-caption" data-i18n="vs_card_cap">Invite friends by username, shove rivals for +10 KO, respawn in 1.5s!</p>
+            <a class="mini-link-btn" href="play.html" data-i18n="vs_try">Try Versus →</a>
           </article>
 
           <article class="card card-cloud cloud-mini-card">
             <div class="vs-demo-head">
-              <h3>☁️ Cloud Save</h3>
+              <h3 data-i18n="cloud_card_title">☁️ Cloud Save</h3>
               <span class="mini-pill is-mint">Web + Android</span>
             </div>
             <canvas id="homeCloudCanvas" class="cloud-demo-canvas" width="290" height="108" aria-label="Animated cloud save sync illustration between web and phone"></canvas>
-            <p class="vs-demo-caption">Auto-syncs worlds, stories, coins, looks &amp; friends!</p>
+            <p class="vs-demo-caption" data-i18n="cloud_card_cap">Auto-syncs worlds, stories, coins, looks &amp; friends!</p>
           </article>
         </div>
       </div>
@@ -183,22 +186,22 @@
 
     <!-- Cute Features -->
     <section class="section">
-      <h2 class="section-title">Cute &amp; Simple Fun</h2>
+      <h2 class="section-title" data-i18n="sec_fun_title">Cute &amp; Simple Fun</h2>
       <div class="grid-3">
         <article class="card">
           <div class="card-emoji">👾</div>
-          <h3>Expressive Monsters</h3>
-          <p>Dodge squishy Blobs, spinning Puffers, flapping Candy Bats, and orb-tracking Cyclops — they pout, wobble &amp; sweat when missed!</p>
+          <h3 data-i18n="fun1_t">Expressive Monsters</h3>
+          <p data-i18n="fun1_p">Dodge squishy Blobs, spinning Puffers, flapping Candy Bats, and orb-tracking Cyclops — they pout, wobble &amp; sweat when missed!</p>
         </article>
         <article class="card">
           <div class="card-emoji">🏆</div>
-          <h3>Global Leaderboard</h3>
-          <p>Compete on the live Global Leaderboard or check your Top and Recent runs right on the Game Over card and trophy button.</p>
+          <h3 data-i18n="fun2_t">Global Leaderboard</h3>
+          <p data-i18n="fun2_p">Compete on the live Global Leaderboard or check your Top and Recent runs right on the Game Over card and trophy button.</p>
         </article>
         <article class="card">
           <div class="card-emoji">☕</div>
-          <h3>Fair Monetization</h3>
-          <p>No points ever awarded for ads. Ready for Google AdMob between runs, plus a one-time <strong>Buy a Coffee</strong> ad-free option.</p>
+          <h3 data-i18n="fun3_t">Fair Monetization</h3>
+          <p data-i18n="fun3_p">No points ever awarded for ads. Ready for Google AdMob between runs, plus a one-time Buy a Coffee ad-free option.</p>
         </article>
       </div>
     </section>
@@ -207,13 +210,13 @@
     <section class="section coffee-section">
       <div class="coffee-promo-card">
         <div class="coffee-promo-copy">
-          <div class="pill-kicker">Support Indie Game</div>
-          <h2 class="coffee-promo-title">Buy a Coffee · Remove Ads ☕</h2>
-          <p class="coffee-promo-desc">
-            Enjoy <strong>Don't Touch</strong> completely ad-free on the web with a secure one-time Stripe payment — or scan the QR code from your phone!
+          <div class="pill-kicker" data-i18n="coffee_kicker">Support Indie Game</div>
+          <h2 class="coffee-promo-title" data-i18n="coffee_title">Buy a Coffee · Remove Ads ☕</h2>
+          <p class="coffee-promo-desc" data-i18n="coffee_desc">
+            Enjoy Don't Touch completely ad-free on the web with a secure one-time Stripe payment — or scan the QR code from your phone!
           </p>
           <a class="btn btn-coffee-stripe" href="https://buy.stripe.com/6oU14n8EIfUr9Y03072kw01" target="_blank" rel="noopener">
-            <span>Pay with Stripe</span>
+            <span data-i18n="coffee_btn">Pay with Stripe</span>
           </a>
         </div>
         <div class="coffee-promo-qr">
@@ -270,9 +273,15 @@
            data-ad-slot="9249643247"></ins>
     </div>
   </aside>
-  <script src="src/worlds.js?v=2.6.8"></script>
-  <script src="src/wardrobe.js?v=2.6.8"></script>
+  <script src="src/i18n.js?v=2.7.0"></script>
+  <script src="src/worlds.js?v=2.7.0"></script>
+  <script src="src/wardrobe.js?v=2.7.0"></script>
   <script src="src/home-showcase.js?v=1.5.1"></script>
+  <script>
+    if (window.DT_I18n) {
+      window.DT_I18n.mountPicker(document.getElementById('homeLangMount'));
+    }
+  </script>
   <script>
     (function () {
       function pushVisibleAds() {

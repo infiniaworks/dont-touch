@@ -910,6 +910,8 @@
       this.vsRankingList = document.getElementById('vsRankingList');
       this.vsRematchBtn = document.getElementById('vsRematchBtn');
       this.vsResultsHomeBtn = document.getElementById('vsResultsHomeBtn');
+      this.vsResultsHomeLabel = document.getElementById('vsResultsHomeLabel');
+      this.vsAutoHomeNote = document.getElementById('vsAutoHomeNote');
 
       this.versusFriends = this._loadVersusFriends();
       this.versusDurationSec = 60;
@@ -921,6 +923,7 @@
       this.versusLobbyPollTimer = null;
       this.versusSyncAccum = 0;
       this.versusSyncInFlight = false;
+      this.versusFlushWanted = false;
       this.versusLastHudKey = '';
       this.versusLastTimerSec = -1;
       this.versusLastRespawnTxt = '';
@@ -937,7 +940,11 @@
       this.versusSeenKoIds = new Set();
       this.versusPendingEvent = null; // { type: 'push'|'ko', id, ... }
       this.versusPendingEventTimer = 0;
+      this.versusPendingEventSent = false;
       this.versusMatchEnded = false;
+      this.versusAutoHomeTimer = null;
+      this.versusAutoHomeSec = 0;
+      this.versusFinishEpoch = 0;
 
       this.adOverlay = document.getElementById('adOverlay');
       this.closeAdBtn = document.getElementById('closeAdBtn');
@@ -4529,7 +4536,9 @@
     _startVersusInvitePolling() {
       if (this.versusInvitePollTimer) clearInterval(this.versusInvitePollTimer);
       this.versusInvitePollTimer = setInterval(async () => {
-        if (!this.versus || !this.cloudSession || this.versusMode || this.state === 'playing') return;
+        // Poll on EVERY screen (Home, World Map, Story, Closet, Shop, Leaderboard, Pause, Game Over, & Solo Play)
+        // Only suppress while inside an active Versus match!
+        if (!this.versus || !this.cloudSession || this.versusMode) return;
         if (this.versusRoom && this.versusRoom.status === 'playing') return;
         try {
           const inv = await this.versus.fetchMyInvite(this.cloudSession.usernameKey);
@@ -4545,7 +4554,78 @@
           if (this.vsInviteSub) this.vsInviteSub.textContent = `${inv.worldName || 'Pastel Sky'} · ${inv.durationSec}s Match`;
           if (this.versusInviteBanner) this.versusInviteBanner.classList.remove('hidden');
         } catch (_) {}
-      }, 4500);
+      }, 3500);
+    }
+
+    _closeAllForVersusJoin() {
+      // Stop any running story narration / autoplay or solo match so the joiner lands cleanly in the lobby
+      this._clearVersusAutoHome();
+      if (typeof this._clearStoryAutoTimer === 'function') this._clearStoryAutoTimer();
+      this.activeStory = null;
+      if (this.state === 'playing' || this.state === 'paused' || this.state === 'hit' || this.state === 'gameover') {
+        this.state = 'start';
+        this.pointerActive = false;
+        this.pointerId = null;
+        this.dragStartPtr = null;
+        this.dragStartOrb = null;
+        this.orbExplosion = null;
+      }
+      if (this.hud) this.hud.classList.add('hidden');
+      if (this.dragHint) this.dragHint.classList.add('hidden');
+      [
+        'levelSelectOverlay',
+        'wardrobeOverlay',
+        'coinShopOverlay',
+        'storyLibraryOverlay',
+        'storyOverlay',
+        'pauseOverlay',
+        'boardOverlay',
+        'gameOverOverlay',
+        'adOverlay',
+        'rewardAdOverlay',
+        'coffeeOverlay',
+        'musicOverlay',
+        'cloudSaveOverlay',
+        'versusResultOverlay',
+        'versusHud',
+        'vsRespawnToast',
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      if (this.startMoreMenu) this.startMoreMenu.classList.add('hidden');
+      if (this.startOverlay) this.startOverlay.classList.remove('hidden');
+    }
+
+    _clearVersusAutoHome() {
+      if (this.versusAutoHomeTimer) {
+        clearInterval(this.versusAutoHomeTimer);
+        this.versusAutoHomeTimer = null;
+      }
+      this.versusAutoHomeSec = 0;
+    }
+
+    _startVersusAutoHome(seconds = 10) {
+      this._clearVersusAutoHome();
+      this.versusAutoHomeSec = seconds;
+      const paint = () => {
+        if (this.vsResultsHomeLabel) this.vsResultsHomeLabel.textContent = `BACK HOME (${this.versusAutoHomeSec}s)`;
+        if (this.vsAutoHomeNote) {
+          this.vsAutoHomeNote.textContent = this.versusAutoHomeSec > 0
+            ? `Returning home automatically in ${this.versusAutoHomeSec}s…`
+            : 'Returning home…';
+        }
+      };
+      paint();
+      this.versusAutoHomeTimer = setInterval(() => {
+        this.versusAutoHomeSec -= 1;
+        if (this.versusAutoHomeSec <= 0) {
+          this._clearVersusAutoHome();
+          this._exitVersusToHome();
+          return;
+        }
+        paint();
+      }, 1000);
     }
 
     async _acceptVersusInvite() {
@@ -4555,6 +4635,7 @@
       this.versusPendingInvite = null;
       triggerHaptic('bonus');
       audio.playPop();
+      this._closeAllForVersusJoin();
       try {
         await this.versus.respondInvite(this.cloudSession.usernameKey, inv, 'accepted');
         const room = await this.versus.joinRoom({
@@ -4819,6 +4900,7 @@
       if (this.versusResultOverlay) this.versusResultOverlay.classList.add('hidden');
       if (this.versusInviteBanner) this.versusInviteBanner.classList.add('hidden');
 
+      this._clearVersusAutoHome();
       this.versusRoom = room;
       this.versusMode = true;
       this.versusMatchEnded = false;
@@ -4832,10 +4914,12 @@
       this.versusLastPushedBy = null;
       this.versusPendingEvent = null;
       this.versusPendingEventTimer = 0;
+      this.versusPendingEventSent = false;
       this.versusSeenPushIds = new Set();
       this.versusSeenKoIds = new Set();
       this.versusSyncAccum = 0;
       this.versusSyncInFlight = false;
+      this.versusFlushWanted = false;
       this.versusLastHudKey = '';
       this.versusLastTimerSec = -1;
       this.versusLastRespawnTxt = '';
@@ -4855,8 +4939,10 @@
     }
 
     _stopVersusModeUI() {
+      this._clearVersusAutoHome();
       this.versusMode = false;
       this.versusMatchEnded = false;
+      this.versusFlushWanted = false;
       this.versusRespawnTimer = 0;
       this.versusShieldTimer = 0;
       if (this.versusHud) this.versusHud.classList.add('hidden');
@@ -4905,7 +4991,9 @@
           toKey: pusher.key,
           byName: this.cloudSession ? this.cloudSession.displayName : 'Rival',
         };
-        this.versusPendingEventTimer = 1.4;
+        this.versusPendingEventTimer = 1.6;
+        this.versusPendingEventSent = false;
+        this._tickVersusNetwork(true);
         if (this.vsRespawnTitle) this.vsRespawnTitle.textContent = `KO'D BY @${pusher.name}!`;
       } else if (this.vsRespawnTitle) {
         this.vsRespawnTitle.textContent = 'BONKED!';
@@ -4930,7 +5018,10 @@
 
       if (this.versusPendingEventTimer > 0) {
         this.versusPendingEventTimer -= dt;
-        if (this.versusPendingEventTimer <= 0) this.versusPendingEvent = null;
+        // Only clear an event once it has actually been written to Firestore at least once
+        if (this.versusPendingEventTimer <= 0 && this.versusPendingEventSent) {
+          this.versusPendingEvent = null;
+        }
       }
 
       if (this.versusRespawnTimer > 0) {
@@ -5007,9 +5098,13 @@
         }
       }
 
-      // Smoothly interpolate rival orb positions every frame so movement feels silky (no teleporting!)
+      // Smoothly interpolate rival orb positions every frame + instant predicted knockback bounce!
       const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
-      const lerpAlpha = 1 - Math.exp(-10 * dt);
+      const lerpAlpha = 1 - Math.exp(-13 * dt);
+      const minXRv = WALL_PAD + ORB_RADIUS;
+      const maxXRv = LOGICAL_W - WALL_PAD - ORB_RADIUS;
+      const minYRv = 96 + ORB_RADIUS;
+      const maxYRv = Math.max(minYRv + 40, this.logicalH - 28 - ORB_RADIUS);
       const rivals = Object.values(this.versusPlayersMap);
       for (let i = 0; i < rivals.length; i += 1) {
         const rv = rivals[i];
@@ -5017,6 +5112,26 @@
         if (typeof rv.renderX !== 'number') {
           rv.renderX = rv.x;
           rv.renderY = rv.y;
+        } else if (rv.knockLockTimer > 0) {
+          // Local instant bounce prediction so host & joiner see rivals fly apart with 0ms delay!
+          rv.knockLockTimer = Math.max(0, rv.knockLockTimer - dt);
+          rv.renderX = clamp(rv.renderX + (rv.knockVx || 0) * dt, minXRv, maxXRv);
+          rv.renderY = clamp(rv.renderY + (rv.knockVy || 0) * dt, minYRv, maxYRv);
+          const kDecay = Math.exp(-3.4 * dt);
+          rv.knockVx = (rv.knockVx || 0) * kDecay;
+          rv.knockVy = (rv.knockVy || 0) * kDecay;
+          if (Math.hypot(rv.knockVx, rv.knockVy) > 120 && Math.random() < 0.45) {
+            this.particles.push({
+              x: rv.renderX + (Math.random() - 0.5) * 12,
+              y: rv.renderY + (Math.random() - 0.5) * 12,
+              vx: -rv.knockVx * 0.14,
+              vy: -rv.knockVy * 0.14,
+              r: 2.5 + Math.random() * 2.5,
+              life: 0.24,
+              maxLife: 0.24,
+              color: '#ffe38f',
+            });
+          }
         } else {
           rv.renderX += (rv.x - rv.renderX) * lerpAlpha;
           rv.renderY += (rv.y - rv.renderY) * lerpAlpha;
@@ -5024,7 +5139,7 @@
       }
 
       // PvP Clash check against smoothly-interpolated live rival orbs!
-      if (this.versusRespawnTimer <= 0 && now - this.versusLastClashAt > 360) {
+      if (this.versusRespawnTimer <= 0 && now - this.versusLastClashAt > 340) {
         for (let i = 0; i < rivals.length; i += 1) {
           const rv = rivals[i];
           if (!rv || rv.usernameKey === myKey || rv.respawnMs > 0) continue;
@@ -5038,11 +5153,15 @@
             const nx = dx / dist;
             const ny = dy / dist;
             this.versusLastClashAt = now;
-            // Big tactile bounce for yourself + strong shove sent to rival!
+            // Big tactile bounce for yourself + instant predicted bounce on rival + immediate network flush!
             this.versusKnockVx += nx * 390;
             this.versusKnockVy += ny * 240;
             this.versusPushLockTimer = 0.24;
             this.versusLastPushedBy = { key: rv.usernameKey, name: rv.displayName, ts: now };
+            // Immediately animate rival bouncing away locally (fixes host/master bounce delay!)
+            rv.knockVx = -nx * 560;
+            rv.knockVy = -ny * 320;
+            rv.knockLockTimer = 0.48;
             this.shakeMag = 8;
             audio.playPop();
             triggerHaptic('bonus');
@@ -5057,26 +5176,34 @@
               byKey: myKey,
               byName: this.cloudSession ? this.cloudSession.displayName : 'Rival',
             };
-            this.versusPendingEventTimer = 0.85;
+            this.versusPendingEventTimer = 0.95;
+            this.versusPendingEventSent = false;
+            this._tickVersusNetwork(true);
             break;
           }
         }
       }
 
-      // Throttled Firestore live sync (~320ms, parallel read/write with timeout — prevents lag & 429 freeze)
+      // Snappy Firestore live sync (~180ms, parallel read/write with timeout + immediate flush on clash!)
       this.versusSyncAccum += dt;
-      if (this.versusSyncAccum >= 0.32 && !this.versusSyncInFlight) {
+      if (this.versusSyncAccum >= 0.18 && !this.versusSyncInFlight) {
         this.versusSyncAccum = 0;
-        this._tickVersusNetwork();
+        this._tickVersusNetwork(false);
       }
 
       this._renderVersusHud();
     }
 
-    async _tickVersusNetwork() {
-      if (!this.versus || !this.versusRoom || !this.cloudSession) return;
+    async _tickVersusNetwork(forceFlush) {
+      if (!this.versus || !this.versusRoom || !this.cloudSession || this.versusMatchEnded) return;
+      if (this.versusSyncInFlight) {
+        if (forceFlush) this.versusFlushWanted = true;
+        return;
+      }
       this.versusSyncInFlight = true;
+      this.versusSyncAccum = 0;
       const myKey = this.cloudSession.usernameKey;
+      const sentEvent = this.versusPendingEvent;
       try {
         const writeTask = this.versus.writePlayerState({
           roomId: this.versusRoom.roomId,
@@ -5091,11 +5218,15 @@
           kos: this.versusKos,
           respawnMs: Math.round(this.versusRespawnTimer * 1000),
           shieldMs: Math.round(this.versusShieldTimer * 1000),
-          pushEvent: this.versusPendingEvent,
+          pushEvent: sentEvent,
         });
         const readTask = this.versus.fetchPlayers(this.versusRoom.roomId, this.versusRoom.memberKeys, myKey);
 
-        const [, playersRes] = await Promise.allSettled([writeTask, readTask]);
+        const [writeRes, playersRes] = await Promise.allSettled([writeTask, readTask]);
+        if (writeRes.status === 'fulfilled' && sentEvent && this.versusPendingEvent && this.versusPendingEvent.id === sentEvent.id) {
+          this.versusPendingEventSent = true;
+        }
+        if (this.versusMatchEnded || !this.versusMode) return;
         if (playersRes.status === 'fulfilled' && Array.isArray(playersRes.value)) {
           const players = playersRes.value;
           const prevMap = this.versusPlayersMap || {};
@@ -5104,6 +5235,12 @@
             const old = prevMap[p.usernameKey];
             p.renderX = old && typeof old.renderX === 'number' ? old.renderX : p.x;
             p.renderY = old && typeof old.renderY === 'number' ? old.renderY : p.y;
+            // Preserve active local clash bounce prediction so stale in-flight packets never snap rival backward!
+            if (old && old.knockLockTimer > 0) {
+              p.knockLockTimer = old.knockLockTimer;
+              p.knockVx = old.knockVx;
+              p.knockVy = old.knockVy;
+            }
             nextMap[p.usernameKey] = p;
             if (p.usernameKey === myKey) return;
             const ev = p.pushEvent;
@@ -5120,6 +5257,7 @@
                 triggerHaptic('hit');
                 this.novaRings.push({ x: this.orb.x, y: this.orb.y, r: 10, maxR: 68, life: 0.3, maxLife: 0.3, color: '#ff8ea9' });
                 this.floatingTexts.push({ x: clamp(this.orb.x, 60, LOGICAL_W - 60), y: this.orb.y - 34, text: 'PUSHED!', life: 0.72, maxLife: 0.72, color: '#e04d78' });
+                this.versusFlushWanted = true;
               }
             } else if (ev.type === 'ko' && !this.versusSeenKoIds.has(ev.id)) {
               this.versusSeenKoIds.add(ev.id);
@@ -5136,6 +5274,10 @@
       } catch (_) {}
       finally {
         this.versusSyncInFlight = false;
+        if (this.versusFlushWanted && this.versusMode && !this.versusMatchEnded) {
+          this.versusFlushWanted = false;
+          this._tickVersusNetwork(false);
+        }
       }
     }
 
@@ -5267,38 +5409,7 @@
       }
     }
 
-    async _finishVersusMatch() {
-      if (this.versusMatchEnded) return;
-      this.versusMatchEnded = true;
-      this.state = 'gameover';
-      if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');
-      if (this.versusHud) this.versusHud.classList.add('hidden');
-      audio.playNewBest();
-
-      const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
-      // Push final score once
-      if (this.versus && this.versusRoom && this.cloudSession) {
-        try {
-          await this.versus.writePlayerState({
-            roomId: this.versusRoom.roomId,
-            usernameKey: myKey,
-            displayName: this.cloudSession.displayName,
-            colorHex: this._myOrbColorHex(),
-            x: this.orb.x,
-            y: this.orb.y,
-            vx: 0,
-            vy: 0,
-            score: this.totalScore,
-            kos: this.versusKos,
-            respawnMs: 0,
-            shieldMs: 0,
-            pushEvent: null,
-          });
-          const latest = await this.versus.fetchPlayers(this.versusRoom.roomId, this.versusRoom.memberKeys);
-          latest.forEach((p) => { this.versusPlayersMap[p.usernameKey] = p; });
-        } catch (_) {}
-      }
-
+    _renderVersusStandings(myKey) {
       const standings = (this.versusRoom ? this.versusRoom.memberKeys : [myKey]).map((k) => {
         if (k === myKey) {
           return { key: k, name: this.cloudSession ? this.cloudSession.displayName : 'You', color: this._myOrbColorHex(), score: this.totalScore, kos: this.versusKos };
@@ -5314,7 +5425,7 @@
       }).sort((a, b) => b.score - a.score || b.kos - a.kos);
 
       const winner = standings[0];
-      if (this.vsResultTitle) this.vsResultTitle.textContent = `👑 @${winner.name} Wins!`;
+      if (winner && this.vsResultTitle) this.vsResultTitle.textContent = `👑 @${winner.name} Wins!`;
       if (this.vsResultSub) this.vsResultSub.textContent = `${this.versusRoom ? this.versusRoom.worldName : 'Match'} · Final Standings`;
       if (this.vsRankingList) {
         const medals = ['🥇', '🥈', '🥉', '4️⃣'];
@@ -5325,20 +5436,86 @@
           </div>
         `).join('');
       }
+    }
+
+    _finishVersusMatch() {
+      if (this.versusMatchEnded) return;
+      this.versusMatchEnded = true;
+      this.versusFinishEpoch = (this.versusFinishEpoch || 0) + 1;
+      const finishEpoch = this.versusFinishEpoch;
+      const roomSnapshot = this.versusRoom ? { ...this.versusRoom } : null;
+      const myKey = this.cloudSession ? this.cloudSession.usernameKey : '';
+
+      // Immediately release gameplay & input state so host AND joiner NEVER lag or freeze on finish!
+      this.versusMode = false;
+      this.versusFlushWanted = false;
+      this.versusSyncInFlight = false;
+      this.versusPendingEvent = null;
+      this.versusPendingEventSent = false;
+      this.versusRespawnTimer = 0;
+      this.versusShieldTimer = 0;
+      this.versusKnockVx = 0;
+      this.versusKnockVy = 0;
+      this.versusPushLockTimer = 0;
+      this.pointerActive = false;
+      this.pointerId = null;
+      this.dragStartPtr = null;
+      this.dragStartOrb = null;
+      this.orbExplosion = null;
+      this.state = 'gameover';
+
+      if (this.vsRespawnToast) this.vsRespawnToast.classList.add('hidden');
+      if (this.versusHud) this.versusHud.classList.add('hidden');
+      audio.playNewBest();
+
+      // Show Results overlay INSTANTLY (0ms wait) + start 10s auto-return countdown to Home!
+      this._renderVersusStandings(myKey);
       if (this.versusResultOverlay) this.versusResultOverlay.classList.remove('hidden');
-      if (this.versus && this.versusRoom && this.cloudSession && this.versusRoom.hostKey === myKey) {
-        this.versusRoom.status = 'lobby';
-        this.versusRoom.startedAtMs = 0;
-        this.versusRoom.endsAtMs = 0;
-        this.versus.writeRoom(this.versusRoom).catch(() => {});
+      this._startVersusAutoHome(10);
+
+      // Refresh final scores & reset room status in the background (never blocks UI!)
+      if (this.versus && roomSnapshot && this.cloudSession) {
+        const writeFinal = this.versus.writePlayerState({
+          roomId: roomSnapshot.roomId,
+          usernameKey: myKey,
+          displayName: this.cloudSession.displayName,
+          colorHex: this._myOrbColorHex(),
+          x: this.orb.x,
+          y: this.orb.y,
+          vx: 0,
+          vy: 0,
+          score: this.totalScore,
+          kos: this.versusKos,
+          respawnMs: 0,
+          shieldMs: 0,
+          pushEvent: null,
+        });
+        const fetchFinal = this.versus.fetchPlayers(roomSnapshot.roomId, roomSnapshot.memberKeys, myKey);
+        Promise.allSettled([writeFinal, fetchFinal]).then(([, latestRes]) => {
+          if (this.versusFinishEpoch !== finishEpoch || !this.versusMatchEnded) return;
+          if (latestRes.status === 'fulfilled' && Array.isArray(latestRes.value)) {
+            latestRes.value.forEach((p) => { this.versusPlayersMap[p.usernameKey] = p; });
+            this._renderVersusStandings(myKey);
+          }
+        }).catch(() => {});
+
+        if (roomSnapshot.hostKey === myKey) {
+          roomSnapshot.status = 'lobby';
+          roomSnapshot.startedAtMs = 0;
+          roomSnapshot.endsAtMs = 0;
+          this.versusRoom = roomSnapshot;
+          this.versus.writeRoom(roomSnapshot).catch(() => {});
+        }
       }
     }
 
     _rematchVersus() {
+      this._clearVersusAutoHome();
       if (this.versusResultOverlay) this.versusResultOverlay.classList.add('hidden');
       this.versusMode = false;
       this.versusMatchEnded = false;
       if (this.versusRoom) {
+        this.versusRoom.status = 'lobby';
         this.openVersus();
       } else {
         this.goToMenu();

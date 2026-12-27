@@ -369,7 +369,7 @@
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
-    }, 3500);
+    }, 2200);
     if (!res.ok) throw new Error(formatErr(res.status));
   }
 
@@ -379,7 +379,7 @@
     const results = await Promise.all(
       keys.map(async (k) => {
         try {
-          const res = await fetchWithTimeout(docUrl(cfg.playersCol, playerDocId(roomId, k)), { method: 'GET' }, 3500);
+          const res = await fetchWithTimeout(docUrl(cfg.playersCol, playerDocId(roomId, k)), { method: 'GET' }, 2200);
           if (!res.ok) return null;
           return parsePlayer(await res.json());
         } catch (_) {

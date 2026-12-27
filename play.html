@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Don't Touch</title>
-  <link rel="stylesheet" href="styles.css?v=2.7.6" />
+  <link rel="stylesheet" href="styles.css?v=2.7.7" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -787,8 +787,9 @@
             <span>REMATCH</span>
           </button>
           <button type="button" class="secondary-btn" id="vsResultsHomeBtn" style="width:100%;">
-            <span>BACK HOME</span>
+            <span id="vsResultsHomeLabel">BACK HOME (10s)</span>
           </button>
+          <p class="vs-autohome-note" id="vsAutoHomeNote">Returning home automatically in 10s…</p>
         </div>
       </section>
 
@@ -824,8 +825,8 @@
   <script src="src/patterns.js?v=2.7.1"></script>
   <script src="src/leaderboard.js?v=2.7.1"></script>
   <script src="src/cloudsave.js?v=2.7.4"></script>
-  <script src="src/versus.js?v=2.7.4"></script>
-  <script src="src/game.js?v=2.7.6"></script>
+  <script src="src/versus.js?v=2.7.7"></script>
+  <script src="src/game.js?v=2.7.7"></script>
   <script>
     if (window.DT_I18n) {
       window.DT_I18n.mountPicker(document.getElementById('playLangMount'), { compact: true });

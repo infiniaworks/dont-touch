@@ -1675,19 +1675,34 @@ body.ads-removed .web-ad-bottom {
 
 .vs-invite-banner {
   position: absolute;
-  top: 14px;
+  top: max(12px, env(safe-area-inset-top));
   left: 12px;
   right: 12px;
-  z-index: 42;
+  z-index: 95;
+  pointer-events: auto;
   background: linear-gradient(135deg, #fff5fa 0%, #f1ecff 100%);
   border: 2px solid #ffffff;
   border-radius: 18px;
   padding: 10px 12px;
-  box-shadow: 0 10px 26px rgba(96, 70, 140, 0.22);
+  box-shadow: 0 12px 30px rgba(96, 70, 140, 0.28);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  animation: vsInviteDrop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes vsInviteDrop {
+  from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.vs-autohome-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-align: center;
 }
 
 .vs-invite-copy {

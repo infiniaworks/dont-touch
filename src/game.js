@@ -2101,12 +2101,24 @@
       if (!this.worldSwitchBar) return;
       this.worldSwitchBar.innerHTML = WORLDS.map((w) => {
         const active = w.index === this.worldIndex;
-        const rt = ROUTE_LABELS[w.routeMode] || ROUTE_LABELS.vertical;
-        return `<button type="button" class="world-pill${active ? ' is-active' : ''}" data-world-idx="${w.index}"><span>${w.icon}</span><span>${w.shortName}</span><span class="world-pill-badge">${rt.icon}</span></button>`;
+        const done = this._isWorldCompleted(w);
+        return `<button type="button" class="world-pill world-planet-card${active ? ' is-active' : ''}${done ? ' is-done' : ''}" data-world-idx="${w.index}" title="${this._escapeHtml(w.name)}">
+          <canvas class="world-pill-canvas" width="52" height="46" aria-hidden="true"></canvas>
+          <span class="world-pill-name">${this._escapeHtml(w.shortName)}${done ? ' ✓' : ''}</span>
+        </button>`;
       }).join('');
+
+      this.worldBarCanvases = [];
       this.worldSwitchBar.querySelectorAll('.world-pill[data-world-idx]').forEach((btn) => {
+        const idx = parseInt(btn.getAttribute('data-world-idx'), 10);
+        const w = Number.isFinite(idx) ? getWorldByIndex(idx) : null;
+        const cv = btn.querySelector('.world-pill-canvas');
+        if (cv && w && typeof drawWorldPlanet === 'function') {
+          const ctx = cv.getContext('2d');
+          drawWorldPlanet(ctx, w, 26, 23, 13.5, idx * 0.65, { locked: false });
+          this.worldBarCanvases.push({ cv, ctx, w, idx });
+        }
         btn.addEventListener('click', () => {
-          const idx = parseInt(btn.getAttribute('data-world-idx'), 10);
           if (!Number.isFinite(idx)) return;
           triggerHaptic('tap');
           audio.playPop();
@@ -2738,6 +2750,19 @@
       const ctx = this.worldMapCtx;
       const m = this.map;
       if (!ctx || !m.open || !this.worldMapCanvas) return;
+      // Gently animate 3D floating mini-planets along the top World Switch Bar
+      if (this.worldBarCanvases && this.worldBarCanvases.length && typeof drawWorldPlanet === 'function') {
+        const now = performance.now();
+        if (!this._lastWorldBarDraw || now - this._lastWorldBarDraw > 48) {
+          this._lastWorldBarDraw = now;
+          const wt = now * 0.001;
+          for (let i = 0; i < this.worldBarCanvases.length; i += 1) {
+            const item = this.worldBarCanvases[i];
+            item.ctx.clearRect(0, 0, item.cv.width, item.cv.height);
+            drawWorldPlanet(item.ctx, item.w, 26, 23, 13.5, wt + item.idx * 0.65, { locked: false });
+          }
+        }
+      }
       const W = m.width;
       const H = m.height;
       const t = this.globalTime;

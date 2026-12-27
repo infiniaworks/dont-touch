@@ -2801,31 +2801,62 @@ body.ads-removed .web-only-qr {
 .gameover-card .stat-row,
 .gameover-card .nickname-bar,
 .gameover-card .nickname-status,
-.gameover-card .continue-btn,
-.gameover-card .btn-again,
+.gameover-card .gameover-main-row,
 .gameover-card .gameover-footer-row {
   flex-shrink: 0;
 }
 
+.gameover-main-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+
+.gameover-card .continue-btn,
+.gameover-card .btn-again {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  padding: 13px 12px;
+  line-height: 1.15;
+}
+
 .gameover-card .continue-btn {
-  padding: 12px 20px;
-  font-size: 15.5px;
-  line-height: 1.2;
+  font-size: 14.5px;
+  box-shadow: 0 5px 0 #269168, 0 10px 20px rgba(55, 188, 136, 0.24);
+}
+
+.gameover-card .continue-btn.hidden {
+  display: none !important;
 }
 
 .gameover-card .btn-again {
-  width: 100%;
-  margin-top: 0;
-  padding: 13px 22px;
-  font-size: 18px;
-  line-height: 1.2;
-  letter-spacing: 0.05em;
+  font-size: 15.5px;
+  letter-spacing: 0.04em;
   box-shadow: 0 5px 0 #dc5377, 0 10px 20px rgba(240, 96, 132, 0.28);
 }
 
 .gameover-card .btn-again:active {
   transform: translateY(3px) scale(0.985);
   box-shadow: 0 2px 0 #dc5377, 0 5px 12px rgba(240, 96, 132, 0.22);
+}
+
+@media (max-width: 380px) {
+  .gameover-main-row {
+    gap: 8px;
+  }
+  .gameover-card .continue-btn,
+  .gameover-card .btn-again {
+    font-size: 13.5px;
+    padding: 12px 9px;
+  }
 }
 
 .gameover-card .leaderboard-section {

@@ -43,7 +43,7 @@
   <meta name="twitter:image:alt" content="Don't Touch — Pip cute pink glowing orb icon" />
 
   <script src="src/loader.js?v=1.0.0"></script>
-  <link rel="stylesheet" href="styles.css?v=2.7.8" />
+  <link rel="stylesheet" href="styles.css?v=2.8.0" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -531,14 +531,16 @@
             <button class="cloud-save-hint hidden" id="cloudSaveBtnGameOver" type="button">
               <span>☁️ Save your journey online</span>
             </button>
-            <button class="continue-btn hidden" id="continueBtn" type="button">
-              <span class="continue-icon" id="continueIcon" aria-hidden="true">▶</span>
-              <span id="continueLabel">Watch Ad to Continue</span>
-            </button>
+            <div class="gameover-main-row">
+              <button class="continue-btn hidden" id="continueBtn" type="button">
+                <span class="continue-icon" id="continueIcon" aria-hidden="true">▶</span>
+                <span id="continueLabel">Watch Ad</span>
+              </button>
 
-            <button class="primary-btn btn-again" id="restartBtn" type="button">
-              <span data-i18n="go_again">PLAY AGAIN</span>
-            </button>
+              <button class="primary-btn btn-again" id="restartBtn" type="button">
+                <span data-i18n="go_again">PLAY AGAIN</span>
+              </button>
+            </div>
 
             <div class="gameover-footer-row">
               <button class="coffee-btn coffee-compact" id="coffeeBtnGameOver" type="button">
@@ -876,7 +878,7 @@
   <script src="src/leaderboard.js?v=2.7.1"></script>
   <script src="src/cloudsave.js?v=2.7.4"></script>
   <script src="src/versus.js?v=2.7.7"></script>
-  <script src="src/game.js?v=2.7.9"></script>
+  <script src="src/game.js?v=2.8.0"></script>
   <script src="src/adsterra.js?v=1.0.0"></script>
   <script>
     if (window.DT_I18n) {

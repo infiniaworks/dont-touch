@@ -3815,15 +3815,18 @@
         .join('');
     }
 
-    async submitCurrentScore() {
-      if (!this.nicknameInput || !onlineBoard) return;
-      const cleanName = onlineBoard.sanitizeName(this.nicknameInput.value);
+    async submitCurrentScore(opts = {}) {
+      if (!onlineBoard) return;
+      const rawName = (opts && opts.name) || (this.nicknameInput ? this.nicknameInput.value : '');
+      const cleanName = onlineBoard.sanitizeName(rawName);
       if (!cleanName) {
-        this._setNicknameStatus('Please enter a nickname first.', 'error');
-        this.nicknameInput.focus();
+        if (!opts.silent) {
+          this._setNicknameStatus('Please enter a nickname first.', 'error');
+          if (this.nicknameInput) this.nicknameInput.focus();
+        }
         return;
       }
-      this.nicknameInput.value = cleanName;
+      if (this.nicknameInput) this.nicknameInput.value = cleanName;
       this.savedNickname = cleanName;
       this._saveNickname(cleanName);
 
@@ -3845,13 +3848,15 @@
       }
 
       if (this.currentRunSubmittedScore === this.totalScore) {
-        this._setNicknameStatus(`Already submitted as ${cleanName}!`, 'info');
+        this._setNicknameStatus(`Auto-posted as ${cleanName}!`, 'ok');
         return;
       }
 
-      this.saveScoreBtn.disabled = true;
-      this.saveScoreBtn.textContent = 'Saving…';
-      this._setNicknameStatus('', 'info');
+      if (this.saveScoreBtn) {
+        this.saveScoreBtn.disabled = true;
+        this.saveScoreBtn.textContent = 'Saving…';
+      }
+      this._setNicknameStatus(opts.silent ? `Posting score as ${cleanName}…` : '', 'info');
       try {
         const stage = getStageForTime(this.elapsed);
         const res = await onlineBoard.submitScore({
@@ -3864,13 +3869,22 @@
         });
         this.currentRunSubmittedScore = this.totalScore;
         this.currentGlobalEntryId = res.id || null;
-        this._setNicknameStatus(`Posted globally as ${cleanName}! 🎉`, 'ok');
-        this.setLeaderboardTab('global');
+        this._setNicknameStatus(
+          opts.silent ? `Posted as ${cleanName} ✓` : `Posted globally as ${cleanName}! 🎉`,
+          'ok'
+        );
+        if (this.activeLbTab === 'global') {
+          this._loadGlobalBoard(this.gameOverLeaderboardList, 15);
+        } else if (!opts.silent) {
+          this.setLeaderboardTab('global');
+        }
       } catch (err) {
         this._setNicknameStatus('Could not post online — saved locally.', 'error');
       } finally {
-        this.saveScoreBtn.disabled = false;
-        this.saveScoreBtn.textContent = 'Save';
+        if (this.saveScoreBtn) {
+          this.saveScoreBtn.disabled = false;
+          this.saveScoreBtn.textContent = 'Save';
+        }
       }
     }
 
@@ -5571,7 +5585,7 @@
       }
       if (this.continueBtn && !this.continueUsed) {
         this.continueIcon.textContent = this.adsRemoved ? '♥' : '▶';
-        this.continueLabel.textContent = this.adsRemoved ? 'Free Continue' : 'Watch Ad to Continue';
+        this.continueLabel.textContent = this.adsRemoved ? 'Continue' : 'Watch Ad';
       }
     }
 
@@ -7032,14 +7046,24 @@
       this.finalBonusEl.textContent = `+${this.bonusScore}`;
       this.newBestRibbon.classList.toggle('hidden', !this.newBestAchieved);
 
+      // Players who already have a Cloud Save username or saved nickname don't need to tap Save again —
+      // hide the input bar and auto-post every run under their name!
+      const knownNameRaw = (this.cloudSession && this.cloudSession.displayName) || this.savedNickname || '';
+      const knownName = onlineBoard ? onlineBoard.sanitizeName(knownNameRaw) : String(knownNameRaw).trim().slice(0, 18);
+      const nickBar = document.getElementById('nicknameBar');
+      if (nickBar) nickBar.classList.toggle('hidden', Boolean(knownName));
+
       if (this.nicknameInput) {
-        this.nicknameInput.value = this.savedNickname || '';
+        this.nicknameInput.value = knownName || '';
       }
       this.saveScoreBtn.disabled = false;
       this.saveScoreBtn.textContent = 'Save';
       this._setNicknameStatus('');
 
       this.setLeaderboardTab(onlineBoard && onlineBoard.isConfigured() ? 'global' : 'top');
+      if (knownName && this.totalScore > 0) {
+        this.submitCurrentScore({ silent: true, name: knownName });
+      }
       this.activePower = null;
       this.laserHitY = null;
       this.novaRings = [];
@@ -7047,7 +7071,7 @@
       this.continueBtn.classList.toggle('hidden', this.continueUsed);
       if (!this.continueUsed) {
         this.continueIcon.textContent = this.adsRemoved ? '♥' : '▶';
-        this.continueLabel.textContent = this.adsRemoved ? 'Free Continue' : 'Watch Ad to Continue';
+        this.continueLabel.textContent = this.adsRemoved ? 'Continue' : 'Watch Ad';
       }
       this.gameOverOverlay.classList.remove('hidden');
       this._syncStartBestUI();

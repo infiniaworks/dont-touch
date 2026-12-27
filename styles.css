@@ -73,6 +73,8 @@ body {
   display: none;
 }
 
+html.is-android-app .web-ad-rail,
+html.is-android-app .web-ad-bottom,
 body.is-android-app .web-ad-rail,
 body.is-android-app .web-ad-bottom,
 body.ads-removed .web-ad-rail,
@@ -3639,6 +3641,160 @@ body.ads-removed .web-only-qr {
 
 #coinShopOverlay {
   z-index: 35;
+}
+
+/* ---- Back to Homepage Buttons (Desktop above Left Ad Rail + Mobile Top-Left; hidden in Play Store APK) ---- */
+.web-left-col,
+.web-home-btn,
+.mobile-home-btn {
+  display: none;
+}
+
+html.is-android-app .web-left-col,
+body.is-android-app .web-left-col,
+html.is-android-app .web-home-btn,
+body.is-android-app .web-home-btn,
+html.is-android-app .mobile-home-btn,
+body.is-android-app .mobile-home-btn {
+  display: none !important;
+}
+
+.web-home-btn {
+  appearance: none;
+  text-decoration: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 2.5px solid #ffffff;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--ink-dark);
+  font-family: var(--font-cute);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  box-shadow: 0 8px 20px rgba(105, 81, 138, 0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.web-home-btn:hover {
+  background: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(105, 81, 138, 0.2);
+}
+
+.web-home-btn:active {
+  transform: scale(0.95);
+}
+
+.web-home-arrow {
+  width: 15px;
+  height: 15px;
+  color: #ff6e91;
+  flex-shrink: 0;
+}
+
+.web-home-house {
+  width: 15px;
+  height: 15px;
+  color: #7c67c9;
+  flex-shrink: 0;
+}
+
+a.mobile-home-btn {
+  text-decoration: none;
+}
+
+@media (min-width: 900px) and (min-height: 600px) {
+  body:not(.is-android-app):not(.ads-removed) .web-left-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 184px;
+    flex: 0 0 184px;
+  }
+
+  body:not(.is-android-app):not(.ads-removed) .web-left-col .web-ad-left {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
+  body:not(.is-android-app):not(.ads-removed) .web-left-col .web-ad-box {
+    max-height: calc(100vh - 130px);
+  }
+
+  body:not(.is-android-app):not(.ads-removed) .web-home-btn {
+    display: inline-flex;
+  }
+
+  /* If ads are removed on desktop, keep the Back to Home button top-left without shifting the centered arena */
+  body.ads-removed:not(.is-android-app) .web-left-col {
+    display: block;
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    width: auto;
+    z-index: 40;
+  }
+
+  body.ads-removed:not(.is-android-app) .web-home-btn {
+    display: inline-flex;
+  }
+
+  .mobile-home-btn {
+    display: none !important;
+  }
+}
+
+@media (max-width: 899px) {
+  html:not(.is-android-app) body:not(.is-android-app) .mobile-home-btn {
+    display: inline-flex;
+  }
+}
+
+/* Keep all 4 left icons + right controls neatly spaced on narrow phones */
+@media (max-width: 440px) {
+  .start-top-left {
+    top: 14px;
+    left: 12px;
+    gap: 5px;
+  }
+
+  .start-top-right {
+    top: 14px;
+    right: 12px;
+    gap: 5px;
+  }
+
+  .overlay-start .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .overlay-start .icon-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .overlay-start .coin-pill {
+    height: 36px;
+    padding: 0 8px 0 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .overlay-start .dt-lang-btn.is-compact {
+    height: 36px !important;
+    padding: 0 7px !important;
+    font-size: 10.5px !important;
+  }
 }
 
 /* Reduced motion friendliness */

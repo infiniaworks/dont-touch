@@ -3977,6 +3977,20 @@
       if (this.closeMusicBtn) this.closeMusicBtn.addEventListener('click', () => this.closeMusicPicker());
       if (this.musicDoneBtn) this.musicDoneBtn.addEventListener('click', () => this.closeMusicPicker());
       this._syncMusicUI();
+      // Gently start home screen music as soon as the browser allows audio (first tap/click or unlocked WebView)
+      if (!audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
+        audio.startMusic(this.currentLevel || 0);
+      }
+      const unlockHomeMusic = () => {
+        if (this.state === 'start' && !audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
+          audio.unlock();
+          if (!audio.musicPlaying) {
+            audio.startMusic(this.currentLevel || 0);
+          }
+        }
+      };
+      document.addEventListener('pointerdown', unlockHomeMusic, { passive: true });
+      document.addEventListener('keydown', unlockHomeMusic, { passive: true });
     }
 
     _setCloudAuthMode(mode) {
@@ -4327,8 +4341,10 @@
 
     closeMusicPicker() {
       if (this.musicOverlay) this.musicOverlay.classList.add('hidden');
-      if (this.state === 'start') {
-        audio.stopMusic();
+      // Keep the chosen soundtrack playing smoothly on Play Home!
+      if (this.state === 'start' && !audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
+        audio.unlock();
+        if (!audio.musicPlaying) audio.startMusic(this.currentLevel || 0);
       }
     }
 
@@ -6458,8 +6474,12 @@
       this.stageToast.classList.remove('show');
       this.startOverlay.classList.remove('hidden');
       this._syncStartBestUI();
-      audio.stopMusic();
       audio.resume();
+      if (!audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
+        audio.startMusic(this.currentLevel || 0);
+      } else {
+        audio.stopMusic();
+      }
     }
 
     onAppPause() {

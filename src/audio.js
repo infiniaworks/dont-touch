@@ -87,7 +87,13 @@
         this.ctx = new AudioCtx();
       }
       if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+        this.ctx.resume().then(() => {
+          if (this.musicPlaying && !this.muted && !this.musicTimer && this.musicTrack !== 'off') {
+            this._scheduleNextBeat();
+          }
+        }).catch(() => {});
+      } else if (this.ctx && this.ctx.state === 'running' && this.musicPlaying && !this.muted && !this.musicTimer && this.musicTrack !== 'off') {
+        this._scheduleNextBeat();
       }
     }
 

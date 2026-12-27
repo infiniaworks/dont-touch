@@ -297,6 +297,7 @@ body {
 
 /* Interactive Homepage Pip Dressing Room & Live Versus Demo */
 .showcase-grid {
+  margin-top: 24px;
   display: grid;
   grid-template-columns: 1.55fr 1fr;
   gap: 18px;
@@ -676,6 +677,7 @@ body {
 
 /* 11 Interactive 3D-Styled Worlds Gallery */
 .worlds-3d-shell {
+  margin-top: 24px;
   background: rgba(255, 252, 249, 0.92);
   border: 2px solid #ffffff;
   border-radius: 26px;

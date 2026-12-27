@@ -2279,15 +2279,35 @@
       this.closeLevelSelect();
 
       const w = this.activeWorld || getWorldByIndex(0);
-      // Show matching World Checkpoint Story popup before starting in Worlds 2–11 (with Skip to launch immediately!)
+      // Show matching story ONCE right when the user clicks Play on a specific map/level (with Skip to launch immediately!)
       if (w.index > 0 && typeof getWorldCheckpointStory === 'function') {
-        const ws = getWorldCheckpointStory(w, bounded);
+        const ws = getWorldCheckpointStory(w, bounded) || (WORLD_STORIES && WORLD_STORIES[w.id]);
         if (ws) {
           this._openStory('chapter', false, {
             chapterId: ws.voiceId || ws.id,
             pages: ws.pages,
             townId: w.id,
             unlockLv: bounded,
+            onDone: () => {
+              audio.playStart();
+              this.startGame();
+            },
+          });
+          return;
+        }
+      } else if (w.index === 0 && Array.isArray(STORY_CHAPTERS) && STORY_CHAPTERS.length) {
+        let chapter = STORY_CHAPTERS[0];
+        for (let i = 0; i < STORY_CHAPTERS.length; i++) {
+          const ch = STORY_CHAPTERS[i];
+          if (ch.id === 'close_book') continue;
+          if (bounded >= ch.unlockLv) chapter = ch;
+        }
+        if (chapter) {
+          this._openStory(chapter.mode, false, {
+            chapterId: chapter.id,
+            pages: chapter.id === 'ending' ? undefined : chapter.pages,
+            townId: chapter.townId,
+            unlockLv: chapter.unlockLv,
             onDone: () => {
               audio.playStart();
               this.startGame();
@@ -6029,57 +6049,16 @@
         if (!audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
           if (!audio.musicPlaying) audio.startMusic(this.currentLevel || 0);
         }
+        audio.playPop();
+
+        // Jump straight to the World Map (no duplicate story before showing the map!)
+        // The story now plays once when the user clicks Play on a specific map/level.
         const nextUncompleted = this._findNextUncompletedWorld();
-        if (!nextUncompleted) {
-          // Every world is already complete — skip the opening story and open the World Map!
-          audio.playPop();
-          this.openLevelSelect();
-          return;
-        }
-
         const currentWorld = this.activeWorld || getWorldByIndex(0);
-        // Stay on current world if still unfinished; otherwise jump story to the next unfinished world!
-        const targetWorld = this._isWorldCompleted(currentWorld) ? nextUncompleted : currentWorld;
-        if (!this.activeWorld || targetWorld.index !== this.activeWorld.index) {
-          this.selectWorld(targetWorld.index);
+        if (nextUncompleted && this._isWorldCompleted(currentWorld)) {
+          this.selectWorld(nextUncompleted.index);
         }
-
-        const prog = this._getWorldProgressStats(targetWorld);
-        const lv = Math.max(this.selectedStartLevel || 0, prog.checkpoint || 0);
-
-        if (targetWorld.index > 0) {
-          const ws = (typeof getWorldCheckpointStory === 'function' ? getWorldCheckpointStory(targetWorld, lv) : null)
-            || (WORLD_STORIES && WORLD_STORIES[targetWorld.id]);
-          if (ws) {
-            this._openStory('chapter', true, {
-              chapterId: ws.voiceId || ws.id,
-              pages: ws.pages,
-              townId: targetWorld.id,
-              unlockLv: ws.unlockLv || 0,
-              fromPlayBtn: true,
-            });
-            return;
-          }
-          // Fallback if world has no story defined
-          audio.playPop();
-          this.openLevelSelect();
-          return;
-        }
-
-        // World 1 plays the latest Story Chapter matching the player's progress!
-        let chapter = STORY_CHAPTERS[0];
-        for (let i = 0; i < STORY_CHAPTERS.length; i++) {
-          const ch = STORY_CHAPTERS[i];
-          if (ch.id === 'close_book') continue;
-          if (lv >= ch.unlockLv) chapter = ch;
-        }
-        this._openStory(chapter.mode, true, {
-          chapterId: chapter.id,
-          pages: chapter.id === 'ending' ? undefined : chapter.pages,
-          townId: chapter.townId,
-          unlockLv: chapter.unlockLv,
-          fromPlayBtn: true,
-        });
+        this.openLevelSelect();
       });
 
       if (this.storyBtnStart) {

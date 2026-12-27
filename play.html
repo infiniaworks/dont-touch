@@ -43,7 +43,7 @@
   <meta name="twitter:image:alt" content="Don't Touch — Pip cute pink glowing orb icon" />
 
   <script src="src/loader.js?v=1.0.0"></script>
-  <link rel="stylesheet" href="styles.css?v=2.8.0" />
+  <link rel="stylesheet" href="styles.css?v=2.8.2" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -471,6 +471,11 @@
       <!-- Game Over Overlay -->
       <section class="overlay overlay-gameover hidden" id="gameOverOverlay" aria-label="Game over">
         <div class="result-card gameover-card">
+          <button class="icon-btn gameover-back-btn" id="homeBtnGameOver" type="button" aria-label="Back to home" title="Back">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
           <div class="new-best-ribbon hidden" id="newBestRibbon">NEW BEST!</div>
           <div class="gameover-title" data-i18n="go_title">Oops!</div>
 
@@ -546,12 +551,6 @@
               <button class="coffee-btn coffee-compact" id="coffeeBtnGameOver" type="button">
                 <span class="coffee-emoji" aria-hidden="true">☕</span>
                 <span id="coffeeLabelGameOver">No Ads · Rp50.000</span>
-              </button>
-              <button class="home-mini-btn" id="homeBtnGameOver" type="button">
-                <svg class="home-mini-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 10.6L12 4l8 6.6V19a1.8 1.8 0 0 1-1.8 1.8h-3.7v-5.3h-5v5.3H5.8A1.8 1.8 0 0 1 4 19v-8.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span data-i18n="go_home">Home</span>
               </button>
             </div>
           </div>

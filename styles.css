@@ -1211,11 +1211,14 @@ body.ads-removed .web-ad-bottom {
 
 .gameover-footer-row {
   width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 10px;
+  display: flex;
   align-items: center;
+  justify-content: center;
   padding-top: 1px;
+}
+
+.gameover-footer-row .coffee-btn.coffee-compact {
+  width: 100%;
 }
 
 .home-mini-btn {
@@ -2755,6 +2758,7 @@ body.ads-removed .web-only-qr {
 
 /* ---- Full-Screen Game Over & Leaderboard History ---- */
 .gameover-card {
+  position: relative;
   width: 100%;
   max-width: 100%;
   height: 100%;
@@ -2770,6 +2774,15 @@ body.ads-removed .web-only-qr {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.gameover-back-btn {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 16px;
+  width: 38px;
+  height: 38px;
+  z-index: 4;
 }
 
 .gameover-card .new-best-ribbon {

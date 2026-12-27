@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fff3eb" />
   <title>Don't Touch — Cute Arcade Dodging Game</title>
   <link rel="icon" type="image/png" href="store-assets/icon-512.png" />
-  <link rel="stylesheet" href="landing.css?v=1.6.2" />
+  <link rel="stylesheet" href="landing.css?v=1.6.3" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9045780182822407"
      crossorigin="anonymous"></script>
 </head>
@@ -171,13 +171,8 @@
               <h3>☁️ Cloud Save</h3>
               <span class="mini-pill is-mint">Web + Android</span>
             </div>
-            <div class="cloud-mini-chips">
-              <span>🌍 11 Worlds</span>
-              <span>📖 Stories</span>
-              <span>🪙 Coins</span>
-              <span>👕 Looks</span>
-              <span>👥 Friends</span>
-            </div>
+            <canvas id="homeCloudCanvas" class="cloud-demo-canvas" width="290" height="108" aria-label="Animated cloud save sync illustration between web and phone"></canvas>
+            <p class="vs-demo-caption">Auto-syncs worlds, stories, coins, looks &amp; friends!</p>
           </article>
         </div>
       </div>
@@ -274,7 +269,7 @@
   </aside>
   <script src="src/worlds.js?v=2.6.5"></script>
   <script src="src/wardrobe.js?v=2.6.5"></script>
-  <script src="src/home-showcase.js?v=1.2.0"></script>
+  <script src="src/home-showcase.js?v=1.3.0"></script>
   <script>
     (function () {
       function pushVisibleAds() {

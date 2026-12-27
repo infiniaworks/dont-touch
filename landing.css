@@ -601,11 +601,20 @@ body {
   background: #ffffff;
 }
 
+.cloud-demo-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(232, 252, 244, 0.88));
+  border: 1.5px solid #d5eee4;
+  display: block;
+}
+
 .cloud-mini-card {
   padding: 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .cloud-mini-chips {

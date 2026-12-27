@@ -661,4 +661,162 @@
     }
     requestAnimationFrame(tickWorlds);
   }
+
+  // ---- 4. ANIMATED CLOUD SAVE SYNC ILLUSTRATION (Web <-> Cloud <-> Android) ----
+  const cloudCanvas = document.getElementById('homeCloudCanvas');
+  if (cloudCanvas) {
+    const cctx = cloudCanvas.getContext('2d');
+    const CW = cloudCanvas.width;
+    const CH = cloudCanvas.height;
+    const icons = ['🪙', '👑', '📖', '💖', '🌍'];
+    const packets = Array.from({ length: 5 }, (_, i) => ({
+      t: i / 5,
+      dir: i % 2 === 0 ? 1 : -1,
+      icon: icons[i % icons.length],
+    }));
+    let ct = 0;
+    let lastC = performance.now();
+
+    function drawMiniCloud(x, y, s) {
+      cctx.save();
+      cctx.translate(x, y);
+      cctx.scale(s, s);
+      // Drop shadow
+      cctx.fillStyle = 'rgba(72, 130, 118, 0.14)';
+      cctx.beginPath(); cctx.ellipse(0, 22, 30, 5.5, 0, 0, Math.PI * 2); cctx.fill();
+      // Plump fluffy 3D cloud body
+      const cg = cctx.createLinearGradient(0, -24, 0, 18);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.65, '#e8f7ff');
+      cg.addColorStop(1, '#c8e9fa');
+      cctx.fillStyle = cg;
+      cctx.strokeStyle = '#ffffff';
+      cctx.lineWidth = 2.4;
+      cctx.beginPath();
+      cctx.arc(-18, 4, 14, Math.PI * 0.48, Math.PI * 1.52);
+      cctx.arc(-4, -9, 17, Math.PI * 0.96, Math.PI * 1.94);
+      cctx.arc(15, -3, 14, Math.PI * 1.15, Math.PI * 2.08);
+      cctx.arc(19, 6, 11, -Math.PI * 0.4, Math.PI * 0.5);
+      cctx.closePath();
+      cctx.fill();
+      cctx.stroke();
+      // Cute happy cloud face
+      cctx.fillStyle = '#493b5c';
+      cctx.beginPath(); cctx.arc(-7, 2, 2, 0, Math.PI * 2); cctx.arc(7, 2, 2, 0, Math.PI * 2); cctx.fill();
+      cctx.strokeStyle = '#493b5c'; cctx.lineWidth = 1.6; cctx.lineCap = 'round';
+      cctx.beginPath(); cctx.arc(0, 5, 3, 0.2, Math.PI - 0.2); cctx.stroke();
+      cctx.fillStyle = 'rgba(255, 130, 170, 0.42)';
+      cctx.beginPath(); cctx.ellipse(-12, 6, 3, 1.6, 0, 0, Math.PI * 2); cctx.ellipse(12, 6, 3, 1.6, 0, 0, Math.PI * 2); cctx.fill();
+      // Mint synced checkmark pill
+      cctx.fillStyle = '#2bc48a';
+      cctx.strokeStyle = '#ffffff';
+      cctx.lineWidth = 2;
+      cctx.beginPath(); cctx.arc(24, -12, 8.5, 0, Math.PI * 2); cctx.fill(); cctx.stroke();
+      cctx.strokeStyle = '#ffffff'; cctx.lineWidth = 2;
+      cctx.beginPath(); cctx.moveTo(20.5, -12); cctx.lineTo(23.2, -9.2); cctx.lineTo(27.8, -14.8); cctx.stroke();
+      cctx.restore();
+    }
+
+    function drawDeviceWeb(x, y) {
+      cctx.save();
+      cctx.translate(x, y);
+      cctx.fillStyle = 'rgba(72, 110, 130, 0.14)';
+      cctx.beginPath(); cctx.ellipse(0, 18, 22, 4, 0, 0, Math.PI * 2); cctx.fill();
+      // Screen
+      cctx.fillStyle = '#ffffff'; cctx.strokeStyle = '#c9d9ee'; cctx.lineWidth = 2;
+      drawRoundedRect(cctx, -20, -14, 40, 26, 5); cctx.fill(); cctx.stroke();
+      const sg = cctx.createLinearGradient(0, -11, 0, 9);
+      sg.addColorStop(0, '#ffe8f2'); sg.addColorStop(1, '#dceeff');
+      cctx.fillStyle = sg;
+      drawRoundedRect(cctx, -16, -10, 32, 18, 3); cctx.fill();
+      // Tiny pink Pip inside screen!
+      cctx.fillStyle = '#ff8eb0';
+      cctx.beginPath(); cctx.arc(0, -1, 5.2, 0, Math.PI * 2); cctx.fill();
+      // Laptop base
+      cctx.fillStyle = '#dbe7f5';
+      drawRoundedRect(cctx, -25, 11, 50, 5, 2.5); cctx.fill();
+      cctx.fillStyle = '#493b5c'; cctx.font = '700 9px Fredoka, sans-serif'; cctx.textAlign = 'center';
+      cctx.fillText('Web', 0, 27);
+      cctx.restore();
+    }
+
+    function drawDevicePhone(x, y) {
+      cctx.save();
+      cctx.translate(x, y);
+      cctx.fillStyle = 'rgba(72, 110, 130, 0.14)';
+      cctx.beginPath(); cctx.ellipse(0, 19, 13, 3.5, 0, 0, Math.PI * 2); cctx.fill();
+      // Body
+      cctx.fillStyle = '#ffffff'; cctx.strokeStyle = '#c9e6da'; cctx.lineWidth = 2;
+      drawRoundedRect(cctx, -12, -18, 24, 36, 6); cctx.fill(); cctx.stroke();
+      const sg = cctx.createLinearGradient(0, -14, 0, 14);
+      sg.addColorStop(0, '#e3fff4'); sg.addColorStop(1, '#ffe8f2');
+      cctx.fillStyle = sg;
+      drawRoundedRect(cctx, -9, -13, 18, 26, 3); cctx.fill();
+      // Tiny pink Pip inside phone!
+      cctx.fillStyle = '#ff8eb0';
+      cctx.beginPath(); cctx.arc(0, 0, 4.5, 0, Math.PI * 2); cctx.fill();
+      cctx.fillStyle = '#493b5c'; cctx.font = '700 9px Fredoka, sans-serif'; cctx.textAlign = 'center';
+      cctx.fillText('Android', 0, 27);
+      cctx.restore();
+    }
+
+    function tickCloud(now) {
+      const dt = Math.min(0.05, (now - lastC) / 1000);
+      lastC = now;
+      ct += dt;
+      cctx.clearRect(0, 0, CW, CH);
+
+      const webX = 48;
+      const webY = 66;
+      const cloudX = CW / 2;
+      const cloudY = 34 + Math.sin(ct * 2.4) * 3.5;
+      const phoneX = CW - 48;
+      const phoneY = 66;
+
+      // Dashed glowing sync arcs
+      cctx.save();
+      cctx.setLineDash([4, 5]);
+      cctx.lineDashOffset = -ct * 18;
+      cctx.strokeStyle = 'rgba(72, 196, 152, 0.55)';
+      cctx.lineWidth = 2.2;
+      cctx.beginPath();
+      cctx.moveTo(webX + 18, webY - 12);
+      cctx.quadraticCurveTo(CW * 0.3, 18, cloudX - 24, cloudY + 4);
+      cctx.moveTo(cloudX + 24, cloudY + 4);
+      cctx.quadraticCurveTo(CW * 0.7, 18, phoneX - 16, phoneY - 12);
+      cctx.stroke();
+      cctx.restore();
+
+      // Animated traveling save items (coin, crown, story, heart, world)
+      packets.forEach((pk) => {
+        pk.t = (pk.t + dt * 0.24) % 1;
+        const u = pk.dir > 0 ? pk.t : 1 - pk.t;
+        let px;
+        let py;
+        if (u < 0.5) {
+          const s = u * 2;
+          px = (1 - s) * (1 - s) * (webX + 18) + 2 * (1 - s) * s * (CW * 0.3) + s * s * (cloudX - 18);
+          py = (1 - s) * (1 - s) * (webY - 12) + 2 * (1 - s) * s * 18 + s * s * (cloudY + 4);
+        } else {
+          const s = (u - 0.5) * 2;
+          px = (1 - s) * (1 - s) * (cloudX + 18) + 2 * (1 - s) * s * (CW * 0.7) + s * s * (phoneX - 16);
+          py = (1 - s) * (1 - s) * (cloudY + 4) + 2 * (1 - s) * s * 18 + s * s * (phoneY - 12);
+        }
+        cctx.save();
+        cctx.globalAlpha = Math.sin(u * Math.PI);
+        cctx.font = '12px sans-serif';
+        cctx.textAlign = 'center';
+        cctx.textBaseline = 'middle';
+        cctx.fillText(pk.icon, px, py);
+        cctx.restore();
+      });
+
+      drawDeviceWeb(webX, webY);
+      drawDevicePhone(phoneX, phoneY);
+      drawMiniCloud(cloudX, cloudY, 0.92);
+
+      requestAnimationFrame(tickCloud);
+    }
+    requestAnimationFrame(tickCloud);
+  }
 })();

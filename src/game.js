@@ -3938,7 +3938,7 @@
         this.cloudConfirmResetBtn.addEventListener('click', () => this._confirmPasswordReset());
       }
       if (this.cloudSaveEmailBtn) {
-        this.cloudSaveEmailBtn.addEventListener('click', () => {
+        this.cloudSaveEmailBtn.addEventListener('click', async () => {
           const val = String(this.cloudAccountEmailInput ? this.cloudAccountEmailInput.value : '').trim().toLowerCase();
           if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
             this._setCloudStatus(this.cloudAccountStatus, 'Please enter a valid email address.', '');
@@ -3946,8 +3946,23 @@
           }
           this.savedRecoveryEmail = val;
           try { localStorage.setItem('dont_touch_recovery_email_v1', val); } catch (_) {}
-          this._scheduleCloudSync(400);
-          this._setCloudStatus(this.cloudAccountStatus, val ? 'Recovery email saved & syncing!' : 'Recovery email cleared.', 'ok');
+          if (!val) {
+            this._scheduleCloudSync(400);
+            this._setCloudStatus(this.cloudAccountStatus, 'Recovery email cleared.', 'ok');
+            return;
+          }
+          this._setCloudStatus(this.cloudAccountStatus, 'Saving & sending confirmation email…', 'loading');
+          try {
+            await this._performCloudSync(false);
+            if (this.cloudSave && this.cloudSession && typeof this.cloudSave.notifyRecoveryEmailSaved === 'function') {
+              await this.cloudSave.notifyRecoveryEmailSaved(this.cloudSession.usernameKey, this.cloudSession.displayName, val);
+              this._setCloudStatus(this.cloudAccountStatus, `Saved! Confirmation sent to ${val}`, 'ok');
+            } else {
+              this._setCloudStatus(this.cloudAccountStatus, 'Recovery email saved!', 'ok');
+            }
+          } catch (err) {
+            this._setCloudStatus(this.cloudAccountStatus, `Saved! (Email pending: ${err && err.message ? err.message : 'check Resend domain'})`, 'ok');
+          }
         });
       }
 

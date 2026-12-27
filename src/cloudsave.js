@@ -407,6 +407,9 @@
     const merged = mergeJourney({ ...(localJourney || {}), email: cleanEmail }, {}, { preferCloud: false, preserveMaxCoins: true });
     await writeAccount(session, merged, true);
     saveSession(session);
+    if (cleanEmail) {
+      notifyRecoveryEmailSaved(key, display, cleanEmail).catch(() => {});
+    }
     return { session, journey: merged };
   }
 
@@ -450,6 +453,20 @@
     await writeAccount(updatedSession, merged, !existing);
     saveSession(updatedSession);
     return { session: updatedSession, journey: merged };
+  }
+
+  async function notifyRecoveryEmailSaved(usernameRaw, displayName, emailRaw) {
+    const key = normalizeUsername(usernameRaw);
+    const email = String(emailRaw || '').trim().toLowerCase();
+    if (key.length < 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
+    const res = await fetch(DEFAULT_CONFIG.resetEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'welcome', username: key, displayName: displayName || key, email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Could not send confirmation email (HTTP ${res.status}).`);
+    return true;
   }
 
   async function requestPasswordReset(usernameRaw, emailRaw) {
@@ -510,6 +527,7 @@
     registerAccount,
     loginAccount,
     syncAccount,
+    notifyRecoveryEmailSaved,
     requestPasswordReset,
     completePasswordReset,
     logout,

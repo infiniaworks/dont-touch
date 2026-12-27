@@ -1030,6 +1030,18 @@
       this.activeWorld = getWorldByIndex(0);
       this.camPanX = 0;
       this.camTilt = 0;
+      this.gyroBtnHud = document.getElementById('gyroBtnHud');
+      this.gyroEnabled = this._loadGyroPref();
+      this.gyroHasReading = false;
+      this.gyroRawX = 0;
+      this.gyroRawY = 0;
+      this.gyroSmoothX = 0;
+      this.gyroSmoothY = 0;
+      this.gyroBaseGamma = null;
+      this.gyroBaseBeta = null;
+      this.gyroListenerAttached = false;
+      this.gyroToastShown = false;
+      this._initGyroControls();
       this.novaTimer = 0;
       this.novaRings = [];
       this.twinAngle = 0;
@@ -6641,9 +6653,130 @@
       this._syncLevelUI();
     }
 
+    _loadGyroPref() {
+      try {
+        const v = localStorage.getItem('dont_touch_gyro_v1');
+        return v === null ? true : v === '1';
+      } catch (_) {
+        return true;
+      }
+    }
+
+    _saveGyroPref(on) {
+      try { localStorage.setItem('dont_touch_gyro_v1', on ? '1' : '0'); } catch (_) {}
+    }
+
+    _calibrateGyro() {
+      this.gyroBaseGamma = null;
+      this.gyroBaseBeta = null;
+      this.gyroRawX = 0;
+      this.gyroRawY = 0;
+      this.gyroSmoothX = 0;
+      this.gyroSmoothY = 0;
+    }
+
+    _attachGyroListener() {
+      if (this.gyroListenerAttached || typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+      this.gyroListenerAttached = true;
+      window.addEventListener('deviceorientation', (e) => {
+        if (!e || typeof e.gamma !== 'number' || Number.isNaN(e.gamma)) return;
+        this.gyroHasReading = true;
+        if (this.gyroBaseGamma === null) {
+          this.gyroBaseGamma = clamp(e.gamma, -20, 20);
+        }
+        if (this.gyroBaseBeta === null && typeof e.beta === 'number' && !Number.isNaN(e.beta)) {
+          this.gyroBaseBeta = clamp(e.beta, 15, 75);
+        }
+        const deadzone = 2.2;
+        const dg = (e.gamma - (this.gyroBaseGamma || 0));
+        const rawX = Math.abs(dg) < deadzone ? 0 : clamp((dg - Math.sign(dg) * deadzone) / 26, -1, 1);
+        let rawY = 0;
+        if (typeof e.beta === 'number' && !Number.isNaN(e.beta) && this.gyroBaseBeta !== null) {
+          const db = e.beta - this.gyroBaseBeta;
+          rawY = Math.abs(db) < 3.2 ? 0 : clamp((db - Math.sign(db) * 3.2) / 24, -1, 1);
+        }
+        this.gyroRawX = rawX;
+        this.gyroRawY = rawY;
+      }, { passive: true });
+    }
+
+    _requestGyroPermissionAndAttach() {
+      if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then((state) => {
+            if (state === 'granted') {
+              this._attachGyroListener();
+              this._syncGyroUI();
+            }
+          })
+          .catch(() => {});
+      } else {
+        this._attachGyroListener();
+      }
+    }
+
+    _initGyroControls() {
+      if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+        this._attachGyroListener();
+      }
+      if (this.gyroBtnHud) {
+        this.gyroBtnHud.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.gyroEnabled = !this.gyroEnabled;
+          this._saveGyroPref(this.gyroEnabled);
+          this._calibrateGyro();
+          if (this.gyroEnabled) {
+            this._requestGyroPermissionAndAttach();
+            this._showTempHint('🧭 Tilt ON — lean left & right!');
+          } else {
+            this._showTempHint('👆 Tilt OFF — drag to move');
+          }
+          audio.playPop();
+          triggerHaptic('tap');
+          this._syncGyroUI();
+        });
+      }
+      this._syncGyroUI();
+    }
+
+    _showTempHint(msg) {
+      if (!this.stageToast) return;
+      this.stageToast.textContent = msg;
+      this.stageToast.style.color = '#493b5c';
+      this.stageToast.style.borderColor = '#7cc4fa';
+      this.stageToast.classList.remove('show');
+      void this.stageToast.offsetWidth;
+      this.stageToast.classList.add('show');
+    }
+
+    _syncGyroUI() {
+      if (!this.gyroBtnHud) return;
+      const routeMode = (this.activeWorld && this.activeWorld.routeMode) || 'vertical';
+      const showBtn = this.state === 'playing' && routeMode === 'tilt_3d';
+      this.gyroBtnHud.classList.toggle('hidden', !showBtn);
+      this.gyroBtnHud.classList.toggle('is-active', this.gyroEnabled);
+      this.gyroBtnHud.classList.toggle('is-off', !this.gyroEnabled);
+      this.gyroBtnHud.setAttribute('aria-pressed', String(this.gyroEnabled));
+    }
+
     startGame() {
       this.state = 'playing';
       this.elapsed = 0;
+      this._calibrateGyro();
+      const startRoute = (this.activeWorld && this.activeWorld.routeMode) || 'vertical';
+      if (startRoute === 'tilt_3d' && this.gyroEnabled) {
+        this._requestGyroPermissionAndAttach();
+        if (!this.gyroToastShown && (this.gyroHasReading || typeof window.DeviceOrientationEvent !== 'undefined')) {
+          this.gyroToastShown = true;
+          setTimeout(() => {
+            if (this.state === 'playing' && this.activeWorld && this.activeWorld.routeMode === 'tilt_3d' && this.gyroEnabled) {
+              this._showTempHint('🧭 Tilt phone left & right!');
+            }
+          }, 420);
+        }
+      }
+      this._syncGyroUI();
       this.timeScore = 0;
       this.bonusScore = 0;
       this.totalScore = 0;
@@ -7366,6 +7499,30 @@
         );
       }
 
+      const routeModeEarly = (this.activeWorld && this.activeWorld.routeMode) || 'vertical';
+      const gyroActive = routeModeEarly === 'tilt_3d' && this.gyroEnabled && this.gyroHasReading;
+      if (gyroActive) {
+        const gAlpha = 1 - Math.exp(-10 * dt);
+        this.gyroSmoothX += (this.gyroRawX - this.gyroSmoothX) * gAlpha;
+        this.gyroSmoothY += (this.gyroRawY - this.gyroSmoothY) * gAlpha;
+        // Phone tilt steers Pip left/right (and gently forward/back) whenever not actively dragging!
+        if (!this.pointerActive && (!this.versusMode || (this.versusRespawnTimer <= 0 && this.versusPushLockTimer <= 0))) {
+          this.orb.targetX = clamp(
+            this.orb.targetX + this.gyroSmoothX * 440 * dt,
+            WALL_PAD + ORB_RADIUS,
+            LOGICAL_W - WALL_PAD - ORB_RADIUS
+          );
+          this.orb.targetY = clamp(
+            this.orb.targetY + this.gyroSmoothY * 180 * dt,
+            minY,
+            maxY
+          );
+        }
+      } else {
+        this.gyroSmoothX = lerp(this.gyroSmoothX, 0, 1 - Math.exp(-8 * dt));
+        this.gyroSmoothY = lerp(this.gyroSmoothY, 0, 1 - Math.exp(-8 * dt));
+      }
+
       // Smooth frame-rate independent 2D orb interpolation
       const visualR = ORB_RADIUS * this.orbScale;
       const minX = WALL_PAD + Math.min(visualR, ORB_RADIUS + 8);
@@ -7422,8 +7579,9 @@
         this.camPanX = Math.sin(this.globalTime * 0.42) * 24;
         this.camTilt = lerp(this.camTilt, Math.sin(this.globalTime * 0.42) * 0.025, 1 - Math.exp(-6 * dt));
       } else if (routeMode === 'tilt_3d') {
-        this.camPanX = lerp(this.camPanX, (this.orb.x - LOGICAL_W * 0.5) * -0.09, 1 - Math.exp(-7 * dt));
-        this.camTilt = lerp(this.camTilt, clamp(this.orb.vx / 2600, -0.08, 0.08), 1 - Math.exp(-8 * dt));
+        const gTilt = this.gyroEnabled && this.gyroHasReading ? this.gyroSmoothX : 0;
+        this.camPanX = lerp(this.camPanX, (this.orb.x - LOGICAL_W * 0.5) * -0.09 - gTilt * 26, 1 - Math.exp(-7 * dt));
+        this.camTilt = lerp(this.camTilt, clamp(this.orb.vx / 2600 + gTilt * 0.095, -0.14, 0.14), 1 - Math.exp(-9 * dt));
       } else {
         this.camPanX = lerp(this.camPanX, 0, 1 - Math.exp(-8 * dt));
         this.camTilt = lerp(this.camTilt, 0, 1 - Math.exp(-8 * dt));
@@ -7622,6 +7780,9 @@
       const freezeMult = hasFreeze ? 0.48 : 1;
       const isSmasher = this._hasPowerEffect('rainbow') || this._hasPowerEffect('giant') || this._hasPowerEffect('rocket');
 
+      const isTilt3dGyro = (this.activeWorld && this.activeWorld.routeMode === 'tilt_3d') && this.gyroEnabled && this.gyroHasReading && Math.abs(this.gyroSmoothX) > 0.02;
+      const obTiltShift = isTilt3dGyro ? this.gyroSmoothX * 92 * dt : 0;
+
       for (let i = this.obstacles.length - 1; i >= 0; i--) {
         const ob = this.obstacles[i];
         if (ob.dir === 'left') {
@@ -7632,6 +7793,13 @@
           }
         } else {
           ob.y += ob.speed * freezeMult * dt;
+          if (obTiltShift !== 0) {
+            // Phone tilt physically shifts 3D obstacles left/right together with Pip!
+            if (typeof ob.baseX === 'number') {
+              ob.baseX = clamp(ob.baseX + obTiltShift, 28, LOGICAL_W - 28);
+            }
+            ob.x = clamp(ob.x + obTiltShift, 28, LOGICAL_W - 28);
+          }
           if (ob.swayAmp) {
             ob.swayPhase = (ob.swayPhase || 0) + (ob.swaySpeed || 1.6) * freezeMult * dt;
             ob.x = clamp(ob.baseX + Math.sin(ob.swayPhase) * ob.swayAmp, 24, LOGICAL_W - 24);

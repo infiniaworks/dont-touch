@@ -4151,6 +4151,23 @@ body.ads-removed .web-adst-corner {
   }
 }
 
+/* ---- 3D Route Gyro Tilt Toggle Button ---- */
+.gyro-btn {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.gyro-btn.is-active {
+  background: linear-gradient(135deg, #e8f7ff 0%, #f1ecff 100%);
+  border-color: #7cc4fa;
+  box-shadow: 0 4px 14px rgba(90, 168, 240, 0.32);
+}
+
+.gyro-btn.is-off {
+  opacity: 0.58;
+  filter: grayscale(0.7);
+}
+
 /* Reduced motion friendliness */
 @media (prefers-reduced-motion: reduce) {
   .title-block,

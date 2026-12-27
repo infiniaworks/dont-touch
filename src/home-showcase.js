@@ -337,8 +337,35 @@
 
     let petHappy = 0;
     let petRubAccum = 0;
-    let pipX = pipCanvas.width / 2;
-    let pipY = pipCanvas.height * 0.56;
+    let stageW = 320;
+    let stageH = 290;
+    const pipScale = 1.9;
+    const padX = 50;
+    const padTop = 60;
+    const padBot = 92; // keep Pip mostly above the floating Reset/Surprise buttons
+
+    function resizePipCanvas() {
+      const rect = pipCanvas.getBoundingClientRect();
+      const nw = Math.max(180, Math.round(rect.width));
+      const nh = Math.max(200, Math.round(rect.height));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (nw !== stageW || nh !== stageH || pipCanvas.width !== Math.round(nw * dpr) || pipCanvas.height !== Math.round(nh * dpr)) {
+        const rx = stageW > 0 ? pipX / stageW : 0.5;
+        const ry = stageH > 0 ? pipY / stageH : 0.4;
+        stageW = nw;
+        stageH = nh;
+        pipCanvas.width = Math.round(nw * dpr);
+        pipCanvas.height = Math.round(nh * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        pipX = Math.max(padX, Math.min(stageW - padX, rx * stageW));
+        pipY = Math.max(padTop, Math.min(stageH - padBot, ry * stageH));
+        targetX = Math.max(padX, Math.min(stageW - padX, targetX));
+        targetY = Math.max(padTop, Math.min(stageH - padBot, targetY));
+      }
+    }
+
+    let pipX = stageW / 2;
+    let pipY = stageH * 0.42;
     let targetX = pipX;
     let targetY = pipY;
     let pipTilt = 0;
@@ -346,11 +373,17 @@
     let draggingPip = false;
     let dragPointerId = null;
 
+    resizePipCanvas();
+    window.addEventListener('resize', resizePipCanvas);
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resizePipCanvas).observe(pipCanvas);
+    }
+
     function toCanvasCoords(clientX, clientY) {
       const rect = pipCanvas.getBoundingClientRect();
       return {
-        x: ((clientX - rect.left) / rect.width) * pipCanvas.width,
-        y: ((clientY - rect.top) / rect.height) * pipCanvas.height,
+        x: clientX - rect.left,
+        y: clientY - rect.top,
       };
     }
 
@@ -365,7 +398,7 @@
           vx: (Math.random() - 0.5) * 42,
           vy: -44 - Math.random() * 34,
           life: 1,
-          size: 11 + Math.random() * 5,
+          size: 12 + Math.random() * 5,
           char: chars[i % chars.length],
         });
       }
@@ -374,7 +407,7 @@
     pipCanvas.addEventListener('pointerdown', (e) => {
       const p = toCanvasCoords(e.clientX, e.clientY);
       const dist = Math.hypot(p.x - pipX, p.y - pipY);
-      if (dist <= 56) {
+      if (dist <= 52) {
         draggingPip = true;
         dragPointerId = e.pointerId;
         try { pipCanvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -382,9 +415,8 @@
         squish = 1.0;
         spawnHearts(4, pipX, pipY - 18);
       } else {
-        // Tap anywhere else in the stage to call Pip right over!
-        targetX = Math.max(52, Math.min(pipCanvas.width - 52, p.x));
-        targetY = Math.max(66, Math.min(pipCanvas.height - 46, p.y));
+        targetX = Math.max(padX, Math.min(stageW - padX, p.x));
+        targetY = Math.max(padTop, Math.min(stageH - 46, p.y));
         roamTimer = 3.2;
         squish = 0.65;
         spawnHearts(2, targetX, targetY - 12);
@@ -394,8 +426,8 @@
     pipCanvas.addEventListener('pointermove', (e) => {
       const p = toCanvasCoords(e.clientX, e.clientY);
       if (draggingPip && e.pointerId === dragPointerId) {
-        targetX = Math.max(52, Math.min(pipCanvas.width - 52, p.x));
-        targetY = Math.max(66, Math.min(pipCanvas.height - 46, p.y));
+        targetX = Math.max(padX, Math.min(stageW - padX, p.x));
+        targetY = Math.max(padTop, Math.min(stageH - 46, p.y));
         roamTimer = 2.8;
         petHappy = Math.max(petHappy, 1.0);
         petRubAccum += 1;
@@ -405,8 +437,7 @@
         }
         return;
       }
-      // Gentle hover-rub petting right over Pip!
-      if (Math.hypot(p.x - pipX, p.y - pipY) <= 52) {
+      if (Math.hypot(p.x - pipX, p.y - pipY) <= 50) {
         petHappy = Math.max(petHappy, 0.9);
         petRubAccum += 1;
         if (petRubAccum >= 7) {
@@ -471,15 +502,15 @@
         if (blinkTimer < -0.14) blinkTimer = 2.4 + Math.random() * 2.2;
       }
 
-      const W = pipCanvas.width;
-      const H = pipCanvas.height;
+      const W = stageW;
+      const H = stageH;
 
-      // Free autonomous Tamagotchi roaming when not being dragged!
+      // Free autonomous Tamagotchi roaming across the ENTIRE stage container!
       if (!draggingPip) {
         roamTimer -= dt;
         if (roamTimer <= 0) {
-          targetX = 56 + Math.random() * (W - 112);
-          targetY = 74 + Math.random() * (H - 122);
+          targetX = padX + Math.random() * Math.max(20, W - padX * 2);
+          targetY = padTop + Math.random() * Math.max(20, H - padTop - padBot);
           roamTimer = 2.0 + Math.random() * 2.2;
         }
       }
@@ -493,11 +524,11 @@
 
       ctx.clearRect(0, 0, W, H);
 
-      // Soft floating pastel sparkles around Pip
-      for (let i = 0; i < 6; i += 1) {
-        const angle = t * 0.45 + (i * Math.PI * 2) / 6;
-        const sx = W / 2 + Math.cos(angle) * (W * 0.34 + (i % 2) * 14);
-        const sy = H / 2 + Math.sin(angle * 1.4) * (H * 0.24) - 4;
+      // Soft floating pastel sparkles spread across the whole container
+      for (let i = 0; i < 8; i += 1) {
+        const angle = t * 0.4 + (i * Math.PI * 2) / 8;
+        const sx = W / 2 + Math.cos(angle) * (W * 0.36 + (i % 2) * 14);
+        const sy = (H * 0.42) + Math.sin(angle * 1.4) * (H * 0.25);
         ctx.save();
         ctx.globalAlpha = 0.32 + 0.32 * Math.sin(t * 2.8 + i);
         ctx.fillStyle = i % 2 === 0 ? '#ffd86b' : '#ff9cc2';
@@ -512,7 +543,7 @@
       ctx.save();
       ctx.fillStyle = 'rgba(130, 100, 165, 0.16)';
       ctx.beginPath();
-      ctx.ellipse(pipX, pipY + 46, 32 - bounceY * 0.6, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(pipX, pipY + 42, 29 - bounceY * 0.6, 6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -520,7 +551,7 @@
       ctx.save();
       ctx.translate(pipX, pipY + bounceY);
       ctx.rotate(pipTilt);
-      const scale = 2.05;
+      const scale = pipScale;
       const sx = scale * (1 + squish * 0.18);
       const sy = scale * (1 - squish * 0.15);
       ctx.scale(sx, sy);

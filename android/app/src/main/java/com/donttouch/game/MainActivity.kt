@@ -6,9 +6,13 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -35,7 +39,10 @@ import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
@@ -63,8 +70,11 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private lateinit var webView: WebView
+    private lateinit var bannerContainer: FrameLayout
+    private var bannerAdView: AdView? = null
     private var interstitialAd: InterstitialAd? = null
     private var rewardedAd: RewardedAd? = null
+    private var isMobileAdsReady = false
     private var isLoadingInterstitial = false
     private var isLoadingRewarded = false
 
@@ -142,7 +152,32 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         }
 
-        setContentView(webView)
+        bannerContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#FFF3EB"))
+            visibility = if (isAdsRemovedPref()) View.GONE else View.VISIBLE
+        }
+
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#FFF3EB"))
+            addView(
+                webView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            )
+            addView(
+                bannerContainer,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        setContentView(rootLayout)
         applyImmersiveMode()
 
         // Initialize Google Play Billing for "Buy a Coffee · Remove Ads"
@@ -150,7 +185,9 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         // Initialize Google Mobile Ads (AdMob)
         MobileAds.initialize(this) {
+            isMobileAdsReady = true
             if (!isAdsRemovedPref()) {
+                loadBannerAd()
                 loadInterstitialAd()
             }
             loadRewardedAd()
@@ -466,6 +503,17 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         prefs.edit().putBoolean("ads_removed", owned).apply()
         if (owned) {
             interstitialAd = null
+            runOnUiThread {
+                bannerAdView?.destroy()
+                bannerAdView = null
+                bannerContainer.removeAllViews()
+                bannerContainer.visibility = View.GONE
+            }
+        } else if (isMobileAdsReady) {
+            runOnUiThread {
+                bannerContainer.visibility = View.VISIBLE
+                loadBannerAd()
+            }
         }
         notifyAdsRemovedToJs(owned)
     }
@@ -511,6 +559,52 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     // ---- Google AdMob ----
+
+    private fun computeBannerAdSize(): AdSize {
+        val dm = resources.displayMetrics
+        val adWidthPx = if (bannerContainer.width > 0) bannerContainer.width else dm.widthPixels
+        val adWidthDp = (adWidthPx / dm.density).toInt().coerceAtLeast(320)
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, adWidthDp)
+    }
+
+    private fun loadBannerAd() {
+        if (!isMobileAdsReady || isAdsRemovedPref()) return
+        runOnUiThread {
+            if (isAdsRemovedPref() || isFinishing || isDestroyed) return@runOnUiThread
+            if (bannerAdView != null) {
+                bannerContainer.visibility = View.VISIBLE
+                return@runOnUiThread
+            }
+            val adView = AdView(this).apply {
+                adUnitId = BuildConfig.ADMOB_BANNER_ID
+                setAdSize(computeBannerAdSize())
+                adListener = object : AdListener() {
+                    override fun onAdLoaded() {
+                        Log.d(TAG_ADS, "Banner loaded")
+                        if (!isAdsRemovedPref()) {
+                            bannerContainer.visibility = View.VISIBLE
+                        }
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        Log.w(TAG_ADS, "Banner failed: ${error.message}")
+                    }
+                }
+            }
+            bannerContainer.removeAllViews()
+            bannerContainer.addView(
+                adView,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_HORIZONTAL
+                )
+            )
+            bannerContainer.visibility = View.VISIBLE
+            bannerAdView = adView
+            adView.loadAd(AdRequest.Builder().build())
+        }
+    }
 
     private fun loadInterstitialAd() {
         if (isLoadingInterstitial || interstitialAd != null || isAdsRemovedPref()) return
@@ -632,6 +726,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     override fun onPause() {
+        bannerAdView?.pause()
         webView.evaluateJavascript("if (window.__dontTouchPause) window.__dontTouchPause();", null)
         webView.onPause()
         super.onPause()
@@ -640,6 +735,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        bannerAdView?.resume()
         applyImmersiveMode()
         // Re-check Play purchases on resume (handles pending payments & multi-device restores)
         if (isBillingReady) {
@@ -656,6 +752,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     override fun onDestroy() {
+        bannerAdView?.destroy()
+        bannerAdView = null
         billingClient?.endConnection()
         billingClient = null
         webView.removeJavascriptInterface("AndroidBridge")

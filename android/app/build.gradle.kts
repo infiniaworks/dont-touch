@@ -33,16 +33,19 @@ android {
         applicationId = "id.infiniaworks.donttouch"
         minSdk = 24
         targetSdk = 36
-        versionCode = 43
-        versionName = "2.7.7"
+        versionCode = 44
+        versionName = "2.8.4"
 
         // AdMob App ID is in AndroidManifest.xml (ca-app-pub-9045780182822407~5204943683).
-        // Replace these two with your live Ad Unit IDs (with "/" not "~") before Google Play release:
+        // Set live Ad Unit IDs (with "/" not "~") in android/gradle.properties or via -P flags:
+        val releaseBannerId = project.findProperty("ADMOB_BANNER_ID") as String?
+            ?: "ca-app-pub-3940256099942544/9214589741" // Google official test adaptive banner
         val releaseInterstitialId = project.findProperty("ADMOB_INTERSTITIAL_ID") as String?
             ?: "ca-app-pub-3940256099942544/1033173712" // Google official test interstitial
         val releaseRewardedId = project.findProperty("ADMOB_REWARDED_ID") as String?
             ?: "ca-app-pub-3940256099942544/5224354917" // Google official test rewarded
 
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"$releaseBannerId\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$releaseInterstitialId\"")
         buildConfigField("String", "ADMOB_REWARDED_ID", "\"$releaseRewardedId\"")
 
@@ -66,6 +69,7 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             // Always use Google's official test Ad Unit IDs in debug builds
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
             buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
             buildConfigField("String", "ADMOB_REWARDED_ID", "\"ca-app-pub-3940256099942544/5224354917\"")
         }

@@ -4834,17 +4834,25 @@
     }
 
     _loadGoogleGsiScript() {
-      if (window.google && window.google.accounts && window.google.accounts.id) {
+      if (window.google && window.google.accounts && (window.google.accounts.oauth2 || window.google.accounts.id)) {
         return Promise.resolve(true);
       }
-      return new Promise((resolve) => {
+      if (this._gsiLoadPromise) return this._gsiLoadPromise;
+      this._gsiLoadPromise = new Promise((resolve) => {
+        const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+        if (existing) {
+          existing.addEventListener('load', () => resolve(true), { once: true });
+          existing.addEventListener('error', () => { this._gsiLoadPromise = null; resolve(false); }, { once: true });
+          return;
+        }
         const s = document.createElement('script');
         s.src = 'https://accounts.google.com/gsi/client';
         s.async = true;
         s.onload = () => resolve(true);
-        s.onerror = () => resolve(false);
+        s.onerror = () => { this._gsiLoadPromise = null; resolve(false); };
         document.head.appendChild(s);
       });
+      return this._gsiLoadPromise;
     }
 
     async _startGoogleSignIn() {
@@ -4860,7 +4868,16 @@
         return;
       }
 
-      // 2. On Web: use official Google Identity Services (accounts.google.com/gsi/client)
+      // 2. Web guard: Google OAuth never allows file:// origins
+      if (window.location && window.location.protocol === 'file:') {
+        this._setCloudStatus(
+          this.cloudStatus,
+          'Google Sign-In requires http://localhost or https:// (not file://).',
+          ''
+        );
+        return;
+      }
+
       const clientId = typeof this.cloudSave.getGoogleWebClientId === 'function'
         ? this.cloudSave.getGoogleWebClientId()
         : '';
@@ -4876,32 +4893,86 @@
       if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = true;
       this._setCloudStatus(this.cloudStatus, 'Loading Google Sign-In…', 'loading');
       const ok = await this._loadGoogleGsiScript();
-      if (!ok || !window.google || !window.google.accounts || !window.google.accounts.id) {
+      if (!ok || !window.google || !window.google.accounts) {
         if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
         this._setCloudStatus(this.cloudStatus, 'Could not load Google Sign-In right now.', '');
         return;
       }
-      try {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (resp) => {
-            if (resp && resp.credential) {
-              this._completeGoogleSignIn({ idToken: resp.credential });
-            } else {
-              if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
-              this._setCloudStatus(this.cloudStatus, 'Google sign-in canceled.', '');
-            }
-          },
-        });
-        window.google.accounts.id.prompt((notification) => {
-          if (notification && (notification.isNotDisplayed() || notification.isSkippedMoment())) {
-            if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
-            this._setCloudStatus(this.cloudStatus, 'Popup blocked or dismissed — try again or use manual login.', '');
-          }
-        });
-      } catch (err) {
+
+      const resetBtn = (msg) => {
         if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
-        this._setCloudStatus(this.cloudStatus, 'Could not start Google Sign-In.', '');
+        if (msg) this._setCloudStatus(this.cloudStatus, msg, '');
+      };
+
+      // 3. Preferred Web button flow: OAuth 2.0 Token Client popup (reliable on click, never suppressed by One Tap)
+      if (window.google.accounts.oauth2 && typeof window.google.accounts.oauth2.initTokenClient === 'function') {
+        try {
+          const tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: 'openid email profile',
+            error_callback: (err) => {
+              const type = err && err.type ? String(err.type) : '';
+              if (type === 'popup_closed') {
+                resetBtn('Google sign-in popup closed.');
+              } else if (type === 'popup_failed_to_open') {
+                resetBtn('Popup blocked by browser — please allow popups and try again.');
+              } else {
+                resetBtn(`Google sign-in error (${type || 'unauthorized origin'}).`);
+              }
+            },
+            callback: async (resp) => {
+              if (!resp || !resp.access_token) {
+                resetBtn(resp && resp.error ? `Google sign-in error: ${resp.error}` : 'Google sign-in canceled.');
+                return;
+              }
+              this._setCloudStatus(this.cloudStatus, 'Fetching your Google account…', 'loading');
+              try {
+                const uRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                  headers: { Authorization: `Bearer ${resp.access_token}` },
+                });
+                if (!uRes.ok) throw new Error('Could not read Google profile.');
+                const profile = await uRes.json();
+                await this._completeGoogleSignIn({
+                  email: profile && profile.email ? profile.email : '',
+                  name: profile && profile.name ? profile.name : '',
+                });
+              } catch (fetchErr) {
+                resetBtn(fetchErr && fetchErr.message ? fetchErr.message : 'Google sign-in failed.');
+              }
+            },
+          });
+          this._setCloudStatus(this.cloudStatus, 'Opening Google popup…', 'loading');
+          tokenClient.requestAccessToken({ prompt: 'select_account' });
+          return;
+        } catch (err) {
+          resetBtn('Could not start Google Sign-In popup.');
+          return;
+        }
+      }
+
+      // 4. Fallback: Google One Tap if oauth2 client isn't available
+      if (window.google.accounts.id) {
+        try {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (resp) => {
+              if (resp && resp.credential) {
+                this._completeGoogleSignIn({ idToken: resp.credential });
+              } else {
+                resetBtn('Google sign-in canceled.');
+              }
+            },
+          });
+          window.google.accounts.id.prompt((notification) => {
+            if (notification && (notification.isNotDisplayed() || notification.isSkippedMoment())) {
+              resetBtn('Popup blocked or dismissed — try again or use manual login.');
+            }
+          });
+        } catch (err) {
+          resetBtn('Could not start Google Sign-In.');
+        }
+      } else {
+        resetBtn('Google Sign-In is unavailable in this browser.');
       }
     }
 

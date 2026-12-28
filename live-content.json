@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "updatedAt": "2026-12-28T13:20:00Z",
   "version": {
-    "latestVersionCode": 49,
-    "latestVersionName": "2.9.9",
+    "latestVersionCode": 50,
+    "latestVersionName": "3.0.0",
     "minSupportedVersionCode": 0,
     "forceUpdate": false,
     "title": "New Update Available!",

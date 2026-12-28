@@ -1984,17 +1984,29 @@
           ctx.fill();
         }
       } else if (eyes === 'eyes_ny2027_star') {
-        // Sparkling champagne-gold 2027 celebration star eyes!
+        // Sparkling champagne-gold 2027 celebration star eyes with soft white halo & warm amber rim!
         for (const sx of [-6.2, 6.2]) {
-          ctx.fillStyle = '#ffd84d';
-          ctx.strokeStyle = '#36215c';
-          ctx.lineWidth = 1.25;
-          drawStar(ctx, sx + fx, -1.4, 5, 5.4, 2.4, -0.2);
-          ctx.fill();
+          const ex = sx + fx;
+          const ey = -1.6;
+          drawStar(ctx, ex, ey, 5, 5.1, 2.35, -0.2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+          ctx.lineWidth = 2.1;
           ctx.stroke();
-          ctx.fillStyle = '#fffef0';
+          const stGrad = ctx.createLinearGradient(ex - 3, ey - 5, ex + 3, ey + 5);
+          stGrad.addColorStop(0.0, '#fff9bd');
+          stGrad.addColorStop(0.45, '#ffd942');
+          stGrad.addColorStop(1.0, '#ffae1a');
+          ctx.fillStyle = stGrad;
+          ctx.fill();
+          ctx.strokeStyle = '#d47f0e';
+          ctx.lineWidth = 0.95;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
           ctx.beginPath();
-          ctx.arc(sx + fx - 0.7, -2.0, 1.1, 0, Math.PI * 2);
+          ctx.arc(ex - 0.85, ey - 1.1, 1.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ex + 1.0, ey + 0.9, 0.55, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (eyes === 'eyes_sparkle') {

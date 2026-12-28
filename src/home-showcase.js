@@ -161,13 +161,23 @@
         });
       } else if (eyes === 'eyes_ny2027_star') {
         [-6.2, 6.2].forEach((sx) => {
-          ctx.fillStyle = '#ffd84d';
-          ctx.strokeStyle = '#36215c';
-          ctx.lineWidth = 1.25;
-          drawStar(ctx, sx, -1.4, 5, 5.4, 2.4, -0.2);
-          ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fffef0';
-          ctx.beginPath(); ctx.arc(sx - 0.7, -2.0, 1.1, 0, Math.PI * 2); ctx.fill();
+          const ey = -1.6;
+          drawStar(ctx, sx, ey, 5, 5.1, 2.35, -0.2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+          ctx.lineWidth = 2.1;
+          ctx.stroke();
+          const stGrad = ctx.createLinearGradient(sx - 3, ey - 5, sx + 3, ey + 5);
+          stGrad.addColorStop(0.0, '#fff9bd');
+          stGrad.addColorStop(0.45, '#ffd942');
+          stGrad.addColorStop(1.0, '#ffae1a');
+          ctx.fillStyle = stGrad;
+          ctx.fill();
+          ctx.strokeStyle = '#d47f0e';
+          ctx.lineWidth = 0.95;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(sx - 0.85, ey - 1.1, 1.15, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(sx + 1.0, ey + 0.9, 0.55, 0, Math.PI * 2); ctx.fill();
         });
       } else if (eyes === 'eyes_sparkle') {
         ctx.fillStyle = '#331530';

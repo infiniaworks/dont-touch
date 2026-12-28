@@ -274,15 +274,99 @@
         ctx.fillStyle = '#ffe066'; ctx.strokeStyle = '#996400'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc(0, r * 0.58, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (outfit === 'outfit_ny2027_sash') {
-        ctx.fillStyle = '#ffd65c'; ctx.strokeStyle = '#9e6b00'; ctx.lineWidth = 1.1;
+        // New Year 2027 3D-wrapped golden satin sash hugging Pip's sphere + plush midnight velvet bowtie!
+        const s = r / 20;
+        const innerR = Math.max(4, r - 0.85);
+        ctx.save();
         ctx.beginPath();
-        ctx.moveTo(-r * 0.82, r * 0.14); ctx.lineTo(-r * 0.56, r * 0.02);
-        ctx.lineTo(r * 0.76, r * 0.78); ctx.lineTo(r * 0.48, r * 0.94);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#262b6b';
-        ctx.beginPath(); ctx.moveTo(0, r * 0.54); ctx.lineTo(-7.2, r * 0.36); ctx.lineTo(-7.2, r * 0.72); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(0, r * 0.54); ctx.lineTo(7.2, r * 0.36); ctx.lineTo(7.2, r * 0.72); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#ffe48d'; ctx.beginPath(); ctx.arc(0, r * 0.54, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+        ctx.clip();
+
+        ctx.fillStyle = 'rgba(92, 54, 0, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.12, r * 0.08);
+        ctx.quadraticCurveTo(-r * 0.04, r * 0.64, r * 1.12, r * 0.44);
+        ctx.lineTo(r * 1.12, r * 0.96);
+        ctx.quadraticCurveTo(-r * 0.04, r * 1.10, -r * 1.12, r * 0.56);
+        ctx.closePath();
+        ctx.fill();
+
+        const sashGrad = ctx.createLinearGradient(-r, r * 0.1, r, r * 0.82);
+        sashGrad.addColorStop(0.0, '#c98816');
+        sashGrad.addColorStop(0.24, '#ffd85a');
+        sashGrad.addColorStop(0.46, '#fff4b8');
+        sashGrad.addColorStop(0.72, '#f7be30');
+        sashGrad.addColorStop(1.0, '#b5740e');
+        ctx.fillStyle = sashGrad;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.12, r * 0.02);
+        ctx.quadraticCurveTo(-r * 0.04, r * 0.58, r * 1.12, r * 0.38);
+        ctx.lineTo(r * 1.12, r * 0.88);
+        ctx.quadraticCurveTo(-r * 0.04, r * 1.04, -r * 1.12, r * 0.48);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#9e6500';
+        ctx.lineWidth = 1.25 * s;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.12, r * 0.02);
+        ctx.quadraticCurveTo(-r * 0.04, r * 0.58, r * 1.12, r * 0.38);
+        ctx.moveTo(-r * 1.12, r * 0.48);
+        ctx.quadraticCurveTo(-r * 0.04, r * 1.04, r * 1.12, r * 0.88);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 250, 214, 0.88)';
+        ctx.lineWidth = 1.0 * s;
+        ctx.beginPath();
+        ctx.moveTo(-r * 1.04, r * 0.11);
+        ctx.quadraticCurveTo(-r * 0.04, r * 0.65, r * 1.04, r * 0.47);
+        ctx.moveTo(-r * 1.04, r * 0.39);
+        ctx.quadraticCurveTo(-r * 0.04, r * 0.94, r * 1.04, r * 0.78);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 2.6 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.64, r * 0.34);
+        ctx.quadraticCurveTo(-r * 0.18, r * 0.56, r * 0.14, r * 0.59);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff9d6';
+        drawStar(ctx, -r * 0.58, r * 0.41, 4, 2.5 * s, 1.0 * s, 0.15);
+        ctx.fill();
+        drawStar(ctx, r * 0.58, r * 0.68, 4, 2.4 * s, 0.95 * s, 0.35);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        const by = r * 0.61;
+        const bowGrad = ctx.createLinearGradient(0, by - 4.5 * s, 0, by + 4.5 * s);
+        bowGrad.addColorStop(0, '#3e4596');
+        bowGrad.addColorStop(1, '#1d2257');
+        ctx.fillStyle = bowGrad;
+        ctx.strokeStyle = '#ffdf75';
+        ctx.lineWidth = 0.85 * s;
+        ctx.beginPath();
+        ctx.ellipse(-4.6 * s, by, 4.4 * s, 3.0 * s, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(4.6 * s, by, 4.4 * s, 3.0 * s, 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffe48d';
+        ctx.strokeStyle = '#9e6500';
+        ctx.lineWidth = 0.95 * s;
+        ctx.beginPath();
+        ctx.arc(0, by, 2.6 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.beginPath();
+        ctx.arc(-0.7 * s, by - 0.8 * s, 0.85 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       } else if (outfit === 'outfit_ny2027_cape') {
         ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(-r * 0.68, r * 0.46); ctx.quadraticCurveTo(0, r * 0.72, r * 0.68, r * 0.46); ctx.stroke();

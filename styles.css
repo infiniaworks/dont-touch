@@ -4230,8 +4230,11 @@ body.ads-removed .web-adst-corner {
 }
 
 .ny-event-title {
-  font-size: 22px;
+  font-size: 19px;
+  line-height: 1.2;
   color: #3a2d6b;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .ny-event-sub {
@@ -4354,8 +4357,24 @@ body.ads-removed .web-adst-corner {
   gap: 3px;
 }
 
+.ny-items-grid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
 .ny-open-closet-btn {
   width: 100%;
+  padding: 13px 22px;
+  font-size: 16px;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 5px 0 #dc5377, 0 10px 20px rgba(240, 96, 132, 0.28);
+}
+
+.ny-open-closet-btn:active {
+  transform: translateY(3px) scale(0.985);
+  box-shadow: 0 2px 0 #dc5377, 0 5px 12px rgba(240, 96, 132, 0.22);
 }
 
 .wardrobe-item.is-event {

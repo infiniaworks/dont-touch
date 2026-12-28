@@ -4168,6 +4168,220 @@ body.ads-removed .web-adst-corner {
   filter: grayscale(0.7);
 }
 
+/* ---- New Year 2027 Event Pill, Modal & Closet Badges ---- */
+.ny-event-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 2px solid #ffe49c;
+  background: linear-gradient(135deg, #272b66 0%, #4b3a8a 60%, #7d458e 100%);
+  color: #fff6d6;
+  font-family: var(--font-cute);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 6px 18px rgba(45, 40, 108, 0.28), 0 0 0 2px rgba(255, 224, 130, 0.25);
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.ny-event-pill:hover {
+  transform: translateY(-1px) scale(1.03);
+  box-shadow: 0 9px 22px rgba(45, 40, 108, 0.34), 0 0 0 3px rgba(255, 224, 130, 0.35);
+}
+
+.ny-event-pill:active {
+  transform: scale(0.96);
+}
+
+.ny-new-dot {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe066 0%, #f5a623 100%);
+  color: #4d2800;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.ny-new-dot.hidden {
+  display: none !important;
+}
+
+.ny-event-card {
+  background: linear-gradient(180deg, #fffdf7 0%, #f5efff 100%);
+  border: 2.5px solid #ffe4a3;
+  max-width: 390px;
+  gap: 12px;
+}
+
+.ny-event-title {
+  font-size: 22px;
+  color: #3a2d6b;
+}
+
+.ny-event-sub {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  text-align: center;
+  line-height: 1.45;
+  margin-top: -4px;
+}
+
+.ny-gift-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #272b66 0%, #4b3a8a 100%);
+  border: 2px solid #ffe18a;
+  color: #fff8de;
+  box-shadow: 0 8px 20px rgba(45, 40, 108, 0.22);
+}
+
+.ny-gift-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+
+.ny-gift-icon {
+  font-size: 26px;
+}
+
+.ny-gift-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffe48d;
+}
+
+.ny-gift-desc {
+  font-size: 11.5px;
+  color: rgba(255, 248, 222, 0.9);
+}
+
+.ny-claim-btn {
+  appearance: none;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 15px;
+  background: linear-gradient(180deg, #ffe066 0%, #f59e0b 100%);
+  color: #4d2600;
+  font-family: var(--font-cute);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 3px 0 #b86c00;
+}
+
+.ny-claim-btn:disabled {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffeaa7;
+  box-shadow: none;
+  cursor: default;
+}
+
+.ny-items-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.ny-item-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 13px;
+  background: #ffffff;
+  border: 1.5px solid #f0dcff;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-dark);
+  text-align: left;
+}
+
+.ny-item-chip .ny-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  flex-shrink: 0;
+}
+
+.ny-item-chip .ny-emoji {
+  font-size: 18px;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.ny-item-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.ny-item-price {
+  font-size: 10px;
+  color: #9e6a00;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ny-open-closet-btn {
+  width: 100%;
+}
+
+.wardrobe-item.is-event {
+  position: relative;
+  border-color: #ffd77a !important;
+  background: linear-gradient(180deg, #fffdf4 0%, #f5eeff 100%) !important;
+}
+
+.wardrobe-event-tag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #272b66, #6d3a96);
+  color: #ffe48d;
+  line-height: 1.25;
+}
+
+.dev-coins-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffe066, #ff9c2a);
+  color: #4d2600;
+  font-size: 9.5px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
 /* ---- Auto-fit safety net for translated button labels (zero overflow / overlap) ---- */
 .start-main-btns .primary-btn,
 .gameover-card .continue-btn,

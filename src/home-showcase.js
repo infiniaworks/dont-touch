@@ -51,9 +51,29 @@
 
     function renderBackCape(r) {
       const outfit = equipped.outfit;
-      if (outfit !== 'outfit_cape' && outfit !== 'outfit_royal') return;
+      if (outfit !== 'outfit_cape' && outfit !== 'outfit_royal' && outfit !== 'outfit_ny2027_cape') return;
       ctx.save();
-      if (outfit === 'outfit_cape') {
+      if (outfit === 'outfit_ny2027_cape') {
+        const flutter = Math.sin(t * 4.4) * 2.8;
+        ctx.fillStyle = '#262b6b';
+        ctx.strokeStyle = '#ffda6b';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.74, -r * 0.16);
+        ctx.quadraticCurveTo(-r * 1.48 - flutter * 0.5, r * 0.55, -r * 1.38 - flutter, r * 1.24);
+        ctx.quadraticCurveTo(-r * 0.5, r * 1.08, 0, r * 1.28);
+        ctx.quadraticCurveTo(r * 0.5, r * 1.08, r * 1.38 + flutter, r * 1.24);
+        ctx.quadraticCurveTo(r * 1.48 + flutter * 0.5, r * 0.55, r * 0.74, -r * 0.16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffe46b';
+        drawStar(ctx, -r * 1.02 - flutter * 0.4, r * 0.78, 4, 3.8, 1.5, 0.2); ctx.fill();
+        drawStar(ctx, r * 1.04 + flutter * 0.4, r * 0.72, 4, 4.0, 1.6, 0.5); ctx.fill();
+        ctx.fillStyle = '#ff85b3';
+        drawStar(ctx, -r * 0.88, r * 1.04, 4, 2.8, 1.1, 0); ctx.fill();
+        drawStar(ctx, r * 0.86, r * 1.02, 4, 2.8, 1.1, 0.4); ctx.fill();
+      } else if (outfit === 'outfit_cape') {
         const flutter = Math.sin(t * 4.2) * 2.6;
         ctx.fillStyle = '#e03e52';
         ctx.strokeStyle = '#8c1d30';
@@ -138,6 +158,16 @@
           ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#fffde6';
           ctx.beginPath(); ctx.arc(sx - 0.6, -2.0, 1.0, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (eyes === 'eyes_ny2027_star') {
+        [-6.2, 6.2].forEach((sx) => {
+          ctx.fillStyle = '#ffd84d';
+          ctx.strokeStyle = '#36215c';
+          ctx.lineWidth = 1.25;
+          drawStar(ctx, sx, -1.4, 5, 5.4, 2.4, -0.2);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fffef0';
+          ctx.beginPath(); ctx.arc(sx - 0.7, -2.0, 1.1, 0, Math.PI * 2); ctx.fill();
         });
       } else if (eyes === 'eyes_sparkle') {
         ctx.fillStyle = '#331530';
@@ -243,6 +273,21 @@
         ctx.beginPath(); ctx.moveTo(-r * 0.68, r * 0.46); ctx.quadraticCurveTo(0, r * 0.72, r * 0.68, r * 0.46); ctx.stroke();
         ctx.fillStyle = '#ffe066'; ctx.strokeStyle = '#996400'; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc(0, r * 0.58, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (outfit === 'outfit_ny2027_sash') {
+        ctx.fillStyle = '#ffd65c'; ctx.strokeStyle = '#9e6b00'; ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.82, r * 0.14); ctx.lineTo(-r * 0.56, r * 0.02);
+        ctx.lineTo(r * 0.76, r * 0.78); ctx.lineTo(r * 0.48, r * 0.94);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#262b6b';
+        ctx.beginPath(); ctx.moveTo(0, r * 0.54); ctx.lineTo(-7.2, r * 0.36); ctx.lineTo(-7.2, r * 0.72); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, r * 0.54); ctx.lineTo(7.2, r * 0.36); ctx.lineTo(7.2, r * 0.72); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe48d'; ctx.beginPath(); ctx.arc(0, r * 0.54, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else if (outfit === 'outfit_ny2027_cape') {
+        ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-r * 0.68, r * 0.46); ctx.quadraticCurveTo(0, r * 0.72, r * 0.68, r * 0.46); ctx.stroke();
+        ctx.fillStyle = '#ffe46b'; ctx.strokeStyle = '#36215c'; ctx.lineWidth = 1.1;
+        drawStar(ctx, 0, r * 0.59, 4, 4.8, 2.0, 0); ctx.fill(); ctx.stroke();
       } else if (outfit === 'outfit_royal') {
         ctx.strokeStyle = '#d9cfe8'; ctx.lineWidth = 1.0;
         for (let i = -3; i <= 3; i += 1) {
@@ -295,6 +340,25 @@
       } else if (hat === 'hat_crown') {
         ctx.fillStyle = '#ffcb47'; ctx.strokeStyle = '#fff9df'; ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.moveTo(-9, 2); ctx.lineTo(-10, -8); ctx.lineTo(-4, -3); ctx.lineTo(0, -11); ctx.lineTo(4, -3); ctx.lineTo(10, -8); ctx.lineTo(9, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (hat === 'hat_ny2027_party') {
+        ctx.fillStyle = '#2e3482'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(-10, 2); ctx.lineTo(0, -18); ctx.lineTo(10, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-6.2, -5.2); ctx.lineTo(6.2, -5.2);
+        ctx.moveTo(-3.4, -11.2); ctx.lineTo(3.4, -11.2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(0, -19.5, 4.0, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_ny2027_crown') {
+        ctx.fillStyle = '#ffd65c'; ctx.strokeStyle = '#fff9df'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-11, 2); ctx.lineTo(-12, -10); ctx.lineTo(-5, -4);
+        ctx.lineTo(0, -14); ctx.lineTo(5, -4); ctx.lineTo(12, -10); ctx.lineTo(11, 2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff6b9d'; ctx.beginPath(); ctx.arc(0, -3.5, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#62d8ff';
+        ctx.beginPath(); ctx.arc(-6, -1.5, 1.5, 0, Math.PI * 2); ctx.arc(6, -1.5, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fffdf0'; drawStar(ctx, 0, -15.5, 4, 3.6, 1.3, 0); ctx.fill();
       } else if (hat === 'hat_wings') {
         ctx.strokeStyle = '#ffe170'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.ellipse(0, -8, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();

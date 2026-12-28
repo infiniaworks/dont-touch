@@ -43,7 +43,7 @@
   <meta name="twitter:image:alt" content="Don't Touch — Pip cute pink glowing orb icon" />
 
   <script src="src/loader.js?v=1.0.0"></script>
-  <link rel="stylesheet" href="styles.css?v=2.8.8" />
+  <link rel="stylesheet" href="styles.css?v=2.9.0" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -239,6 +239,12 @@
         </div>
 
         <div class="start-actions">
+          <button class="ny-event-pill" id="nyEventBtnStart" type="button" title="New Year 2027 Event &amp; Free Gift">
+            <span class="ny-sparkle" aria-hidden="true">🎆</span>
+            <span>2027 New Year Event</span>
+            <span class="ny-new-dot" id="nyGiftDot">GIFT</span>
+          </button>
+
           <div class="start-badges">
             <div class="best-badge" id="startBestBadge">
               <span class="crown-icon" aria-hidden="true">★</span>
@@ -366,6 +372,38 @@
               <span>SAVE &amp; BACK</span>
             </button>
           </div>
+        </div>
+      </section>
+
+      <!-- New Year 2027 Event Modal -->
+      <section class="overlay overlay-pause hidden" id="nyEventOverlay" aria-label="New Year 2027 Event">
+        <div class="result-card ny-event-card">
+          <div class="board-header">
+            <div class="gameover-title ny-event-title">🎆 Happy New Year 2027!</div>
+            <button class="icon-btn close-mini" id="closeNyEventBtn" type="button" aria-label="Close event">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+          <p class="ny-event-sub">Celebrate 2027 with Pip! Claim your free celebration gift &amp; try 7 limited-edition New Year costumes.</p>
+
+          <div class="ny-gift-box" id="nyGiftBox">
+            <div class="ny-gift-left">
+              <span class="ny-gift-icon" aria-hidden="true">🎁</span>
+              <div>
+                <div class="ny-gift-title">Free 2027 Starter Gift</div>
+                <div class="ny-gift-desc">+100 Coins &amp; Party Cone Hat!</div>
+              </div>
+            </div>
+            <button type="button" class="ny-claim-btn" id="nyClaimGiftBtn">CLAIM</button>
+          </div>
+
+          <div class="ny-items-grid" id="nyEventItemsGrid"></div>
+
+          <button type="button" class="primary-btn ny-open-closet-btn" id="nyOpenClosetBtn">
+            <span>TRY IN CLOSET →</span>
+          </button>
         </div>
       </section>
 
@@ -875,12 +913,12 @@
   <script src="src/audio.js?v=2.8.7"></script>
   <script src="src/worlds.js?v=2.7.1"></script>
   <script src="src/powerups.js?v=2.7.1"></script>
-  <script src="src/wardrobe.js?v=2.7.1"></script>
+  <script src="src/wardrobe.js?v=2.9.0"></script>
   <script src="src/patterns.js?v=2.7.1"></script>
   <script src="src/leaderboard.js?v=2.7.1"></script>
   <script src="src/cloudsave.js?v=2.7.4"></script>
   <script src="src/versus.js?v=2.7.7"></script>
-  <script src="src/game.js?v=2.8.7"></script>
+  <script src="src/game.js?v=2.9.0"></script>
   <script src="src/adsterra.js?v=1.0.0"></script>
   <script>
     if (window.DT_I18n) {

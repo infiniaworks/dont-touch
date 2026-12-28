@@ -832,6 +832,14 @@
       this.cloudStatBest = document.getElementById('cloudStatBest');
       this.cloudStatLevel = document.getElementById('cloudStatLevel');
       this.cloudStatCoins = document.getElementById('cloudStatCoins');
+      this.nyEventBtnStart = document.getElementById('nyEventBtnStart');
+      this.nyGiftDot = document.getElementById('nyGiftDot');
+      this.nyEventOverlay = document.getElementById('nyEventOverlay');
+      this.closeNyEventBtn = document.getElementById('closeNyEventBtn');
+      this.nyClaimGiftBtn = document.getElementById('nyClaimGiftBtn');
+      this.nyOpenClosetBtn = document.getElementById('nyOpenClosetBtn');
+      this.nyEventItemsGrid = document.getElementById('nyEventItemsGrid');
+      this.nyGiftClaimed = this._loadNyGiftClaimed();
       this.cloudStatLooks = document.getElementById('cloudStatLooks');
       this.cloudAccountStatus = document.getElementById('cloudAccountStatus');
       this.cloudSyncNowBtn = document.getElementById('cloudSyncNowBtn');
@@ -1462,8 +1470,75 @@
       this._scheduleCloudSync(2500);
     }
 
+    _isAdminUnlimitedCoins() {
+      const email = String(this.savedRecoveryEmail || '').trim().toLowerCase();
+      return Boolean(this.cloudSession && email === 'krisxzzz@gmail.com');
+    }
+
+    _loadNyGiftClaimed() {
+      try { return localStorage.getItem('dont_touch_ny2027_gift_v1') === '1'; } catch (_) { return false; }
+    }
+
+    _saveNyGiftClaimed() {
+      try { localStorage.setItem('dont_touch_ny2027_gift_v1', '1'); } catch (_) {}
+    }
+
+    openNyEvent() {
+      if (!this.nyEventOverlay) return;
+      if (this.nyClaimGiftBtn) {
+        this.nyClaimGiftBtn.disabled = this.nyGiftClaimed;
+        this.nyClaimGiftBtn.textContent = this.nyGiftClaimed ? 'CLAIMED ✓' : 'CLAIM';
+      }
+      if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', this.nyGiftClaimed);
+      if (this.nyEventItemsGrid && window.DT_Wardrobe) {
+        const items = window.DT_Wardrobe.WARDROBE_ITEMS.filter((it) => it.event === '2027');
+        this.nyEventItemsGrid.innerHTML = items.map((it) => {
+          const owned = this.ownedCostumes.has(it.id);
+          const vis = it.slot === 'color'
+            ? `<span class="ny-swatch" style="background:linear-gradient(135deg,${it.light},${it.mid},${it.dark})"></span>`
+            : `<span class="ny-emoji">${it.icon}</span>`;
+          const priceTxt = owned
+            ? 'Owned ✓'
+            : `<img src="assets/pip-coin.png" alt="" class="dt-coin-img dt-coin-img-xs" /> ${it.price}`;
+          return `
+            <div class="ny-item-chip">
+              ${vis}
+              <div class="ny-item-meta">
+                <span>${this._escapeHtml(it.name)}</span>
+                <span class="ny-item-price">${priceTxt}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      this.nyEventOverlay.classList.remove('hidden');
+      audio.playStoryChime();
+    }
+
+    closeNyEvent() {
+      if (this.nyEventOverlay) this.nyEventOverlay.classList.add('hidden');
+    }
+
+    claimNyEventGift() {
+      if (this.nyGiftClaimed) return;
+      this.nyGiftClaimed = true;
+      this._saveNyGiftClaimed();
+      this.ownedCostumes.add('hat_ny2027_party');
+      this._saveOwnedCostumes();
+      this.addCoins(100, 'ny2027');
+      if (this.nyGiftDot) this.nyGiftDot.classList.add('hidden');
+      if (this.nyClaimGiftBtn) {
+        this.nyClaimGiftBtn.disabled = true;
+        this.nyClaimGiftBtn.textContent = 'CLAIMED ✓';
+      }
+      audio.playEndingFanfare();
+      triggerHaptic('bonus');
+      this._spawnBurst(this.orb.x, this.orb.y - 40, ['#ffe066', '#ff7aa2', '#7cc4fa', '#a792f2', '#ffffff'], 34, 90, 260, 'star');
+      this.openNyEvent();
+    }
+
     _syncCoinUI() {
-      const txt = String(this.coins);
+      const txt = this._isAdminUnlimitedCoins() ? '∞' : String(this.coins);
       if (this.coinBalanceStart) this.coinBalanceStart.textContent = txt;
       if (this.coinBalanceWardrobe) this.coinBalanceWardrobe.textContent = txt;
       if (this.coinBalanceShop) this.coinBalanceShop.textContent = txt;
@@ -1520,9 +1595,9 @@
       if (this.wardrobeBuyBtn && this.wardrobeBuyLabel) {
         if (isLockedTry) {
           this.wardrobeBuyBtn.classList.remove('hidden');
-          const affordable = this.coins >= it.price;
+          const affordable = this._isAdminUnlimitedCoins() || this.coins >= it.price;
           this.wardrobeBuyLabel.innerHTML = affordable
-            ? `BUY ${it.name.toUpperCase()} · <img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> ${it.price}`
+            ? `BUY ${it.name.toUpperCase()} · <img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> ${this._isAdminUnlimitedCoins() ? '∞' : it.price}`
             : `GET COINS · <img src="assets/pip-coin.png" alt="" class="dt-coin-img" /> ${it.price}`;
         } else {
           this.wardrobeBuyBtn.classList.add('hidden');
@@ -1533,12 +1608,15 @@
     _purchasePreviewItem() {
       const item = this.tryingItem;
       if (!item || item.price === 0 || this.ownedCostumes.has(item.id)) return;
-      if (this.coins >= item.price) {
-        this.coins -= item.price;
+      const isAdmin = this._isAdminUnlimitedCoins();
+      if (isAdmin || this.coins >= item.price) {
+        if (!isAdmin) {
+          this.coins -= item.price;
+          this._saveCoins();
+        }
         this.ownedCostumes.add(item.id);
         this.equippedCostume[item.slot] = item.id;
         if (this.previewCostume) this.previewCostume[item.slot] = item.id;
-        this._saveCoins();
         this._saveOwnedCostumes();
         this._saveEquippedCostume();
         this._syncCoinUI();
@@ -1584,8 +1662,10 @@
               : owned
                 ? 'Wear'
                 : `<img src="assets/pip-coin.png" alt="" class="dt-coin-img dt-coin-img-xs" /> ${item.price}`;
+          const evBadge = item.event === '2027' ? '<span class="wardrobe-event-tag">🎆 2027</span>' : '';
           return `
-            <button type="button" class="wardrobe-item${owned ? ' is-owned' : ''}${equipped ? ' is-equipped' : ''}${isTrying ? ' is-trying' : ''}" data-item-id="${item.id}">
+            <button type="button" class="wardrobe-item${item.event === '2027' ? ' is-event' : ''}${owned ? ' is-owned' : ''}${equipped ? ' is-equipped' : ''}${isTrying ? ' is-trying' : ''}" data-item-id="${item.id}">
+              ${evBadge}
               ${visual}
               <span class="wardrobe-item-name">${item.name}</span>
               <span class="wardrobe-item-pill">${pill}</span>
@@ -1657,7 +1737,9 @@
       if (!this.coinShopOverlay) return;
       this._syncCoinUI();
       if (this.coinShopDesc) {
-        this.coinShopDesc.innerHTML = `Balance: <strong>${this.coins} coins</strong> · 100 Coins = Rp35.000<br />Unlock cute &amp; rare costumes for Pip!`;
+        this.coinShopDesc.innerHTML = this._isAdminUnlimitedCoins()
+          ? `Balance: <strong>∞ Unlimited</strong> <span class="dev-coins-badge">DEV</span><br />Developer account (${this._escapeHtml(this.savedRecoveryEmail)})!`
+          : `Balance: <strong>${this.coins} coins</strong> · 100 Coins = Rp35.000<br />Unlock cute &amp; rare costumes for Pip!`;
       }
       this._renderCoinPacks();
       this.coinShopOverlay.classList.remove('hidden');
@@ -1717,10 +1799,32 @@
 
     _renderPipBackCapeLayer(ctx, r) {
       const outfit = this.equippedCostume && this.equippedCostume.outfit;
-      if (outfit !== 'outfit_cape' && outfit !== 'outfit_royal') return;
+      if (outfit !== 'outfit_cape' && outfit !== 'outfit_royal' && outfit !== 'outfit_ny2027_cape') return;
 
       ctx.save();
-      if (outfit === 'outfit_cape') {
+      if (outfit === 'outfit_ny2027_cape') {
+        // Billowing Midnight & Gold Firework Cape BEHIND Pip!
+        const flutter = Math.sin(this.globalTime * 4.4) * 2.8;
+        ctx.fillStyle = '#262b6b';
+        ctx.strokeStyle = '#ffda6b';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.74, -r * 0.16);
+        ctx.quadraticCurveTo(-r * 1.48 - flutter * 0.5, r * 0.55, -r * 1.38 - flutter, r * 1.24);
+        ctx.quadraticCurveTo(-r * 0.5, r * 1.08, 0, r * 1.28);
+        ctx.quadraticCurveTo(r * 0.5, r * 1.08, r * 1.38 + flutter, r * 1.24);
+        ctx.quadraticCurveTo(r * 1.48 + flutter * 0.5, r * 0.55, r * 0.74, -r * 0.16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Twinkling gold stars on cape
+        ctx.fillStyle = '#ffe46b';
+        drawStar(ctx, -r * 1.02 - flutter * 0.4, r * 0.78, 4, 3.8, 1.5, 0.2); ctx.fill();
+        drawStar(ctx, r * 1.04 + flutter * 0.4, r * 0.72, 4, 4.0, 1.6, 0.5); ctx.fill();
+        ctx.fillStyle = '#ff85b3';
+        drawStar(ctx, -r * 0.88, r * 1.04, 4, 2.8, 1.1, 0); ctx.fill();
+        drawStar(ctx, r * 0.86, r * 1.02, 4, 2.8, 1.1, 0.4); ctx.fill();
+      } else if (outfit === 'outfit_cape') {
         // Billowing crimson Superhero Cape BEHIND Pip's body!
         const flutter = Math.sin(this.globalTime * 4.2) * 2.6;
         ctx.fillStyle = '#e03e52';
@@ -1845,6 +1949,20 @@
           ctx.fillStyle = '#fffde6';
           ctx.beginPath();
           ctx.arc(sx + fx - 0.6, -2.0, 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (eyes === 'eyes_ny2027_star') {
+        // Sparkling champagne-gold 2027 celebration star eyes!
+        for (const sx of [-6.2, 6.2]) {
+          ctx.fillStyle = '#ffd84d';
+          ctx.strokeStyle = '#36215c';
+          ctx.lineWidth = 1.25;
+          drawStar(ctx, sx + fx, -1.4, 5, 5.4, 2.4, -0.2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fffef0';
+          ctx.beginPath();
+          ctx.arc(sx + fx - 0.7, -2.0, 1.1, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (eyes === 'eyes_sparkle') {
@@ -1998,6 +2116,43 @@
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      } else if (outfit === 'outfit_ny2027_sash') {
+        // New Year 2027 diagonal golden satin sash + velvet midnight bowtie!
+        ctx.save();
+        ctx.fillStyle = '#ffd65c';
+        ctx.strokeStyle = '#9e6b00';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.82, r * 0.14);
+        ctx.lineTo(-r * 0.56, r * 0.02);
+        ctx.lineTo(r * 0.76, r * 0.78);
+        ctx.lineTo(r * 0.48, r * 0.94);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#262b6b';
+        ctx.beginPath(); ctx.moveTo(0, r * 0.54); ctx.lineTo(-7.2, r * 0.36); ctx.lineTo(-7.2, r * 0.72); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, r * 0.54); ctx.lineTo(7.2, r * 0.36); ctx.lineTo(7.2, r * 0.72); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffe48d';
+        ctx.beginPath(); ctx.arc(0, r * 0.54, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (outfit === 'outfit_ny2027_cape') {
+        // FRONT ONLY: midnight & gold starlight clasp
+        ctx.save();
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.68, r * 0.46);
+        ctx.quadraticCurveTo(0, r * 0.72, r * 0.68, r * 0.46);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe46b';
+        ctx.strokeStyle = '#36215c';
+        ctx.lineWidth = 1.1;
+        drawStar(ctx, 0, r * 0.59, 4, 4.8, 2.0, 0);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       } else if (outfit === 'outfit_royal') {
         // FRONT ONLY: plush white ermine fur collar trim + golden diamond jewel clasp (velvet mantle billows behind!)
         ctx.save();
@@ -2059,6 +2214,40 @@
       } else if (hat === 'hat_crown') {
         ctx.fillStyle = '#ffcb47'; ctx.strokeStyle = '#fff9df'; ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.moveTo(-9, 2); ctx.lineTo(-10, -8); ctx.lineTo(-4, -3); ctx.lineTo(0, -11); ctx.lineTo(4, -3); ctx.lineTo(10, -8); ctx.lineTo(9, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (hat === 'hat_ny2027_party') {
+        // Festive New Year 2027 striped party cone with fluffy golden pom-pom!
+        ctx.fillStyle = '#2e3482';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-10, 2);
+        ctx.lineTo(0, -18);
+        ctx.lineTo(10, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe066';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-6.2, -5.2); ctx.lineTo(6.2, -5.2);
+        ctx.moveTo(-3.4, -11.2); ctx.lineTo(3.4, -11.2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath(); ctx.arc(0, -19.5, 4.0, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_ny2027_crown') {
+        // Gleaming 2027 Celebration Crown with pink & cyan jewel gems!
+        ctx.fillStyle = '#ffd65c';
+        ctx.strokeStyle = '#fff9df';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-11, 2); ctx.lineTo(-12, -10); ctx.lineTo(-5, -4);
+        ctx.lineTo(0, -14); ctx.lineTo(5, -4); ctx.lineTo(12, -10); ctx.lineTo(11, 2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff6b9d'; ctx.beginPath(); ctx.arc(0, -3.5, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#62d8ff';
+        ctx.beginPath(); ctx.arc(-6, -1.5, 1.5, 0, Math.PI * 2); ctx.arc(6, -1.5, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fffdf0';
+        drawStar(ctx, 0, -15.5, 4, 3.6, 1.3, 0); ctx.fill();
       } else if (hat === 'hat_wings') {
         ctx.strokeStyle = '#ffe170'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.ellipse(0, -8, 12, 4, 0, 0, Math.PI * 2); ctx.stroke();
@@ -4371,11 +4560,16 @@
 
       if (loggedIn) {
         const snap = this._buildJourneySnapshot();
-        if (this.cloudUserDisplay) this.cloudUserDisplay.textContent = `@${this.cloudSession.displayName}`;
+        const isAdmin = this._isAdminUnlimitedCoins();
+        if (this.cloudUserDisplay) {
+          this.cloudUserDisplay.innerHTML = isAdmin
+            ? `@${this._escapeHtml(this.cloudSession.displayName)} <span class="dev-coins-badge">DEV ∞</span>`
+            : `@${this._escapeHtml(this.cloudSession.displayName)}`;
+        }
         if (this.cloudLastSync) this.cloudLastSync.textContent = this._formatCloudTime(this.cloudSession.lastSyncAt);
         if (this.cloudStatBest) this.cloudStatBest.textContent = String(snap.bestScore);
         if (this.cloudStatLevel) this.cloudStatLevel.textContent = String(snap.maxLevelOverall);
-        if (this.cloudStatCoins) this.cloudStatCoins.textContent = String(snap.coins);
+        if (this.cloudStatCoins) this.cloudStatCoins.textContent = isAdmin ? '∞' : String(snap.coins);
         if (this.cloudStatLooks) this.cloudStatLooks.textContent = String(snap.ownedCostumes.length);
         if (this.cloudAccountEmailInput) this.cloudAccountEmailInput.value = this.savedRecoveryEmail || '';
       }
@@ -6174,6 +6368,25 @@
             this.startMoreBtn.classList.remove('is-open');
           }
           this.openCoinShop();
+        });
+      }
+      if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', this.nyGiftClaimed);
+      if (this.nyEventBtnStart) {
+        this.nyEventBtnStart.addEventListener('click', () => {
+          triggerHaptic('tap');
+          this.openNyEvent();
+        });
+      }
+      if (this.closeNyEventBtn) {
+        this.closeNyEventBtn.addEventListener('click', () => this.closeNyEvent());
+      }
+      if (this.nyClaimGiftBtn) {
+        this.nyClaimGiftBtn.addEventListener('click', () => this.claimNyEventGift());
+      }
+      if (this.nyOpenClosetBtn) {
+        this.nyOpenClosetBtn.addEventListener('click', () => {
+          this.closeNyEvent();
+          this.openWardrobe();
         });
       }
       if (this.coinBadgeWardrobe) {

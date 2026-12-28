@@ -43,7 +43,7 @@
   <meta name="twitter:image:alt" content="Don't Touch Cute — Pip cute pink glowing orb icon" />
 
   <script src="src/loader.js?v=1.0.1"></script>
-  <link rel="stylesheet" href="styles.css?v=2.9.2" />
+  <link rel="stylesheet" href="styles.css?v=2.9.3" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -197,6 +197,26 @@
 
         <div class="start-top-right">
           <span id="playLangMount"></span>
+          <div class="start-notif-wrap" id="startNotifWrap">
+            <button class="icon-btn start-notif-btn" id="notifBellBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Events &amp; notifications" title="Events &amp; Gifts">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" />
+                <path d="M10.2 20a2 2 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" />
+              </svg>
+              <span class="notif-dot" id="nyGiftDot" aria-hidden="true"></span>
+            </button>
+            <div class="start-notif-menu hidden" id="notifMenu" role="menu" aria-label="Events and notifications">
+              <div class="notif-menu-head">Events &amp; Gifts</div>
+              <button class="notif-event-card" id="nyEventBtnStart" type="button" role="menuitem">
+                <span class="notif-event-icon" aria-hidden="true">🎆</span>
+                <span class="notif-event-copy">
+                  <strong>2027 New Year Event</strong>
+                  <small>Free +100 Coins &amp; 7 costumes</small>
+                </span>
+                <span class="notif-event-cta" id="nyNotifCta">GIFT</span>
+              </button>
+            </div>
+          </div>
           <div class="start-more-wrap" id="startMoreWrap">
             <button class="icon-btn start-more-btn" id="startMoreBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="More options" title="Coins &amp; Sound">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -239,12 +259,6 @@
         </div>
 
         <div class="start-actions">
-          <button class="ny-event-pill" id="nyEventBtnStart" type="button" title="New Year 2027 Event &amp; Free Gift">
-            <span class="ny-sparkle" aria-hidden="true">🎆</span>
-            <span>2027 New Year Event</span>
-            <span class="ny-new-dot" id="nyGiftDot">GIFT</span>
-          </button>
-
           <div class="start-badges">
             <div class="best-badge" id="startBestBadge">
               <span class="crown-icon" aria-hidden="true">★</span>
@@ -264,26 +278,25 @@
             </button>
           </div>
 
-          <button class="coffee-btn" id="coffeeBtnStart" type="button">
-            <span class="coffee-emoji" aria-hidden="true">☕</span>
-            <span id="coffeeLabelStart" data-i18n="btn_coffee_start">Buy Coffee · Remove Ads</span>
-          </button>
-
-          <div class="start-sub-row">
-            <button class="music-pill" id="musicBtnStart" type="button" title="Choose background music">
-              <span aria-hidden="true">🎵</span>
-              <span id="musicLabelStart">Auto</span>
-            </button>
-            <button class="cloud-save-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
-              <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
-              <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
-              </svg>
-              <span id="cloudLabelStart" data-i18n="btn_save_progress">Save Progress</span>
-            </button>
-          </div>
-
           <p class="start-tip" data-i18n="start_tip">Touch &amp; drag anywhere to move</p>
+        </div>
+
+        <div class="start-bottom-bar">
+          <button class="coffee-btn start-bottom-pill" id="coffeeBtnStart" type="button" title="Buy Coffee · Remove Ads">
+            <span class="coffee-emoji" aria-hidden="true">☕</span>
+            <span id="coffeeLabelStart">No Ads</span>
+          </button>
+          <button class="music-pill start-bottom-pill" id="musicBtnStart" type="button" title="Choose background music">
+            <span aria-hidden="true">🎵</span>
+            <span id="musicLabelStart">Auto</span>
+          </button>
+          <button class="cloud-save-pill start-bottom-pill" id="cloudSaveBtnStart" type="button" title="Save &amp; restore your journey online">
+            <span class="cloud-dot" id="cloudDotStart" aria-hidden="true"></span>
+            <svg class="cloud-save-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.8 18.2h10.8a4 4 0 0 0 .5-7.97A5.6 5.6 0 0 0 7.4 8.7 4.2 4.2 0 0 0 6.8 18.2z" fill="currentColor" />
+            </svg>
+            <span id="cloudLabelStart" data-i18n="btn_save_progress">Save</span>
+          </button>
         </div>
       </section>
 
@@ -918,7 +931,7 @@
   <script src="src/leaderboard.js?v=2.7.1"></script>
   <script src="src/cloudsave.js?v=2.7.4"></script>
   <script src="src/versus.js?v=2.7.7"></script>
-  <script src="src/game.js?v=2.9.0"></script>
+  <script src="src/game.js?v=2.9.3"></script>
   <script src="src/adsterra.js?v=1.0.0"></script>
   <script>
     if (window.DT_I18n) {

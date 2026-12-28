@@ -4410,6 +4410,207 @@ body.ads-removed .web-adst-corner {
   vertical-align: middle;
 }
 
+/* ---- Notification Bell Popup (between Language & 3-Dots) ---- */
+.start-notif-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  z-index: 61;
+  pointer-events: auto;
+}
+
+.start-notif-btn {
+  position: relative;
+}
+
+.start-notif-btn.is-open {
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(105, 81, 138, 0.22);
+}
+
+.notif-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ff5d8f 0%, #f59e0b 100%);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 190, 80, 0.35);
+}
+
+.notif-dot.hidden {
+  display: none !important;
+}
+
+.start-notif-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -28px;
+  width: 248px;
+  max-width: calc(100vw - 24px);
+  padding: 9px;
+  border-radius: 20px;
+  background: rgba(255, 252, 249, 0.98);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 18px 40px rgba(73, 59, 92, 0.22), 0 4px 10px rgba(105, 81, 138, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+  transform-origin: top right;
+  animation: dtMorePop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.start-notif-menu.hidden {
+  display: none !important;
+}
+
+.notif-menu-head {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  padding: 2px 4px 0;
+}
+
+.notif-event-card {
+  appearance: none;
+  width: 100%;
+  border: 2px solid #ffe18a;
+  border-radius: 15px;
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #272b66 0%, #4b3a8a 65%, #7d458e 100%);
+  color: #fff8de;
+  font-family: var(--font-cute);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.12s ease;
+}
+
+.notif-event-card:active {
+  transform: scale(0.97);
+}
+
+.notif-event-icon {
+  font-size: 21px;
+  flex-shrink: 0;
+}
+
+.notif-event-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.notif-event-copy strong {
+  font-size: 12px;
+  color: #ffe89e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notif-event-copy small {
+  font-size: 10px;
+  color: rgba(255, 248, 222, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notif-event-cta {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe066 0%, #f5a623 100%);
+  color: #4d2600;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.notif-event-cta.is-claimed {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff8de;
+}
+
+/* ---- Compact Single-Line Bottom Bar (Buy Coffee · Music · Synced) ---- */
+.overlay-start {
+  padding-bottom: max(54px, calc(env(safe-area-inset-bottom) + 52px));
+}
+
+.start-bottom-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+  z-index: 22;
+}
+
+.start-bottom-bar .start-bottom-pill {
+  height: 33px !important;
+  padding: 0 10px !important;
+  font-size: 11px !important;
+  gap: 5px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  box-shadow: 0 4px 10px rgba(105, 81, 138, 0.12) !important;
+}
+
+.start-bottom-bar #coffeeBtnStart {
+  flex-shrink: 0;
+}
+
+.start-bottom-bar #musicBtnStart {
+  flex-shrink: 0;
+}
+
+.start-bottom-bar #cloudSaveBtnStart {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 46%;
+}
+
+.start-bottom-bar #cloudLabelStart {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .start-bottom-bar {
+    gap: 5px;
+    left: 8px;
+    right: 8px;
+  }
+  .start-bottom-bar .start-bottom-pill {
+    height: 31px !important;
+    padding: 0 8px !important;
+    font-size: 10.5px !important;
+    gap: 4px !important;
+  }
+}
+
 /* ---- Auto-fit safety net for translated button labels (zero overflow / overlap) ---- */
 .start-main-btns .primary-btn,
 .gameover-card .continue-btn,

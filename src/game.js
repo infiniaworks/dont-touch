@@ -834,6 +834,10 @@
       this.cloudStatCoins = document.getElementById('cloudStatCoins');
       this.nyEventBtnStart = document.getElementById('nyEventBtnStart');
       this.nyGiftDot = document.getElementById('nyGiftDot');
+      this.nyNotifCta = document.getElementById('nyNotifCta');
+      this.startNotifWrap = document.getElementById('startNotifWrap');
+      this.notifBellBtn = document.getElementById('notifBellBtn');
+      this.notifMenu = document.getElementById('notifMenu');
       this.nyEventOverlay = document.getElementById('nyEventOverlay');
       this.closeNyEventBtn = document.getElementById('closeNyEventBtn');
       this.nyClaimGiftBtn = document.getElementById('nyClaimGiftBtn');
@@ -1490,6 +1494,10 @@
         this.nyClaimGiftBtn.textContent = this.nyGiftClaimed ? 'CLAIMED ✓' : 'CLAIM';
       }
       if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', this.nyGiftClaimed);
+      if (this.nyNotifCta) {
+        this.nyNotifCta.textContent = this.nyGiftClaimed ? 'VIEW' : 'GIFT';
+        this.nyNotifCta.classList.toggle('is-claimed', this.nyGiftClaimed);
+      }
       if (this.nyEventItemsGrid && window.DT_Wardrobe) {
         const items = window.DT_Wardrobe.WARDROBE_ITEMS.filter((it) => it.event === '2027');
         this.nyEventItemsGrid.innerHTML = items.map((it) => {
@@ -4545,11 +4553,11 @@
       }
       if (this.cloudLabelStart) {
         if (this.cloudSyncBusy && loggedIn) {
-          this.cloudLabelStart.textContent = `Syncing @${this.cloudSession.displayName}…`;
+          this.cloudLabelStart.textContent = `@${this.cloudSession.displayName}…`;
         } else if (loggedIn) {
           this.cloudLabelStart.textContent = `@${this.cloudSession.displayName} · Synced`;
         } else {
-          this.cloudLabelStart.textContent = 'Save Progress';
+          this.cloudLabelStart.textContent = 'Save';
         }
       }
       if (this.cloudSaveBtnGameOver) {
@@ -5884,7 +5892,7 @@
       requestAnimationFrame(() => this._handleResize());
       if (this.coffeeBtnStart) {
         this.coffeeBtnStart.classList.toggle('is-owned', this.adsRemoved);
-        this.coffeeLabelStart.textContent = this.adsRemoved ? 'Ad-Free Supporter ♥' : 'Buy Coffee · Remove Ads';
+        this.coffeeLabelStart.textContent = this.adsRemoved ? 'Ad-Free ♥' : 'No Ads';
       }
       if (this.coffeeBtnGameOver) {
         this.coffeeBtnGameOver.classList.toggle('is-owned', this.adsRemoved);
@@ -6371,8 +6379,45 @@
         });
       }
       if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', this.nyGiftClaimed);
+      if (this.nyNotifCta) {
+        this.nyNotifCta.textContent = this.nyGiftClaimed ? 'VIEW' : 'GIFT';
+        this.nyNotifCta.classList.toggle('is-claimed', this.nyGiftClaimed);
+      }
+      if (this.notifBellBtn && this.notifMenu) {
+        const setNotifOpen = (open) => {
+          this.notifMenu.classList.toggle('hidden', !open);
+          this.notifBellBtn.setAttribute('aria-expanded', String(open));
+          this.notifBellBtn.classList.toggle('is-open', open);
+        };
+        this.notifBellBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          audio.unlock();
+          audio.playPop();
+          triggerHaptic('tap');
+          if (this.startMoreMenu) this.startMoreMenu.classList.add('hidden');
+          if (this.startMoreBtn) {
+            this.startMoreBtn.setAttribute('aria-expanded', 'false');
+            this.startMoreBtn.classList.remove('is-open');
+          }
+          setNotifOpen(this.notifMenu.classList.contains('hidden'));
+        });
+        document.addEventListener('pointerdown', (e) => {
+          if (this.startNotifWrap && !this.startNotifWrap.contains(e.target)) {
+            setNotifOpen(false);
+          }
+        }, { passive: true });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') setNotifOpen(false);
+        });
+      }
       if (this.nyEventBtnStart) {
-        this.nyEventBtnStart.addEventListener('click', () => {
+        this.nyEventBtnStart.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (this.notifMenu) this.notifMenu.classList.add('hidden');
+          if (this.notifBellBtn) {
+            this.notifBellBtn.setAttribute('aria-expanded', 'false');
+            this.notifBellBtn.classList.remove('is-open');
+          }
           triggerHaptic('tap');
           this.openNyEvent();
         });

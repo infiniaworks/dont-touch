@@ -1522,19 +1522,18 @@
       if (this.nyEventItemsGrid && window.DT_Wardrobe) {
         const items = window.DT_Wardrobe.WARDROBE_ITEMS.filter((it) => it.event === '2027');
         this.nyEventItemsGrid.innerHTML = items.map((it) => {
-          const owned = this.ownedCostumes.has(it.id);
           const vis = it.slot === 'color'
             ? `<span class="ny-swatch" style="background:linear-gradient(135deg,${it.light},${it.mid},${it.dark})"></span>`
             : `<span class="ny-emoji">${it.icon}</span>`;
-          const priceTxt = owned
-            ? 'Owned ✓'
-            : `<img src="assets/pip-coin.png" alt="" class="dt-coin-img dt-coin-img-xs" /> ${it.price}`;
+          const priceTxt = this.nyGiftClaimed || this.ownedCostumes.has(it.id)
+            ? 'Unlocked ✓'
+            : 'FREE GIFT 🎁';
           return `
             <div class="ny-item-chip">
               ${vis}
               <div class="ny-item-meta">
                 <span>${this._escapeHtml(it.name)}</span>
-                <span class="ny-item-price">${priceTxt}</span>
+                <span class="ny-item-price" style="color:#1f8a60;">${priceTxt}</span>
               </div>
             </div>
           `;
@@ -1552,7 +1551,11 @@
       if (this.nyGiftClaimed) return;
       this.nyGiftClaimed = true;
       this._saveNyGiftClaimed();
-      this.ownedCostumes.add('hat_ny2027_party');
+      if (window.DT_Wardrobe && Array.isArray(window.DT_Wardrobe.WARDROBE_ITEMS)) {
+        window.DT_Wardrobe.WARDROBE_ITEMS.filter((it) => it.event === '2027').forEach((it) => {
+          this.ownedCostumes.add(it.id);
+        });
+      }
       this._saveOwnedCostumes();
       this.addCoins(100, 'ny2027');
       if (this.nyGiftDot) this.nyGiftDot.classList.add('hidden');

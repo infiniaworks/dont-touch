@@ -35,8 +35,8 @@
     { id: 'col_cotton', slot: 'color', name: 'Cotton Candy', icon: '🍭', price: 250, tier: 'Epic', light: '#fff0fb', mid: '#fface8', dark: '#7ac7ff', blush: 'rgba(255, 110, 175, 0.5)' },
     { id: 'col_obsidian', slot: 'color', name: 'Midnight Plum', icon: '🌙', price: 290, tier: 'Epic', light: '#b5a2de', mid: '#5d498a', dark: '#2d204d', blush: 'rgba(255, 130, 185, 0.48)' },
     { id: 'col_galaxy', slot: 'color', name: 'Prism Galaxy', icon: '🌌', price: 350, tier: 'Mythic', light: '#e6fff9', mid: '#9eb3ff', dark: '#ff70c8', blush: 'rgba(255, 215, 100, 0.55)' },
-    { id: 'col_ny2027_champagne', slot: 'color', name: 'Champagne Pop', icon: '🥂', price: 120, tier: '2027', event: '2027', light: '#fff9ee', mid: '#f7d5a8', dark: '#d99862', blush: 'rgba(255, 130, 150, 0.48)' },
-    { id: 'col_ny2027_midnight', slot: 'color', name: 'Midnight Spark', icon: '🎆', price: 150, tier: '2027', event: '2027', light: '#ffe89c', mid: '#4e58a8', dark: '#1e224f', blush: 'rgba(255, 198, 92, 0.55)' },
+    { id: 'col_ny2027_champagne', slot: 'color', name: 'Champagne Pop', icon: '🥂', price: 0, tier: '2027', event: '2027', light: '#fff9ee', mid: '#f7d5a8', dark: '#d99862', blush: 'rgba(255, 130, 150, 0.48)' },
+    { id: 'col_ny2027_midnight', slot: 'color', name: 'Midnight Spark', icon: '🎆', price: 0, tier: '2027', event: '2027', light: '#ffe89c', mid: '#4e58a8', dark: '#1e224f', blush: 'rgba(255, 198, 92, 0.55)' },
 
     // ---- HATS & ACCESSORIES ----
     { id: 'hat_none', slot: 'hat', name: 'Bare Orb', icon: '🫧', price: 0, tier: 'Free' },
@@ -47,8 +47,8 @@
     { id: 'hat_beanie', slot: 'hat', name: 'Winter Beanie', icon: '🧶', price: 140, tier: 'Rare' },
     { id: 'hat_crown', slot: 'hat', name: 'Royal Crown', icon: '👑', price: 240, tier: 'Epic' },
     { id: 'hat_wings', slot: 'hat', name: 'Angel Halo', icon: '😇', price: 400, tier: 'Mythic' },
-    { id: 'hat_ny2027_party', slot: 'hat', name: 'Party Cone', icon: '🥳', price: 90, tier: '2027', event: '2027' },
-    { id: 'hat_ny2027_crown', slot: 'hat', name: '2027 Crown', icon: '✨', price: 180, tier: '2027', event: '2027' },
+    { id: 'hat_ny2027_party', slot: 'hat', name: 'Party Cone', icon: '🥳', price: 0, tier: '2027', event: '2027' },
+    { id: 'hat_ny2027_crown', slot: 'hat', name: '2027 Crown', icon: '✨', price: 0, tier: '2027', event: '2027' },
 
     // ---- CLOTHES & OUTFITS ----
     { id: 'outfit_none', slot: 'outfit', name: 'No Outfit', icon: '✨', price: 0, tier: 'Free' },
@@ -57,8 +57,8 @@
     { id: 'outfit_collar', slot: 'outfit', name: 'Sailor Collar', icon: '⛵', price: 120, tier: 'Rare' },
     { id: 'outfit_cape', slot: 'outfit', name: 'Hero Cape', icon: '🦸', price: 190, tier: 'Epic' },
     { id: 'outfit_royal', slot: 'outfit', name: 'Royal Mantle', icon: '💎', price: 320, tier: 'Mythic' },
-    { id: 'outfit_ny2027_sash', slot: 'outfit', name: 'Golden Sash', icon: '🎀', price: 140, tier: '2027', event: '2027' },
-    { id: 'outfit_ny2027_cape', slot: 'outfit', name: 'Firework Cape', icon: '🎇', price: 220, tier: '2027', event: '2027' },
+    { id: 'outfit_ny2027_sash', slot: 'outfit', name: 'Golden Sash', icon: '🎀', price: 0, tier: '2027', event: '2027' },
+    { id: 'outfit_ny2027_cape', slot: 'outfit', name: 'Firework Cape', icon: '🎇', price: 0, tier: '2027', event: '2027' },
 
     // ---- EYES & EXPRESSIONS ----
     { id: 'eyes_classic', slot: 'eyes', name: 'Classic Cute', icon: '😊', price: 0, tier: 'Free' },
@@ -66,7 +66,7 @@
     { id: 'eyes_shades', slot: 'eyes', name: 'Star Shades', icon: '😎', price: 130, tier: 'Rare' },
     { id: 'eyes_heart', slot: 'eyes', name: 'Heart Gaze', icon: '😍', price: 180, tier: 'Epic' },
     { id: 'eyes_halo', slot: 'eyes', name: 'Galaxy Stars', icon: '🤩', price: 280, tier: 'Mythic' },
-    { id: 'eyes_ny2027_star', slot: 'eyes', name: 'Starlight 2027', icon: '🌟', price: 160, tier: '2027', event: '2027' },
+    { id: 'eyes_ny2027_star', slot: 'eyes', name: 'Starlight 2027', icon: '🌟', price: 0, tier: '2027', event: '2027' },
   ];
 
   const DEFAULT_EQUIPPED = {

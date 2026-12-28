@@ -44,10 +44,13 @@ android {
             ?: "ca-app-pub-9045780182822407/5079060414"
         val releaseRewardedId = project.findProperty("ADMOB_REWARDED_ID") as String?
             ?: "ca-app-pub-9045780182822407/8307858984"
+        // Google OAuth 2.0 Web Client ID ("...apps.googleusercontent.com") for Credential Manager Sign in with Google:
+        val googleWebClientId = project.findProperty("GOOGLE_WEB_CLIENT_ID") as String? ?: ""
 
         buildConfigField("String", "ADMOB_BANNER_ID", "\"$releaseBannerId\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$releaseInterstitialId\"")
         buildConfigField("String", "ADMOB_REWARDED_ID", "\"$releaseRewardedId\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -126,4 +129,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("com.android.billingclient:billing-ktx:8.0.0")
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }

@@ -856,6 +856,7 @@
       this.cloudEmailField = document.getElementById('cloudEmailField');
       this.cloudEmailInput = document.getElementById('cloudEmailInput');
       this.cloudForgotBtn = document.getElementById('cloudForgotBtn');
+      this.cloudGoogleBtn = document.getElementById('cloudGoogleBtn');
       this.cloudResetView = document.getElementById('cloudResetView');
       this.cloudResetStep1 = document.getElementById('cloudResetStep1');
       this.cloudResetStep2 = document.getElementById('cloudResetStep2');
@@ -4274,6 +4275,23 @@
       if (this.cloudForgotBtn) {
         this.cloudForgotBtn.addEventListener('click', () => this._openCloudResetView());
       }
+      if (this.cloudGoogleBtn) {
+        this.cloudGoogleBtn.addEventListener('click', () => this._startGoogleSignIn());
+      }
+      window.__dontTouchOnGoogleSignIn = (payloadJson) => {
+        try {
+          const data = typeof payloadJson === 'string' ? JSON.parse(payloadJson) : payloadJson;
+          this._completeGoogleSignIn(data || {});
+        } catch (err) {
+          this._setCloudStatus(this.cloudStatus, 'Google sign-in returned invalid data.', '');
+          if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
+        }
+      };
+      window.__dontTouchOnGoogleError = (msg) => {
+        if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
+        if (window.DT_Loader && typeof window.DT_Loader.hide === 'function') window.DT_Loader.hide(true);
+        this._setCloudStatus(this.cloudStatus, msg || 'Google sign-in canceled.', '');
+      };
       if (this.cloudBackLoginBtn) {
         this.cloudBackLoginBtn.addEventListener('click', () => {
           if (this.cloudResetView) this.cloudResetView.classList.add('hidden');
@@ -4708,6 +4726,115 @@
       if (this.state === 'start' && !audio.isMuted() && typeof audio.getMusicTrack === 'function' && audio.getMusicTrack() !== 'off') {
         audio.unlock();
         if (!audio.musicPlaying) audio.startMusic(this.currentLevel || 0);
+      }
+    }
+
+    _loadGoogleGsiScript() {
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        return Promise.resolve(true);
+      }
+      return new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.async = true;
+        s.onload = () => resolve(true);
+        s.onerror = () => resolve(false);
+        document.head.appendChild(s);
+      });
+    }
+
+    async _startGoogleSignIn() {
+      if (!this.cloudSave || this.cloudSyncBusy) return;
+      triggerHaptic('tap');
+      audio.playPop();
+
+      // 1. Inside Google Play Android APK: use native Credential Manager Google Sign-In!
+      if (window.AndroidBridge && typeof window.AndroidBridge.signInWithGoogle === 'function') {
+        if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = true;
+        this._setCloudStatus(this.cloudStatus, 'Opening Google Sign-In…', 'loading');
+        window.AndroidBridge.signInWithGoogle();
+        return;
+      }
+
+      // 2. On Web: use official Google Identity Services (accounts.google.com/gsi/client)
+      const clientId = typeof this.cloudSave.getGoogleWebClientId === 'function'
+        ? this.cloudSave.getGoogleWebClientId()
+        : '';
+      if (!clientId) {
+        this._setCloudStatus(
+          this.cloudStatus,
+          'Google Sign-In needs your OAuth Web Client ID in src/cloudsave.js!',
+          ''
+        );
+        return;
+      }
+
+      if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = true;
+      this._setCloudStatus(this.cloudStatus, 'Loading Google Sign-In…', 'loading');
+      const ok = await this._loadGoogleGsiScript();
+      if (!ok || !window.google || !window.google.accounts || !window.google.accounts.id) {
+        if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
+        this._setCloudStatus(this.cloudStatus, 'Could not load Google Sign-In right now.', '');
+        return;
+      }
+      try {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: (resp) => {
+            if (resp && resp.credential) {
+              this._completeGoogleSignIn({ idToken: resp.credential });
+            } else {
+              if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
+              this._setCloudStatus(this.cloudStatus, 'Google sign-in canceled.', '');
+            }
+          },
+        });
+        window.google.accounts.id.prompt((notification) => {
+          if (notification && (notification.isNotDisplayed() || notification.isSkippedMoment())) {
+            if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
+            this._setCloudStatus(this.cloudStatus, 'Popup blocked or dismissed — try again or use manual login.', '');
+          }
+        });
+      } catch (err) {
+        if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
+        this._setCloudStatus(this.cloudStatus, 'Could not start Google Sign-In.', '');
+      }
+    }
+
+    async _completeGoogleSignIn(profile) {
+      if (!this.cloudSave || this.cloudSyncBusy) return;
+      this.cloudSyncBusy = true;
+      if (window.DT_Loader && typeof window.DT_Loader.show === 'function') {
+        window.DT_Loader.show('Signing in with Google');
+      }
+      this._setCloudStatus(this.cloudStatus, 'Linking Google account & restoring progress…', 'loading');
+      try {
+        const res = await this.cloudSave.loginWithGoogleProfile({
+          idToken: profile.idToken || '',
+          email: profile.email || '',
+          name: profile.name || '',
+          localJourney: this._buildJourneySnapshot(),
+        });
+        this.cloudSession = res.session;
+        if (profile.email) {
+          this.savedRecoveryEmail = String(profile.email).trim().toLowerCase();
+          try { localStorage.setItem('dont_touch_recovery_email_v1', this.savedRecoveryEmail); } catch (_) {}
+        }
+        this._applyJourneySnapshot(res.journey);
+        triggerHaptic('bonus');
+        audio.playNewBest();
+        this._setCloudStatus(
+          this.cloudAccountStatus,
+          res.isNew ? 'Signed in with Google & saved!' : 'Welcome back! Google progress restored.',
+          'ok'
+        );
+      } catch (err) {
+        this._setCloudStatus(this.cloudStatus, err && err.message ? err.message : 'Google sign-in failed.', '');
+      } finally {
+        this.cloudSyncBusy = false;
+        if (this.cloudGoogleBtn) this.cloudGoogleBtn.disabled = false;
+        if (window.DT_Loader && typeof window.DT_Loader.hide === 'function') window.DT_Loader.hide();
+        this._syncCloudUI();
       }
     }
 

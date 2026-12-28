@@ -11,6 +11,8 @@
     apiKey: '',
     collection: 'player_saves',
     resetEndpoint: 'https://www.infiniaworks.id/api/donttouch-reset',
+    // Paste your Google OAuth 2.0 Web Client ID ("...apps.googleusercontent.com") here (and in android/gradle.properties):
+    googleWebClientId: '',
   };
 
   const SESSION_KEY = 'dont_touch_cloud_session_v1';
@@ -551,17 +553,125 @@
     return { session, journey: merged };
   }
 
+  function getGoogleWebClientId() {
+    const override = window.DT_CLOUDSAVE_CONFIG || window.DT_LEADERBOARD_CONFIG || {};
+    return String(override.googleWebClientId || DEFAULT_CONFIG.googleWebClientId || '').trim();
+  }
+
+  function decodeJwtPayload(token) {
+    try {
+      const part = String(token || '').split('.')[1];
+      if (!part) return null;
+      const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+      const json = decodeURIComponent(escape(atob(pad)));
+      return JSON.parse(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function findAccountByEmail(emailRaw) {
+    const cleanEmail = String(emailRaw || '').trim().toLowerCase();
+    if (!cleanEmail) return null;
+    const cfg = getConfig();
+    let pageToken = '';
+    for (let page = 0; page < 8; page += 1) {
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/(default)/documents/${encodeURIComponent(cfg.collection)}?pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}${cfg.apiKey ? `&key=${encodeURIComponent(cfg.apiKey)}` : ''}`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const docs = Array.isArray(data && data.documents) ? data.documents : [];
+      for (let i = 0; i < docs.length; i += 1) {
+        const f = docs[i] && docs[i].fields;
+        if (!f) continue;
+        try {
+          const j = JSON.parse(readField(f, 'journeyJson', '{}'));
+          const savedEmail = String((j && j.email) || '').trim().toLowerCase();
+          if (savedEmail && savedEmail === cleanEmail) {
+            return {
+              usernameKey: normalizeUsername(readField(f, 'usernameKey', '')),
+              displayName: String(readField(f, 'displayName', '')),
+              salt: String(readField(f, 'salt', '')),
+              passwordHash: String(readField(f, 'passwordHash', '')),
+              journey: j || {},
+            };
+          }
+        } catch (_) {}
+      }
+      if (!data || !data.nextPageToken) break;
+      pageToken = data.nextPageToken;
+    }
+    return null;
+  }
+
+  async function loginWithGoogleProfile({ idToken, email, name, localJourney }) {
+    if (!isConfigured()) throw new Error('Cloud Save is not configured.');
+    const claims = idToken ? decodeJwtPayload(idToken) : null;
+    const cleanEmail = String(email || (claims && claims.email) || '').trim().toLowerCase();
+    const rawName = String(name || (claims && claims.name) || cleanEmail.split('@')[0] || 'player').trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Google account did not return a valid email.');
+    }
+
+    // 1. If this Google email is already linked to a Cloud Save username (e.g. krisxzzz@gmail.com -> @kris), log straight in!
+    const existing = await findAccountByEmail(cleanEmail);
+    if (existing && existing.usernameKey) {
+      const merged = mergeJourney(localJourney, existing.journey, { preferCloud: true, preserveMaxCoins: true });
+      merged.email = cleanEmail;
+      const session = {
+        usernameKey: existing.usernameKey,
+        displayName: existing.displayName || existing.usernameKey,
+        salt: existing.salt,
+        passwordHash: existing.passwordHash,
+        authProvider: 'google',
+        lastSyncAt: new Date().toISOString(),
+      };
+      await writeAccount(session, merged, false);
+      saveSession(session);
+      return { session, journey: merged, isNew: false };
+    }
+
+    // 2. Otherwise create a clean new Cloud Save profile bound to this Google email!
+    let base = normalizeUsername(rawName.replace(/\s+/g, '_')).slice(0, 14);
+    if (base.length < 3) base = normalizeUsername(cleanEmail.split('@')[0]).slice(0, 14);
+    if (base.length < 3) base = 'pip_player';
+    let candidate = base;
+    for (let i = 0; i < 6; i += 1) {
+      const taken = await fetchAccount(candidate);
+      if (!taken) break;
+      candidate = `${base.slice(0, 13)}_${Math.floor(100 + Math.random() * 899)}`;
+    }
+    const salt = randomSaltHex();
+    const passwordHash = await hashPassword(`google_${randomSaltHex()}_${Date.now()}`, salt);
+    const merged = mergeJourney(localJourney, null, { preferCloud: false, preserveMaxCoins: true });
+    merged.email = cleanEmail;
+    const session = {
+      usernameKey: candidate,
+      displayName: displayUsername(rawName.replace(/\s+/g, '_')).slice(0, 20) || candidate,
+      salt,
+      passwordHash,
+      authProvider: 'google',
+      lastSyncAt: new Date().toISOString(),
+    };
+    await writeAccount(session, merged, false);
+    saveSession(session);
+    return { session, journey: merged, isNew: true };
+  }
+
   function logout() {
     saveSession(null);
   }
 
   window.DT_CloudSave = {
     isConfigured,
+    getGoogleWebClientId,
     normalizeUsername,
     validateCredentials,
     loadSession,
     registerAccount,
     loginAccount,
+    loginWithGoogleProfile,
     syncAccount,
     checkEmailAvailable,
     notifyRecoveryEmailSaved,

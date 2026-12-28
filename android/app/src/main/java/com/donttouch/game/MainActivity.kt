@@ -22,10 +22,19 @@ import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -558,6 +567,78 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
+    // ---- Sign in with Google (Android Credential Manager) ----
+
+    private fun startGoogleSignIn() {
+        val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID
+        if (webClientId.isBlank()) {
+            notifyGoogleError("Google Sign-In needs GOOGLE_WEB_CLIENT_ID set in android/gradle.properties.")
+            return
+        }
+        runOnUiThread {
+            try {
+                val googleOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(webClientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(googleOption)
+                    .build()
+                val cm = CredentialManager.create(this)
+                cm.getCredentialAsync(
+                    this,
+                    request,
+                    null,
+                    ContextCompat.getMainExecutor(this),
+                    object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                        override fun onResult(result: GetCredentialResponse) {
+                            val cred = result.credential
+                            if (cred is CustomCredential &&
+                                cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                            ) {
+                                try {
+                                    val gCred = GoogleIdTokenCredential.createFrom(cred.data)
+                                    val payload = JSONObject().apply {
+                                        put("idToken", gCred.idToken)
+                                        put("email", gCred.id)
+                                        put("name", gCred.displayName ?: gCred.givenName ?: gCred.id.substringBefore("@"))
+                                    }
+                                    val q = JSONObject.quote(payload.toString())
+                                    webView.evaluateJavascript(
+                                        "if (window.__dontTouchOnGoogleSignIn) window.__dontTouchOnGoogleSignIn($q);",
+                                        null
+                                    )
+                                } catch (e: Exception) {
+                                    notifyGoogleError("Could not read Google account.")
+                                }
+                            } else {
+                                notifyGoogleError("Unexpected Google credential response.")
+                            }
+                        }
+
+                        override fun onError(e: GetCredentialException) {
+                            Log.w(TAG_ADS, "Google Sign-In error: ${e.message}")
+                            notifyGoogleError("Google Sign-In canceled or unavailable.")
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                notifyGoogleError("Google Sign-In unavailable on this device.")
+            }
+        }
+    }
+
+    private fun notifyGoogleError(message: String) {
+        val q = JSONObject.quote(message)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (window.__dontTouchOnGoogleError) window.__dontTouchOnGoogleError($q);",
+                null
+            )
+        }
+    }
+
     // ---- Google AdMob ----
 
     private fun computeBannerAdSize(): AdSize {
@@ -827,5 +908,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         @JavascriptInterface
         fun showRewardedAd(): Boolean = activity.showRewarded()
+
+        @JavascriptInterface
+        fun signInWithGoogle() {
+            activity.startGoogleSignIn()
+        }
     }
 }

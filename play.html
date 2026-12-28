@@ -43,7 +43,7 @@
   <meta name="twitter:image:alt" content="Don't Touch Cute — Pip cute pink glowing orb icon" />
 
   <script src="src/loader.js?v=1.0.1"></script>
-  <link rel="stylesheet" href="styles.css?v=2.9.5" />
+  <link rel="stylesheet" href="styles.css?v=3.0.0" />
   <script>
     // Load Google AdSense only on web (never inside offline Android APK or when ad-free)
     (function () {
@@ -216,6 +216,7 @@
                 </span>
                 <span class="notif-event-cta" id="nyNotifCta">GIFT</span>
               </button>
+              <div id="liveEventsMount" class="notif-live-mount"></div>
             </div>
           </div>
           <div class="start-more-wrap" id="startMoreWrap">
@@ -418,6 +419,24 @@
           <button type="button" class="primary-btn ny-open-closet-btn" id="nyOpenClosetBtn">
             <span>TRY IN CLOSET →</span>
           </button>
+        </div>
+      </section>
+
+      <!-- In-App Update Popup (Google Play In-App Update + Remote live-content.json) -->
+      <section class="overlay overlay-pause hidden" id="appUpdateOverlay" aria-label="Update available">
+        <div class="result-card app-update-card">
+          <div class="app-update-icon" aria-hidden="true">🚀</div>
+          <div class="gameover-title app-update-title" id="appUpdateTitle">New Update Available!</div>
+          <div class="app-update-pill" id="appUpdateVerPill">v3.0.0</div>
+          <p class="app-update-notes" id="appUpdateNotes">A fresh version of Don't Touch Cute is ready with new events, costumes, and improvements!</p>
+          <div class="app-update-actions">
+            <button type="button" class="primary-btn app-update-now-btn" id="appUpdateNowBtn">
+              <span id="appUpdateNowLabel">UPDATE NOW</span>
+            </button>
+            <button type="button" class="secondary-btn app-update-later-btn" id="appUpdateLaterBtn">
+              <span>LATER</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -938,11 +957,12 @@
   <script src="src/worlds.js?v=2.7.1"></script>
   <script src="src/powerups.js?v=2.7.1"></script>
   <script src="src/wardrobe.js?v=2.9.6"></script>
+  <script src="src/liveops.js?v=3.0.0"></script>
   <script src="src/patterns.js?v=2.7.1"></script>
   <script src="src/leaderboard.js?v=2.7.1"></script>
   <script src="src/cloudsave.js?v=2.9.8"></script>
   <script src="src/versus.js?v=2.7.7"></script>
-  <script src="src/game.js?v=2.9.9"></script>
+  <script src="src/game.js?v=3.0.0"></script>
   <script src="src/adsterra.js?v=1.0.0"></script>
   <script>
     if (window.DT_I18n) {

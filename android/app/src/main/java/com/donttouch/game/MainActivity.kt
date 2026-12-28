@@ -2,7 +2,9 @@ package com.donttouch.game
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -21,6 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -59,6 +62,14 @@ import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.play.core.appupdate.AppUpdateInfo
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.InstallStateUpdatedListener
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.InstallStatus
+import com.google.android.play.core.install.model.UpdateAvailability
 import org.json.JSONObject
 
 class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
@@ -76,6 +87,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         )
         private const val TAG_BILLING = "DontTouchBilling"
         private const val TAG_ADS = "DontTouchAds"
+        private const val TAG_UPDATE = "DontTouchUpdate"
     }
 
     private lateinit var webView: WebView
@@ -86,6 +98,33 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var isMobileAdsReady = false
     private var isLoadingInterstitial = false
     private var isLoadingRewarded = false
+
+    private var appUpdateManager: AppUpdateManager? = null
+    private var pendingAppUpdateInfo: AppUpdateInfo? = null
+    private val installStateListener = InstallStateUpdatedListener { state ->
+        when (state.installStatus()) {
+            InstallStatus.DOWNLOADED -> {
+                Log.d(TAG_UPDATE, "Flexible Play update downloaded — ready to restart")
+                runOnUiThread {
+                    webView.evaluateJavascript(
+                        "if (window.__dontTouchOnPlayUpdateDownloaded) window.__dontTouchOnPlayUpdateDownloaded();",
+                        null
+                    )
+                }
+            }
+            InstallStatus.FAILED -> {
+                Log.w(TAG_UPDATE, "Play update failed (code=${state.installErrorCode()})")
+            }
+            else -> {}
+        }
+    }
+    private val updateFlowLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK) {
+            Log.d(TAG_UPDATE, "Play update flow dismissed/canceled (result=${result.resultCode})")
+        }
+    }
 
     private var billingClient: BillingClient? = null
     private var coffeeProductDetails: ProductDetails? = null
@@ -157,6 +196,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     if (isAdsRemovedPref()) {
                         notifyAdsRemovedToJs(true)
                     }
+                    checkForPlayUpdate()
                 }
             }
         }
@@ -191,6 +231,9 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         // Initialize Google Play Billing for "Buy a Coffee · Remove Ads"
         setupBillingClient()
+
+        // Initialize Google Play In-App Updates manager
+        setupPlayUpdateManager()
 
         // Initialize Google Mobile Ads (AdMob)
         MobileAds.initialize(this) {
@@ -639,6 +682,112 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
+    // ---- Google Play In-App Updates ----
+
+    private fun setupPlayUpdateManager() {
+        try {
+            appUpdateManager = AppUpdateManagerFactory.create(this).also { mgr ->
+                mgr.registerListener(installStateListener)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG_UPDATE, "AppUpdateManager unavailable: ${e.message}")
+        }
+    }
+
+    private fun checkForPlayUpdate() {
+        val mgr = appUpdateManager ?: return
+        try {
+            mgr.appUpdateInfo.addOnSuccessListener { info ->
+                pendingAppUpdateInfo = info
+                if (info.installStatus() == InstallStatus.DOWNLOADED) {
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "if (window.__dontTouchOnPlayUpdateDownloaded) window.__dontTouchOnPlayUpdateDownloaded();",
+                            null
+                        )
+                    }
+                    return@addOnSuccessListener
+                }
+                if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
+                    val payload = JSONObject().apply {
+                        put("availableVersionCode", info.availableVersionCode())
+                        put("updatePriority", info.updatePriority())
+                        put("isFlexibleAllowed", info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE))
+                        put("isImmediateAllowed", info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE))
+                    }
+                    val q = JSONObject.quote(payload.toString())
+                    runOnUiThread {
+                        webView.evaluateJavascript(
+                            "if (window.__dontTouchOnPlayUpdateAvailable) window.__dontTouchOnPlayUpdateAvailable($q);",
+                            null
+                        )
+                    }
+                }
+            }.addOnFailureListener { e ->
+                Log.d(TAG_UPDATE, "Play update check skipped: ${e.message}")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG_UPDATE, "Play update check error: ${e.message}")
+        }
+    }
+
+    private fun startPlayUpdate(forceImmediate: Boolean): Boolean {
+        val mgr = appUpdateManager ?: return false
+        val info = pendingAppUpdateInfo ?: run {
+            openStorePage("https://play.google.com/store/apps/details?id=${packageName}")
+            return false
+        }
+        if (info.installStatus() == InstallStatus.DOWNLOADED) {
+            completePlayUpdate()
+            return true
+        }
+        val updateType = when {
+            forceImmediate && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE) -> AppUpdateType.IMMEDIATE
+            info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> AppUpdateType.FLEXIBLE
+            info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE) -> AppUpdateType.IMMEDIATE
+            else -> {
+                openStorePage("https://play.google.com/store/apps/details?id=${packageName}")
+                return false
+            }
+        }
+        return try {
+            val opts = AppUpdateOptions.newBuilder(updateType).build()
+            mgr.startUpdateFlowForResult(info, updateFlowLauncher, opts)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG_UPDATE, "startUpdateFlow failed: ${e.message}")
+            openStorePage("https://play.google.com/store/apps/details?id=${packageName}")
+            false
+        }
+    }
+
+    private fun completePlayUpdate() {
+        try {
+            appUpdateManager?.completeUpdate()
+        } catch (e: Exception) {
+            Log.w(TAG_UPDATE, "completeUpdate failed: ${e.message}")
+        }
+    }
+
+    private fun openStorePage(url: String) {
+        runOnUiThread {
+            try {
+                val target = if (url.contains("play.google.com/store/apps/details")) {
+                    Uri.parse("market://details?id=${packageName}")
+                } else {
+                    Uri.parse(url)
+                }
+                startActivity(Intent(Intent.ACTION_VIEW, target))
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (e: Exception) {
+                    Log.w(TAG_UPDATE, "Could not open store URL: ${e.message}")
+                }
+            }
+        }
+    }
+
     // ---- Google AdMob ----
 
     private fun computeBannerAdSize(): AdSize {
@@ -824,6 +973,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         } else {
             connectBilling()
         }
+        // Resume interrupted Play Store updates or detect newly downloaded flexible updates
+        checkForPlayUpdate()
         webView.evaluateJavascript("if (window.__dontTouchResume) window.__dontTouchResume();", null)
     }
 
@@ -835,6 +986,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     override fun onDestroy() {
         bannerAdView?.destroy()
         bannerAdView = null
+        try { appUpdateManager?.unregisterListener(installStateListener) } catch (_: Exception) {}
+        appUpdateManager = null
         billingClient?.endConnection()
         billingClient = null
         webView.removeJavascriptInterface("AndroidBridge")
@@ -912,6 +1065,30 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun signInWithGoogle() {
             activity.startGoogleSignIn()
+        }
+
+        @JavascriptInterface
+        fun getAppVersionCode(): Int = BuildConfig.VERSION_CODE
+
+        @JavascriptInterface
+        fun getAppVersionName(): String = BuildConfig.VERSION_NAME
+
+        @JavascriptInterface
+        fun checkPlayUpdate() {
+            activity.checkForPlayUpdate()
+        }
+
+        @JavascriptInterface
+        fun startPlayUpdate(forceImmediate: Boolean): Boolean = activity.startPlayUpdate(forceImmediate)
+
+        @JavascriptInterface
+        fun completePlayUpdate() {
+            activity.completePlayUpdate()
+        }
+
+        @JavascriptInterface
+        fun openStorePage(url: String) {
+            activity.openStorePage(url)
         }
     }
 }

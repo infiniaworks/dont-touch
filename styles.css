@@ -4721,6 +4721,99 @@ body.ads-removed .web-adst-corner {
   max-width: 100%;
 }
 
+/* ---- In-App Update Popup & Remote Live-Ops Event Cards ---- */
+.notif-live-mount {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notif-live-mount:empty {
+  display: none;
+}
+
+.notif-live-card {
+  background: linear-gradient(135deg, #fff5fa 0%, #eef6ff 100%);
+  border: 1.5px solid #e7d8fa;
+  color: var(--ink);
+}
+
+.notif-live-card strong {
+  color: var(--ink);
+}
+
+.notif-live-card small {
+  color: var(--ink-soft);
+}
+
+.notif-live-card .notif-event-cta {
+  background: linear-gradient(135deg, #ff7aa2, #ff5d8f);
+  color: #fff;
+}
+
+.notif-live-card .notif-event-cta.is-claimed {
+  background: #e6f6ee;
+  color: #1f8a60;
+}
+
+.app-update-card {
+  max-width: 340px;
+  background: linear-gradient(180deg, #fffdf9 0%, #f1f8ff 100%);
+  border: 2.5px solid #d9e8ff;
+  text-align: center;
+  gap: 10px;
+  padding: 24px 20px 20px;
+}
+
+.app-update-icon {
+  font-size: 42px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 12px rgba(102, 130, 210, 0.25));
+}
+
+.app-update-title {
+  font-size: 21px !important;
+  margin: 0 !important;
+}
+
+.app-update-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #e7f0ff, #f6e8ff);
+  border: 1.5px solid #d2dcfa;
+  color: #4f468c;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.app-update-notes {
+  margin: 2px 0 6px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.app-update-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-update-now-btn,
+.app-update-later-btn {
+  width: 100%;
+  margin: 0 !important;
+}
+
+.app-update-later-btn.hidden {
+  display: none !important;
+}
+
 /* Reduced motion friendliness */
 @media (prefers-reduced-motion: reduce) {
   .title-block,

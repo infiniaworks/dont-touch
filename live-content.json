@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-28T13:20:00Z",
+  "version": {
+    "latestVersionCode": 49,
+    "latestVersionName": "2.9.9",
+    "minSupportedVersionCode": 0,
+    "forceUpdate": false,
+    "title": "New Update Available!",
+    "notes": "Update Don't Touch Cute to get the latest events, costumes, and improvements!",
+    "playStoreUrl": "https://play.google.com/store/apps/details?id=id.infiniaworks.donttouch",
+    "apkUrl": "https://donttouch.infiniaworks.id/downloads/dont-touch.apk"
+  },
+  "costumeOverrides": {},
+  "liveEvents": [
+    {
+      "id": "live_welcome_bonus_v1",
+      "notifId": "live_2026_12_welcome",
+      "enabled": false,
+      "icon": "🎁",
+      "title": "Bonus Gift!",
+      "subtitle": "Tap to claim +50 free coins",
+      "cta": "CLAIM",
+      "rewardCoins": 50,
+      "unlockCostumeIds": [],
+      "linkUrl": ""
+    }
+  ]
+}

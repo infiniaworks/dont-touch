@@ -839,6 +839,16 @@
       this.startNotifWrap = document.getElementById('startNotifWrap');
       this.notifBellBtn = document.getElementById('notifBellBtn');
       this.notifMenu = document.getElementById('notifMenu');
+      this.liveEventsMount = document.getElementById('liveEventsMount');
+      this.appUpdateOverlay = document.getElementById('appUpdateOverlay');
+      this.appUpdateTitle = document.getElementById('appUpdateTitle');
+      this.appUpdateVerPill = document.getElementById('appUpdateVerPill');
+      this.appUpdateNotes = document.getElementById('appUpdateNotes');
+      this.appUpdateNowBtn = document.getElementById('appUpdateNowBtn');
+      this.appUpdateNowLabel = document.getElementById('appUpdateNowLabel');
+      this.appUpdateLaterBtn = document.getElementById('appUpdateLaterBtn');
+      this.pendingUpdateInfo = null;
+      this.playUpdateDownloaded = false;
       this.nyEventOverlay = document.getElementById('nyEventOverlay');
       this.closeNyEventBtn = document.getElementById('closeNyEventBtn');
       this.nyClaimGiftBtn = document.getElementById('nyClaimGiftBtn');
@@ -1491,16 +1501,199 @@
     _markNotifSeen() {
       this.notifSeen = true;
       try { localStorage.setItem('dont_touch_seen_notif_v1', this.notifVersionId); } catch (_) {}
+      if (window.DT_LiveOps && typeof window.DT_LiveOps.markAllLiveNotifsSeen === 'function') {
+        window.DT_LiveOps.markAllLiveNotifsSeen();
+      }
       this._syncNotifDots();
     }
 
     _syncNotifDots() {
-      const hasUnread = !this.notifSeen;
+      const hasLiveUnread = Boolean(
+        window.DT_LiveOps &&
+        typeof window.DT_LiveOps.hasUnreadLiveEvents === 'function' &&
+        window.DT_LiveOps.hasUnreadLiveEvents()
+      );
+      const hasUnread = !this.notifSeen || hasLiveUnread;
       if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', !hasUnread);
-      if (this.nyRowDot) this.nyRowDot.classList.toggle('hidden', !hasUnread);
+      if (this.nyRowDot) this.nyRowDot.classList.toggle('hidden', this.notifSeen);
       if (this.nyNotifCta) {
         this.nyNotifCta.textContent = this.nyGiftClaimed ? 'VIEW' : 'GIFT';
         this.nyNotifCta.classList.toggle('is-claimed', this.nyGiftClaimed);
+      }
+      this._renderLiveEventsInMenu();
+    }
+
+    _renderLiveEventsInMenu() {
+      if (!this.liveEventsMount || !window.DT_LiveOps) return;
+      const events = window.DT_LiveOps.getActiveLiveEvents();
+      if (!events.length) {
+        this.liveEventsMount.innerHTML = '';
+        return;
+      }
+      this.liveEventsMount.innerHTML = events.map((ev) => {
+        const claimed = window.DT_LiveOps.isEventClaimed(ev.id);
+        const cta = claimed ? 'DONE ✓' : this._escapeHtml(ev.cta || 'CLAIM');
+        return `
+          <button class="notif-event-card notif-live-card" type="button" role="menuitem" data-live-id="${this._escapeHtml(ev.id)}">
+            <span class="notif-event-icon" aria-hidden="true">${this._escapeHtml(ev.icon || '🎁')}</span>
+            <span class="notif-event-copy">
+              <strong>${this._escapeHtml(ev.title || 'Live Event')}</strong>
+              <small>${this._escapeHtml(ev.subtitle || '')}</small>
+            </span>
+            <span class="notif-event-cta ${claimed ? 'is-claimed' : ''}">${cta}</span>
+          </button>
+        `;
+      }).join('');
+      this.liveEventsMount.querySelectorAll('[data-live-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-live-id');
+          const ev = events.find((item) => item.id === id);
+          if (ev) this._handleLiveEventClick(ev);
+        });
+      });
+    }
+
+    _handleLiveEventClick(ev) {
+      if (!ev || !window.DT_LiveOps) return;
+      if (this.notifMenu) this.notifMenu.classList.add('hidden');
+      if (this.notifBellBtn) {
+        this.notifBellBtn.setAttribute('aria-expanded', 'false');
+        this.notifBellBtn.classList.remove('is-open');
+      }
+      triggerHaptic('bonus');
+      const already = window.DT_LiveOps.isEventClaimed(ev.id);
+      if (!already) {
+        let granted = false;
+        const bonus = Math.max(0, Math.floor(Number(ev.rewardCoins) || 0));
+        if (bonus > 0) {
+          this.addCoins(bonus, `live_${ev.id}`);
+          granted = true;
+        }
+        if (Array.isArray(ev.unlockCostumeIds) && ev.unlockCostumeIds.length) {
+          ev.unlockCostumeIds.forEach((cid) => this.ownedCostumes.add(cid));
+          this._saveOwnedCostumes();
+          granted = true;
+        }
+        if (granted) {
+          window.DT_LiveOps.markEventClaimed(ev.id);
+          audio.playEndingFanfare();
+          this._spawnBurst(this.orb.x, this.orb.y - 36, ['#ffe066', '#ff7aa2', '#7cc4fa', '#ffffff'], 26, 80, 220, 'star');
+        }
+      }
+      this._syncNotifDots();
+      if (ev.linkUrl && /^https?:\/\//.test(ev.linkUrl)) {
+        window.open(ev.linkUrl, '_blank', 'noopener');
+      } else if (ev.openCloset && typeof this.openWardrobe === 'function') {
+        this.openWardrobe();
+      }
+    }
+
+    _showUpdatePopup(info) {
+      if (!info || !this.appUpdateOverlay) return;
+      this.pendingUpdateInfo = info;
+      const downloaded = Boolean(info.downloaded || this.playUpdateDownloaded);
+      if (this.appUpdateTitle) {
+        this.appUpdateTitle.textContent = downloaded ? 'Update Ready to Restart!' : (info.title || 'New Update Available!');
+      }
+      if (this.appUpdateVerPill) {
+        this.appUpdateVerPill.textContent = downloaded
+          ? 'Downloaded ✓'
+          : (info.versionName ? `v${String(info.versionName).replace(/^v/i, '')}` : `Build ${info.availableVersionCode || ''}`);
+      }
+      if (this.appUpdateNotes) {
+        this.appUpdateNotes.textContent = downloaded
+          ? 'The latest update has finished downloading. Tap below to restart and enjoy!'
+          : (info.notes || "A fresh version of Don't Touch Cute is ready on Google Play!");
+      }
+      if (this.appUpdateNowLabel) {
+        this.appUpdateNowLabel.textContent = downloaded ? 'RESTART & UPDATE' : 'UPDATE NOW';
+      }
+      if (this.appUpdateLaterBtn) {
+        this.appUpdateLaterBtn.classList.toggle('hidden', Boolean(info.forceUpdate) && !downloaded);
+      }
+      this.appUpdateOverlay.classList.remove('hidden');
+      audio.playStoryChime();
+    }
+
+    _hideUpdatePopup(snooze) {
+      if (this.appUpdateOverlay) this.appUpdateOverlay.classList.add('hidden');
+      if (snooze && this.pendingUpdateInfo && !this.pendingUpdateInfo.forceUpdate && window.DT_LiveOps) {
+        window.DT_LiveOps.snoozeUpdate(this.pendingUpdateInfo.availableVersionCode || 0);
+      }
+    }
+
+    _initLiveOpsAndUpdates() {
+      if (this.appUpdateNowBtn) {
+        this.appUpdateNowBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          const info = this.pendingUpdateInfo || {};
+          if (this.playUpdateDownloaded || info.downloaded) {
+            if (window.AndroidBridge && typeof window.AndroidBridge.completePlayUpdate === 'function') {
+              window.AndroidBridge.completePlayUpdate();
+            }
+            return;
+          }
+          if (info.source === 'play' && window.AndroidBridge && typeof window.AndroidBridge.startPlayUpdate === 'function') {
+            window.AndroidBridge.startPlayUpdate(Boolean(info.forceUpdate));
+            if (!info.forceUpdate) this._hideUpdatePopup(false);
+            return;
+          }
+          const targetUrl = info.playStoreUrl || 'https://play.google.com/store/apps/details?id=id.infiniaworks.donttouch';
+          if (window.AndroidBridge && typeof window.AndroidBridge.openStorePage === 'function') {
+            window.AndroidBridge.openStorePage(targetUrl);
+          } else {
+            window.open(info.apkUrl || targetUrl, '_blank', 'noopener');
+          }
+          if (!info.forceUpdate) this._hideUpdatePopup(true);
+        });
+      }
+      if (this.appUpdateLaterBtn) {
+        this.appUpdateLaterBtn.addEventListener('click', () => {
+          triggerHaptic('tap');
+          audio.playPop();
+          this._hideUpdatePopup(true);
+        });
+      }
+
+      // Official Google Play In-App Update callbacks from MainActivity.kt
+      window.__dontTouchOnPlayUpdateAvailable = (payloadJson) => {
+        try {
+          const data = typeof payloadJson === 'string' ? JSON.parse(payloadJson) : (payloadJson || {});
+          const code = Number(data.availableVersionCode) || 0;
+          if (!code || this.state === 'playing') return;
+          if (window.DT_LiveOps && window.DT_LiveOps.isUpdateSnoozed(code)) return;
+          const cached = window.DT_LiveOps && window.DT_LiveOps.getCachedData();
+          const verMeta = (cached && cached.version) || {};
+          this._showUpdatePopup({
+            source: 'play',
+            availableVersionCode: code,
+            versionName: verMeta.latestVersionName || `Build ${code}`,
+            title: verMeta.title || 'New Update on Google Play!',
+            notes: verMeta.notes || "A newer version of Don't Touch Cute is live on Google Play. Update now for the latest events & fixes!",
+            forceUpdate: Boolean(verMeta.forceUpdate && code >= (Number(verMeta.latestVersionCode) || 0)),
+          });
+        } catch (_) {}
+      };
+      window.__dontTouchOnPlayUpdateDownloaded = () => {
+        this.playUpdateDownloaded = true;
+        this._showUpdatePopup({
+          source: 'play',
+          downloaded: true,
+          forceUpdate: false,
+        });
+      };
+
+      // Fetch remote live-content.json (instant events, promos, costume overrides & fallback update check)
+      if (window.DT_LiveOps) {
+        window.DT_LiveOps.fetchLiveContent().then((data) => {
+          this._syncNotifDots();
+          if (typeof this.renderWardrobe === 'function') this.renderWardrobe();
+          if (this.state === 'start' && !this.pendingUpdateInfo) {
+            const remoteUpd = window.DT_LiveOps.checkRemoteVersion(data);
+            if (remoteUpd) this._showUpdatePopup(remoteUpd);
+          }
+        });
       }
     }
 
@@ -7053,6 +7246,7 @@
       });
 
       this._bindCloudSaveEvents();
+      this._initLiveOpsAndUpdates();
       this._bindVersusEvents();
       this._syncCloudUI();
       if (this.cloudSession) {

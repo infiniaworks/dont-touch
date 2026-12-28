@@ -33,8 +33,8 @@ android {
         applicationId = "id.infiniaworks.donttouch"
         minSdk = 24
         targetSdk = 36
-        versionCode = 47
-        versionName = "2.9.6"
+        versionCode = 48
+        versionName = "2.9.8"
 
         // AdMob App ID is in AndroidManifest.xml (ca-app-pub-9045780182822407~5204943683).
         // Live AdMob Ad Unit IDs (release builds only; debug builds keep Google test IDs!):
@@ -46,7 +46,7 @@ android {
             ?: "ca-app-pub-9045780182822407/8307858984"
         // Google OAuth 2.0 Web Client ID ("...apps.googleusercontent.com") for Credential Manager Sign in with Google:
         val googleWebClientId = project.findProperty("GOOGLE_WEB_CLIENT_ID") as String?
-            ?: "552531273232-2i38dbjpv6k84odjod9k7d6g35h4odcd.apps.googleusercontent.com"
+            ?: "552531273232-02a52frh1bkqbcpnk34rsp6hprspbknl.apps.googleusercontent.com"
 
         buildConfigField("String", "ADMOB_BANNER_ID", "\"$releaseBannerId\"")
         buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$releaseInterstitialId\"")

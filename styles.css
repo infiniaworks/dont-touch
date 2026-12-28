@@ -4430,14 +4430,35 @@ body.ads-removed .web-adst-corner {
 
 .notif-dot {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 9px;
-  height: 9px;
+  top: 4px;
+  right: 4px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: linear-gradient(180deg, #ff5d8f 0%, #f59e0b 100%);
-  border: 1.5px solid #ffffff;
-  box-shadow: 0 0 0 2px rgba(255, 190, 80, 0.35);
+  background: #ff2e5f;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 46, 95, 0.25);
+  animation: notifRedPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes notifRedPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+
+.notif-row-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff2e5f;
+  border: 2px solid #ffffff;
+}
+
+.notif-row-dot.hidden {
+  display: none !important;
 }
 
 .notif-dot.hidden {
@@ -4447,8 +4468,8 @@ body.ads-removed .web-adst-corner {
 .start-notif-menu {
   position: absolute;
   top: calc(100% + 8px);
-  right: -28px;
-  width: 248px;
+  right: -36px;
+  width: 296px;
   max-width: calc(100vw - 24px);
   padding: 9px;
   border-radius: 20px;
@@ -4479,6 +4500,7 @@ body.ads-removed .web-adst-corner {
 }
 
 .notif-event-card {
+  position: relative;
   appearance: none;
   width: 100%;
   border: 2px solid #ffe18a;

@@ -834,6 +834,7 @@
       this.cloudStatCoins = document.getElementById('cloudStatCoins');
       this.nyEventBtnStart = document.getElementById('nyEventBtnStart');
       this.nyGiftDot = document.getElementById('nyGiftDot');
+      this.nyRowDot = document.getElementById('nyRowDot');
       this.nyNotifCta = document.getElementById('nyNotifCta');
       this.startNotifWrap = document.getElementById('startNotifWrap');
       this.notifBellBtn = document.getElementById('notifBellBtn');
@@ -844,6 +845,9 @@
       this.nyOpenClosetBtn = document.getElementById('nyOpenClosetBtn');
       this.nyEventItemsGrid = document.getElementById('nyEventItemsGrid');
       this.nyGiftClaimed = this._loadNyGiftClaimed();
+      this.notifVersionId = 'v2.9.5_ny2027';
+      this.notifSeen = this._loadNotifSeen();
+      this.notifOpenedOnce = false;
       this.cloudStatLooks = document.getElementById('cloudStatLooks');
       this.cloudAccountStatus = document.getElementById('cloudAccountStatus');
       this.cloudSyncNowBtn = document.getElementById('cloudSyncNowBtn');
@@ -1480,6 +1484,26 @@
       return Boolean(this.cloudSession && email === 'krisxzzz@gmail.com');
     }
 
+    _loadNotifSeen() {
+      try { return localStorage.getItem('dont_touch_seen_notif_v1') === this.notifVersionId; } catch (_) { return false; }
+    }
+
+    _markNotifSeen() {
+      this.notifSeen = true;
+      try { localStorage.setItem('dont_touch_seen_notif_v1', this.notifVersionId); } catch (_) {}
+      this._syncNotifDots();
+    }
+
+    _syncNotifDots() {
+      const hasUnread = !this.notifSeen;
+      if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', !hasUnread);
+      if (this.nyRowDot) this.nyRowDot.classList.toggle('hidden', !hasUnread);
+      if (this.nyNotifCta) {
+        this.nyNotifCta.textContent = this.nyGiftClaimed ? 'VIEW' : 'GIFT';
+        this.nyNotifCta.classList.toggle('is-claimed', this.nyGiftClaimed);
+      }
+    }
+
     _loadNyGiftClaimed() {
       try { return localStorage.getItem('dont_touch_ny2027_gift_v1') === '1'; } catch (_) { return false; }
     }
@@ -1494,11 +1518,7 @@
         this.nyClaimGiftBtn.disabled = this.nyGiftClaimed;
         this.nyClaimGiftBtn.textContent = this.nyGiftClaimed ? 'CLAIMED ✓' : 'CLAIM';
       }
-      if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', this.nyGiftClaimed);
-      if (this.nyNotifCta) {
-        this.nyNotifCta.textContent = this.nyGiftClaimed ? 'VIEW' : 'GIFT';
-        this.nyNotifCta.classList.toggle('is-claimed', this.nyGiftClaimed);
-      }
+      this._syncNotifDots();
       if (this.nyEventItemsGrid && window.DT_Wardrobe) {
         const items = window.DT_Wardrobe.WARDROBE_ITEMS.filter((it) => it.event === '2027');
         this.nyEventItemsGrid.innerHTML = items.map((it) => {
@@ -6505,16 +6525,16 @@
           this.openCoinShop();
         });
       }
-      if (this.nyGiftDot) this.nyGiftDot.classList.toggle('hidden', this.nyGiftClaimed);
-      if (this.nyNotifCta) {
-        this.nyNotifCta.textContent = this.nyGiftClaimed ? 'VIEW' : 'GIFT';
-        this.nyNotifCta.classList.toggle('is-claimed', this.nyGiftClaimed);
-      }
+      this._syncNotifDots();
       if (this.notifBellBtn && this.notifMenu) {
         const setNotifOpen = (open) => {
           this.notifMenu.classList.toggle('hidden', !open);
           this.notifBellBtn.setAttribute('aria-expanded', String(open));
           this.notifBellBtn.classList.toggle('is-open', open);
+          if (open) {
+            this.notifOpenedOnce = true;
+            this._markNotifSeen();
+          }
         };
         this.notifBellBtn.addEventListener('click', (e) => {
           e.stopPropagation();

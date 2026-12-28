@@ -4168,6 +4168,15 @@ body.ads-removed .web-adst-corner {
   filter: grayscale(0.7);
 }
 
+.title-cute {
+  display: inline-block;
+  color: #f06084;
+  font-size: 0.62em;
+  vertical-align: middle;
+  margin-left: 2px;
+  text-shadow: 0 3px 0 #ffffff;
+}
+
 /* ---- New Year 2027 Event Pill, Modal & Closet Badges ---- */
 .ny-event-pill {
   appearance: none;

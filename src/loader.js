@@ -135,7 +135,7 @@
         '<span class="dt-loader-spark s2">✦</span>' +
         '<span class="dt-loader-spark s3">✦</span>' +
         '<span class="dt-loader-shadow"></span>' +
-        '<div class="dt-loader-mascot"><img src="' + ICON_SRC + '" alt="Don\'t Touch" /></div>' +
+        '<div class="dt-loader-mascot"><img src="' + ICON_SRC + '" alt="Don\'t Touch Cute" /></div>' +
         '</div>' +
         '<div class="dt-loader-text">' +
         '<span class="dt-loader-msg">Loading</span>' +
@@ -265,7 +265,7 @@
         if (nextUrl.origin !== window.location.origin) return;
         if (nextUrl.pathname === window.location.pathname && nextUrl.search === window.location.search) return;
         var label = nextUrl.pathname.indexOf('play') !== -1
-          ? 'Launching Don\'t Touch'
+          ? 'Launching Don\'t Touch Cute'
           : nextUrl.pathname.indexOf('privacy') !== -1
             ? 'Opening Privacy Policy'
             : 'Heading Home';
@@ -280,7 +280,7 @@
     bindNavTransitions();
 
     // Subtle splash on initial page load (fades cleanly once DOM/load settles)
-    show('Loading Don\'t Touch', { timeoutMs: 1400 });
+    show('Loading Don\'t Touch Cute', { timeoutMs: 1400 });
     var dismissInitial = function () { hide(true); };
     if (document.readyState === 'complete') {
       setTimeout(dismissInitial, 220);

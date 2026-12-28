@@ -11,8 +11,8 @@
     apiKey: '',
     collection: 'player_saves',
     resetEndpoint: 'https://www.infiniaworks.id/api/donttouch-reset',
-    // Paste your Google OAuth 2.0 Web Client ID ("...apps.googleusercontent.com") here (and in android/gradle.properties):
-    googleWebClientId: '',
+    // Google OAuth 2.0 Web Client ID (public identifier for Web GIS & Android Credential Manager)
+    googleWebClientId: '552531273232-2i38dbjpv6k84odjod9k7d6g35h4odcd.apps.googleusercontent.com',
   };
 
   const SESSION_KEY = 'dont_touch_cloud_session_v1';

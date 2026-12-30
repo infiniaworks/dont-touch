@@ -37,6 +37,9 @@
     { id: 'col_galaxy', slot: 'color', name: 'Prism Galaxy', icon: '🌌', price: 350, tier: 'Mythic', light: '#e6fff9', mid: '#9eb3ff', dark: '#ff70c8', blush: 'rgba(255, 215, 100, 0.55)' },
     { id: 'col_ny2027_champagne', slot: 'color', name: 'Champagne Pop', icon: '🥂', price: 0, tier: '2027', event: '2027', light: '#fff9ee', mid: '#f7d5a8', dark: '#d99862', blush: 'rgba(255, 130, 150, 0.48)' },
     { id: 'col_ny2027_midnight', slot: 'color', name: 'Midnight Spark', icon: '🎆', price: 0, tier: '2027', event: '2027', light: '#ffe89c', mid: '#4e58a8', dark: '#1e224f', blush: 'rgba(255, 198, 92, 0.55)' },
+    { id: 'col_aurora', slot: 'color', name: 'Aurora Opal', icon: '🫧', price: 220, tier: 'Epic', light: '#e8fffb', mid: '#8ce3ff', dark: '#9e88ff', blush: 'rgba(255, 130, 195, 0.48)' },
+    { id: 'col_sunset_sorbet', slot: 'color', name: 'Sunset Sorbet', icon: '🌅', price: 240, tier: 'Epic', light: '#fff6d8', mid: '#ff9eb0', dark: '#ff6e7f', blush: 'rgba(255, 224, 118, 0.52)' },
+    { id: 'col_starlight_pearl', slot: 'color', name: 'Starlight Pearl', icon: '💎', price: 420, tier: 'Mythic', light: '#ffffff', mid: '#d8e3ff', dark: '#f2b8e8', blush: 'rgba(255, 115, 175, 0.46)' },
 
     // ---- HATS & ACCESSORIES ----
     { id: 'hat_none', slot: 'hat', name: 'Bare Orb', icon: '🫧', price: 0, tier: 'Free' },
@@ -49,6 +52,9 @@
     { id: 'hat_wings', slot: 'hat', name: 'Angel Halo', icon: '😇', price: 400, tier: 'Mythic' },
     { id: 'hat_ny2027_party', slot: 'hat', name: 'Party Cone', icon: '🥳', price: 0, tier: '2027', event: '2027' },
     { id: 'hat_ny2027_crown', slot: 'hat', name: '2027 Crown', icon: '✨', price: 0, tier: '2027', event: '2027' },
+    { id: 'hat_bunny_ears', slot: 'hat', name: 'Cloud Bunny', icon: '🐰', price: 160, tier: 'Rare' },
+    { id: 'hat_cat_ears', slot: 'hat', name: 'Pastel Kitty', icon: '🐱', price: 180, tier: 'Rare' },
+    { id: 'hat_moon_tiara', slot: 'hat', name: 'Celestial Tiara', icon: '🌙', price: 380, tier: 'Mythic' },
 
     // ---- CLOTHES & OUTFITS ----
     { id: 'outfit_none', slot: 'outfit', name: 'No Outfit', icon: '✨', price: 0, tier: 'Free' },
@@ -59,6 +65,9 @@
     { id: 'outfit_royal', slot: 'outfit', name: 'Royal Mantle', icon: '💎', price: 320, tier: 'Mythic' },
     { id: 'outfit_ny2027_sash', slot: 'outfit', name: 'Golden Sash', icon: '🎀', price: 0, tier: '2027', event: '2027' },
     { id: 'outfit_ny2027_cape', slot: 'outfit', name: 'Firework Cape', icon: '🎇', price: 0, tier: '2027', event: '2027' },
+    { id: 'outfit_pearl_kimono', slot: 'outfit', name: 'Sakura Wrap', icon: '🌸', price: 240, tier: 'Epic' },
+    { id: 'outfit_fairy_wings', slot: 'outfit', name: 'Fairy Wings', icon: '🧚', price: 260, tier: 'Epic' },
+    { id: 'outfit_angel_wings', slot: 'outfit', name: 'Angel Wings', icon: '🕊️', price: 360, tier: 'Mythic' },
 
     // ---- EYES & EXPRESSIONS ----
     { id: 'eyes_classic', slot: 'eyes', name: 'Classic Cute', icon: '😊', price: 0, tier: 'Free' },
@@ -67,6 +76,9 @@
     { id: 'eyes_heart', slot: 'eyes', name: 'Heart Gaze', icon: '😍', price: 180, tier: 'Epic' },
     { id: 'eyes_halo', slot: 'eyes', name: 'Galaxy Stars', icon: '🤩', price: 280, tier: 'Mythic' },
     { id: 'eyes_ny2027_star', slot: 'eyes', name: 'Starlight 2027', icon: '🌟', price: 0, tier: '2027', event: '2027' },
+    { id: 'eyes_gem_diamond', slot: 'eyes', name: 'Crystal Gems', icon: '💎', price: 200, tier: 'Rare' },
+    { id: 'eyes_crescent_moon', slot: 'eyes', name: 'Dreamy Moons', icon: '🌙', price: 240, tier: 'Epic' },
+    { id: 'eyes_rainbow_prism', slot: 'eyes', name: 'Prism Sparkle', icon: '🌈', price: 340, tier: 'Mythic' },
   ];
 
   const DEFAULT_EQUIPPED = {

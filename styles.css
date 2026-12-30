@@ -3548,6 +3548,7 @@ body.ads-removed .web-only-qr {
 }
 
 .wardrobe-item {
+  position: relative;
   appearance: none;
   border: 2.5px solid #ffffff;
   background: rgba(255, 255, 255, 0.92);

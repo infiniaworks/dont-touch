@@ -263,9 +263,9 @@
           ctx.lineWidth = 2.15;
           ctx.stroke();
           const hg = ctx.createLinearGradient(sx - 4, ey - 5, sx + 4, ey + 5);
-          hg.addColorStop(0.0, '#fffee0');
-          hg.addColorStop(0.5, '#ffe44d');
-          hg.addColorStop(1.0, '#ffba26');
+          hg.addColorStop(0.0, '#ffeaff');
+          hg.addColorStop(0.48, '#c47cff');
+          hg.addColorStop(1.0, '#7a3eff');
           ctx.fillStyle = hg;
           ctx.fill();
           ctx.strokeStyle = rimCol;

@@ -129,6 +129,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var billingClient: BillingClient? = null
     private var coffeeProductDetails: ProductDetails? = null
     private val coinProductDetails = mutableMapOf<String, ProductDetails>()
+    private val unfetchedProductReasons = mutableMapOf<String, String>()
+    private var lastBillingQueryError: String = ""
     private var isBillingReady = false
 
     private val prefs by lazy {
@@ -266,7 +268,27 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
-    // ---- Google Play Billing v7 ----
+    // ---- Google Play Billing v8 ----
+
+    private fun extractOneTimeOffer(details: ProductDetails): ProductDetails.OneTimePurchaseOfferDetails? {
+        return details.oneTimePurchaseOfferDetails
+            ?: details.oneTimePurchaseOfferDetailsList?.firstOrNull()
+    }
+
+    private fun describeUnfetchedCode(code: Int): String = when (code) {
+        3 -> "PRODUCT_NOT_FOUND — check Product ID & Active status in Play Console"
+        4 -> "NO_ELIGIBLE_OFFER — activate the Purchase Option & set country pricing"
+        else -> "status=$code"
+    }
+
+    private fun buildProductUnavailableMessage(sku: String, label: String): String {
+        val reason = unfetchedProductReasons[sku]
+        return when {
+            !reason.isNullOrBlank() -> "$label '$sku' unavailable ($reason)."
+            lastBillingQueryError.isNotBlank() -> "$label '$sku' unavailable ($lastBillingQueryError)."
+            else -> "$label '$sku' isn't ready in Google Play yet. Make sure it's Active in Play Console and installed from Google Play."
+        }
+    }
 
     private fun setupBillingClient() {
         val pendingParams = PendingPurchasesParams.newBuilder()
@@ -308,9 +330,15 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         })
     }
 
-    private fun queryCoffeeProduct() {
-        val client = billingClient ?: return
-        if (!client.isReady) return
+    private fun queryCoffeeProduct(onComplete: (() -> Unit)? = null) {
+        val client = billingClient ?: run {
+            onComplete?.invoke()
+            return
+        }
+        if (!client.isReady) {
+            onComplete?.invoke()
+            return
+        }
 
         val allIds = listOf(SKU_REMOVE_ADS) + COIN_SKUS.keys
         val products = allIds.map { sku ->
@@ -325,26 +353,50 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             .build()
 
         client.queryProductDetailsAsync(params) { result, productDetailsResult ->
-            val detailsList = productDetailsResult.productDetailsList
-            if (result.responseCode == BillingClient.BillingResponseCode.OK && detailsList.isNotEmpty()) {
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                lastBillingQueryError = ""
+                unfetchedProductReasons.clear()
+                for (uf in productDetailsResult.unfetchedProductList) {
+                    val reason = describeUnfetchedCode(uf.statusCode)
+                    unfetchedProductReasons[uf.productId] = reason
+                    Log.w(TAG_BILLING, "Unfetched product ${uf.productId}: $reason")
+                }
+                val detailsList = productDetailsResult.productDetailsList
                 for (d in detailsList) {
+                    val offer = extractOneTimeOffer(d)
                     if (d.productId == SKU_REMOVE_ADS) {
                         coffeeProductDetails = d
-                        Log.d(TAG_BILLING, "Loaded product: ${d.name} (${getFormattedCoffeePrice()})")
+                        Log.d(TAG_BILLING, "Loaded product: ${d.name} (${offer?.formattedPrice ?: "no price"})")
                         notifyCoffeePriceToJs()
                     } else if (COIN_SKUS.containsKey(d.productId)) {
                         coinProductDetails[d.productId] = d
-                        notifyCoinPriceToJs(d.productId, d.oneTimePurchaseOfferDetails?.formattedPrice ?: "")
+                        notifyCoinPriceToJs(d.productId, offer?.formattedPrice ?: "")
                     }
                 }
+                if (detailsList.isEmpty()) {
+                    Log.w(TAG_BILLING, "Product query returned 0 products (unfetched=${productDetailsResult.unfetchedProductList.size})")
+                }
             } else {
-                Log.w(TAG_BILLING, "Product query empty/failed: ${result.responseCode} ${result.debugMessage}")
+                lastBillingQueryError = "code=${result.responseCode} ${result.debugMessage}".trim()
+                Log.w(TAG_BILLING, "Product query failed: $lastBillingQueryError")
             }
+            onComplete?.invoke()
         }
     }
 
     private fun getFormattedCoinPrice(sku: String): String {
-        return coinProductDetails[sku]?.oneTimePurchaseOfferDetails?.formattedPrice ?: ""
+        val d = coinProductDetails[sku] ?: return ""
+        return extractOneTimeOffer(d)?.formattedPrice ?: ""
+    }
+
+    private fun buildProductDetailsParams(details: ProductDetails): BillingFlowParams.ProductDetailsParams {
+        val builder = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(details)
+        val offerToken = extractOneTimeOffer(details)?.offerToken
+        if (!offerToken.isNullOrEmpty()) {
+            builder.setOfferToken(offerToken)
+        }
+        return builder.build()
     }
 
     private fun launchCoinPurchase(sku: String): Boolean {
@@ -356,27 +408,23 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
         val details = coinProductDetails[sku]
         if (details == null) {
-            queryCoffeeProduct()
-            notifyPurchaseError("Coin pack '$sku' isn't ready yet in Google Play Console.")
+            queryCoffeeProduct {
+                val retry = coinProductDetails[sku]
+                if (retry != null) {
+                    startBillingFlow(client, retry, false)
+                } else {
+                    notifyPurchaseError(buildProductUnavailableMessage(sku, "Coin pack"))
+                }
+            }
             return true
         }
-        runOnUiThread {
-            val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
-                .setProductDetails(details)
-                .build()
-            val flowParams = BillingFlowParams.newBuilder()
-                .setProductDetailsParamsList(listOf(productParams))
-                .build()
-            val launchResult = client.launchBillingFlow(this, flowParams)
-            if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
-                notifyPurchaseError("Could not start Google Play payment (${launchResult.responseCode}).")
-            }
-        }
+        startBillingFlow(client, details, false)
         return true
     }
 
     private fun getFormattedCoffeePrice(): String {
-        return coffeeProductDetails?.oneTimePurchaseOfferDetails?.formattedPrice ?: ""
+        val d = coffeeProductDetails ?: return ""
+        return extractOneTimeOffer(d)?.formattedPrice ?: ""
     }
 
     private fun launchCoffeePurchase(): Boolean {
@@ -389,28 +437,35 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         val details = coffeeProductDetails
         if (details == null) {
-            queryCoffeeProduct()
-            notifyPurchaseError("Store product 'remove_ads_coffee' isn't ready yet. Check Play Console or try again.")
+            queryCoffeeProduct {
+                val retry = coffeeProductDetails
+                if (retry != null) {
+                    startBillingFlow(client, retry, true)
+                } else {
+                    notifyPurchaseError(buildProductUnavailableMessage(SKU_REMOVE_ADS, "Store product"))
+                }
+            }
             return true
         }
 
+        startBillingFlow(client, details, true)
+        return true
+    }
+
+    private fun startBillingFlow(client: BillingClient, details: ProductDetails, checkAlreadyOwned: Boolean) {
         runOnUiThread {
-            val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
-                .setProductDetails(details)
-                .build()
             val flowParams = BillingFlowParams.newBuilder()
-                .setProductDetailsParamsList(listOf(productParams))
+                .setProductDetailsParamsList(listOf(buildProductDetailsParams(details)))
                 .build()
             val launchResult = client.launchBillingFlow(this, flowParams)
             if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
-                if (launchResult.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+                if (checkAlreadyOwned && launchResult.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
                     queryExistingPurchases(notifyResult = true)
                 } else {
                     notifyPurchaseError("Could not start Google Play payment (${launchResult.responseCode}).")
                 }
             }
         }
-        return true
     }
 
     private fun queryExistingPurchases(notifyResult: Boolean) {

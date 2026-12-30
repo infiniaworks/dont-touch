@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fff3eb" />
+  <title>Delete Account &amp; Data — Don't Touch Cute</title>
+  <meta name="description" content="Request deletion of your Don't Touch Cute account and associated cloud data (operated by InfiniaWorks). Learn what data is deleted, kept, and our retention timeline." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://donttouch.infiniaworks.id/delete-account.html" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Don't Touch Cute" />
+  <meta property="og:url" content="https://donttouch.infiniaworks.id/delete-account.html" />
+  <meta property="og:title" content="Delete Account &amp; Data — Don't Touch Cute" />
+  <meta property="og:description" content="How to request permanent deletion of your Don't Touch Cute Cloud Save / Google Sign-In account and associated game data." />
+  <meta property="og:image" content="https://donttouch.infiniaworks.id/icons/share-icon-512.jpg" />
+  <meta property="og:image:width" content="512" />
+  <meta property="og:image:height" content="512" />
+  <script src="src/loader.js?v=1.0.1"></script>
+  <!-- Firebase Analytics -->
+  <script type="module" src="src/analytics.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: ui-rounded, 'Segoe UI', system-ui, sans-serif;
+      max-width: 760px;
+      margin: 36px auto;
+      padding: 0 20px 64px;
+      line-height: 1.65;
+      color: #493b5c;
+      background: linear-gradient(180deg, #fff6f1 0%, #f6f1ff 100%);
+      min-height: 100vh;
+    }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 14px;
+      color: #6b5a82;
+      background: #ffffff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(105, 81, 138, 0.08);
+      margin-bottom: 18px;
+    }
+    .back-link:hover { color: #f06084; }
+    .card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 28px 28px 32px;
+      border: 2px solid #f4eafb;
+      box-shadow: 0 14px 36px rgba(105, 81, 138, 0.09);
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .brand-row img {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      box-shadow: 0 6px 14px rgba(240, 96, 132, 0.22);
+    }
+    h1 { color: #f06084; margin: 0; font-size: 26px; line-height: 1.2; }
+    h2 { margin-top: 28px; margin-bottom: 10px; color: #493b5c; font-size: 18px; }
+    .meta { color: #817194; font-size: 13.5px; margin-top: 4px; }
+    .steps {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .steps li {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      background: #fbf8ff;
+      border: 1.5px solid #efe6fa;
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .step-num {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #ff7aa2, #f06084);
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+    .req-form {
+      background: linear-gradient(180deg, #fffaf6 0%, #f7f3ff 100%);
+      border: 2px solid #efe3f8;
+      border-radius: 18px;
+      padding: 20px;
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      color: #493b5c;
+      margin-bottom: 5px;
+    }
+    .field input,
+    .field textarea {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #dfd3ef;
+      font-family: inherit;
+      font-size: 14.5px;
+      color: #493b5c;
+      background: #ffffff;
+      outline: none;
+    }
+    .field input:focus,
+    .field textarea:focus {
+      border-color: #f06084;
+      box-shadow: 0 0 0 3px rgba(240, 96, 132, 0.14);
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 13.5px;
+      color: #5b4c70;
+    }
+    .checkbox-row input {
+      margin-top: 4px;
+      accent-color: #f06084;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn-danger {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 14.5px;
+      color: #ffffff;
+      background: linear-gradient(180deg, #ff6b8f 0%, #e0466c 100%);
+      box-shadow: 0 4px 0 #b82f53, 0 8px 18px rgba(224, 70, 108, 0.25);
+    }
+    .btn-danger:active { transform: translateY(2px); }
+    .btn-copy {
+      appearance: none;
+      border: 1.5px solid #dcd0ed;
+      background: #ffffff;
+      color: #5c4b73;
+      cursor: pointer;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+    .status-msg {
+      display: none;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      background: #ebfbf3;
+      color: #197a54;
+      border: 1.5px solid #bcebd3;
+    }
+    .status-msg.is-error {
+      background: #fff0f4;
+      color: #b82f53;
+      border-color: #f6c4d2;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid #efe7f7;
+      vertical-align: top;
+    }
+    th {
+      background: #faf6ff;
+      color: #493b5c;
+      font-weight: 800;
+    }
+    .badge-del {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: #ffe8ee;
+      color: #c73258;
+    }
+    .badge-keep {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: #eef3ff;
+      color: #3f58a8;
+    }
+    .warn-box {
+      background: #fff8eb;
+      border: 1.5px solid #ffe0a3;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: #705218;
+      margin-top: 14px;
+    }
+    a { color: #f06084; }
+    .footer-links {
+      text-align: center;
+      font-size: 13px;
+      color: #817194;
+      margin-top: 22px;
+    }
+    .footer-links a { color: #6b5a82; text-decoration: none; font-weight: 700; }
+    @media (max-width: 520px) {
+      .card { padding: 22px 18px; }
+      th, td { padding: 9px 8px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="back-link" href="index.html">← Back to Don't Touch Cute</a>
+
+  <div class="card">
+    <div class="brand-row">
+      <img src="icons/icon-192.png" alt="Don't Touch Cute app icon" />
+      <div>
+        <h1>Delete Account &amp; Data</h1>
+        <div class="meta">App: <strong>Don't Touch Cute</strong> (<code>id.infiniaworks.donttouch</code>) &nbsp;|&nbsp; Developer: <strong>InfiniaWorks</strong></div>
+      </div>
+    </div>
+
+    <p>If you created a Cloud Save account (with a username &amp; password or <strong>Continue with Google</strong>) in <strong>Don't Touch Cute</strong>, you can request permanent deletion of your account and associated cloud data at any time using this page — no app reinstall required.</p>
+
+    <h2>How to Request Account Deletion</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-num">1</span>
+        <div><strong>Fill out the deletion request form below</strong> with your Cloud Save <strong>username</strong> and the <strong>email address</strong> linked to your account (or your Google Sign-In email).</div>
+      </li>
+      <li>
+        <span class="step-num">2</span>
+        <div><strong>Send the pre-filled email</strong> to <a href="mailto:contact@infiniaworks.id"><strong>contact@infiniaworks.id</strong></a> with the subject <code>Delete Account Request — Don't Touch Cute</code>. Sending from your linked email helps us verify ownership and protect your account from unauthorized deletion.</div>
+      </li>
+      <li>
+        <span class="step-num">3</span>
+        <div><strong>Confirmation &amp; removal:</strong> We verify your request and permanently delete your Cloud Save record within <strong>7 days</strong> (usually much faster), then reply to confirm completion.</div>
+      </li>
+      <li>
+        <span class="step-num">4</span>
+        <div><strong>Optional — clear local device data immediately:</strong> Inside the game, tap your Cloud Sync badge at the bottom → <strong>Log Out</strong>, then uninstall the app or clear app storage in Android Settings (<em>Apps → Don't Touch Cute → Storage → Clear data</em>).</div>
+      </li>
+    </ol>
+
+    <h2>Account Deletion Request Form</h2>
+    <form class="req-form" id="deleteForm" novalidate>
+      <div class="field">
+        <label for="delUsername">Cloud Save Username *</label>
+        <input id="delUsername" type="text" placeholder="e.g. pip_hero" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="delEmail">Linked Email / Google Account Email *</label>
+        <input id="delEmail" type="email" placeholder="e.g. you@gmail.com" required autocomplete="email" />
+      </div>
+      <div class="field">
+        <label for="delScope">What would you like deleted?</label>
+        <textarea id="delScope" rows="2" placeholder="Optional — e.g. Delete my Cloud Save account and also remove my public leaderboard entries."></textarea>
+      </div>
+      <label class="checkbox-row">
+        <input id="delConfirm" type="checkbox" required />
+        <span>I understand that deleting my <strong>Don't Touch Cute</strong> account is <strong>permanent</strong> and cannot be undone. My cloud-saved progress, coins, costumes, and worlds will be erased.</span>
+      </label>
+      <div class="btn-row">
+        <button type="submit" class="btn-danger">Open Deletion Email Request</button>
+        <button type="button" class="btn-copy" id="copyEmailBtn">Copy Support Email</button>
+      </div>
+      <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
+    </form>
+
+    <div class="warn-box">
+      <strong>Note:</strong> If you never created a Cloud Save account or signed in with Google, no personal account is stored on our servers — all local scores, coins, and unlocked costumes live only on your device and are erased immediately when you clear app data or uninstall the app.
+    </div>
+
+    <h2>Data Deleted vs. Data Kept &amp; Retention Period</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 32%;">Data Type</th>
+          <th style="width: 18%;">Action</th>
+          <th>Details &amp; Retention Period</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Account Credentials</strong><br /><small>Username, hashed password, linked/Google email</small></td>
+          <td><span class="badge-del">Deleted</span></td>
+          <td>Permanently removed from our Cloud Firestore database within <strong>7 days</strong> of verification. Automated backups, if any, are purged within <strong>30 days</strong>.</td>
+        </tr>
+        <tr>
+          <td><strong>Cloud Game Progress</strong><br /><small>Best scores, world checkpoints, story status, coins, costumes, music preference, Versus friend list</small></td>
+          <td><span class="badge-del">Deleted</span></td>
+          <td>Permanently erased together with your Cloud Save document within <strong>7 days</strong>.</td>
+        </tr>
+        <tr>
+          <td><strong>Public Leaderboard Entries</strong><br /><small>Nickname &amp; score</small></td>
+          <td><span class="badge-del">Deleted on request</span></td>
+          <td>Removed upon request when deleting your account (include your leaderboard nickname in the message above).</td>
+        </tr>
+        <tr>
+          <td><strong>Purchase / Payment Records</strong><br /><small>Google Play or Stripe transaction receipts</small></td>
+          <td><span class="badge-keep">Kept by processor</span></td>
+          <td>InfiniaWorks does <strong>not</strong> store payment card details. Transaction records are retained by Google Play or Stripe as required by tax, accounting, and anti-fraud laws.</td>
+        </tr>
+        <tr>
+          <td><strong>Anonymous Diagnostics &amp; Ads</strong><br /><small>AdMob / Firebase Analytics aggregate metrics</small></td>
+          <td><span class="badge-keep">Third-party policy</span></td>
+          <td>Aggregated, non-account usage and ad-delivery logs follow Google's retention policies. You can reset or limit your Android Advertising ID in device settings.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Contact Support</h2>
+    <p>Prefer to email us directly? Reach the <strong>InfiniaWorks</strong> team at <a href="mailto:contact@infiniaworks.id"><strong>contact@infiniaworks.id</strong></a> (Response &amp; deletion completed within <strong>7 days</strong>). Last updated: <strong>December 30, 2026</strong>.</p>
+  </div>
+
+  <div class="footer-links">
+    <a href="index.html">Home</a> ·
+    <a href="play.html">Play Game</a> ·
+    <a href="privacy-policy.html">Privacy Policy</a>
+  </div>
+
+  <script>
+    (function () {
+      const form = document.getElementById('deleteForm');
+      const status = document.getElementById('statusMsg');
+      const copyBtn = document.getElementById('copyEmailBtn');
+
+      function showStatus(text, isError) {
+        status.textContent = text;
+        status.classList.toggle('is-error', Boolean(isError));
+        status.style.display = 'block';
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          const addr = 'contact@infiniaworks.id';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(addr).then(function () {
+              showStatus('Copied contact@infiniaworks.id to clipboard!', false);
+            }).catch(function () {
+              showStatus('Email us at: contact@infiniaworks.id', false);
+            });
+          } else {
+            showStatus('Email us at: contact@infiniaworks.id', false);
+          }
+        });
+      }
+
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const username = String(document.getElementById('delUsername').value || '').trim();
+          const email = String(document.getElementById('delEmail').value || '').trim();
+          const scope = String(document.getElementById('delScope').value || '').trim();
+          const confirmed = Boolean(document.getElementById('delConfirm').checked);
+
+          if (!username || username.length < 3) {
+            showStatus('Please enter your Cloud Save username (at least 3 characters).', true);
+            return;
+          }
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showStatus('Please enter a valid email address linked to your account.', true);
+            return;
+          }
+          if (!confirmed) {
+            showStatus('Please check the confirmation box to proceed.', true);
+            return;
+          }
+
+          const subject = "Delete Account Request — Don't Touch Cute (" + username + ")";
+          const lines = [
+            "Hello InfiniaWorks team,",
+            "",
+            "Please permanently delete my Don't Touch Cute account and associated Cloud Save data.",
+            "",
+            "App: Don't Touch Cute (id.infiniaworks.donttouch)",
+            "Username: " + username,
+            "Linked / Google Email: " + email,
+            "Requested at (UTC): " + new Date().toISOString(),
+            scope ? ("Additional details: " + scope) : "Additional details: Delete account, cloud progress, coins, and costumes.",
+            "",
+            "Thank you."
+          ];
+          const mailtoUrl =
+            "mailto:contact@infiniaworks.id?subject=" +
+            encodeURIComponent(subject) +
+            "&body=" +
+            encodeURIComponent(lines.join("\n"));
+
+          showStatus(
+            "Opening your email app with your pre-filled request. If nothing opens, email contact@infiniaworks.id directly with your username (" + username + ") and linked email.",
+            false
+          );
+          window.location.href = mailtoUrl;
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

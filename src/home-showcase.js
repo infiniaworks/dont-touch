@@ -254,14 +254,26 @@
           ctx.fillStyle = '#ff245e';
         });
       } else if (eyes === 'eyes_halo') {
+        const skinCol = getItem(equipped.color);
+        const rimCol = (skinCol && skinCol.dark) ? skinCol.dark : '#ff6d9a';
         [-6.2, 6.2].forEach((sx) => {
-          ctx.fillStyle = '#ffe44d';
-          ctx.strokeStyle = '#4a1f3d';
-          ctx.lineWidth = 1.4;
-          drawStar(ctx, sx, -1.5, 4, 5.5, 2.3, 0.15);
-          ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fffde6';
-          ctx.beginPath(); ctx.arc(sx - 0.6, -2.0, 1.0, 0, Math.PI * 2); ctx.fill();
+          const ey = -1.5;
+          drawStar(ctx, sx, ey, 4, 5.4, 2.25, 0.15);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+          ctx.lineWidth = 2.15;
+          ctx.stroke();
+          const hg = ctx.createLinearGradient(sx - 4, ey - 5, sx + 4, ey + 5);
+          hg.addColorStop(0.0, '#fffee0');
+          hg.addColorStop(0.5, '#ffe44d');
+          hg.addColorStop(1.0, '#ffba26');
+          ctx.fillStyle = hg;
+          ctx.fill();
+          ctx.strokeStyle = rimCol;
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(sx - 0.75, ey - 0.95, 1.05, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(sx + 0.95, ey + 0.85, 0.52, 0, Math.PI * 2); ctx.fill();
         });
       } else if (eyes === 'eyes_ny2027_star') {
         [-6.2, 6.2].forEach((sx) => {

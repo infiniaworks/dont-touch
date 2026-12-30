@@ -2310,17 +2310,31 @@
           ctx.fillStyle = '#ff245e';
         }
       } else if (eyes === 'eyes_halo') {
-        // Bright glowing yellow Galaxy Stars with crisp dark plum outline so they pop vibrantly on Pip Pink!
+        // Bright glowing Galaxy Stars with soft white halo & skin-matched accent border (no harsh black/plum!)
+        const skinCol = getWardrobeItem(this.equippedCostume && this.equippedCostume.color);
+        const rimCol = (skinCol && skinCol.dark) ? skinCol.dark : '#ff6d9a';
         for (const sx of [-6.2, 6.2]) {
-          ctx.fillStyle = '#ffe44d';
-          ctx.strokeStyle = '#4a1f3d';
-          ctx.lineWidth = 1.4;
-          drawStar(ctx, sx + fx, -1.5, 4, 5.5, 2.3, 0.15);
-          ctx.fill();
+          const ex = sx + fx;
+          const ey = -1.5;
+          drawStar(ctx, ex, ey, 4, 5.4, 2.25, 0.15);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+          ctx.lineWidth = 2.15;
           ctx.stroke();
-          ctx.fillStyle = '#fffde6';
+          const hg = ctx.createLinearGradient(ex - 4, ey - 5, ex + 4, ey + 5);
+          hg.addColorStop(0.0, '#fffee0');
+          hg.addColorStop(0.5, '#ffe44d');
+          hg.addColorStop(1.0, '#ffba26');
+          ctx.fillStyle = hg;
+          ctx.fill();
+          ctx.strokeStyle = rimCol;
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
           ctx.beginPath();
-          ctx.arc(sx + fx - 0.6, -2.0, 1.0, 0, Math.PI * 2);
+          ctx.arc(ex - 0.75, ey - 0.95, 1.05, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ex + 0.95, ey + 0.85, 0.52, 0, Math.PI * 2);
           ctx.fill();
         }
       } else if (eyes === 'eyes_ny2027_star') {

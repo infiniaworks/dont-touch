@@ -12,7 +12,14 @@
     { sku: 'coins_100', coins: 100, price: 'Rp35.000', label: '100 Coins', badge: 'STARTER' },
     { sku: 'coins_250', coins: 250, price: 'Rp75.000', label: '250 Coins', badge: 'POPULAR' },
     { sku: 'coins_600', coins: 600, price: 'Rp165.000', label: '600 Coins', badge: '+100 BONUS' },
-    { sku: 'coins_1500', coins: 1500, price: 'Rp335.000', label: '1,500 Coins', badge: 'BEST VALUE' },
+    {
+      sku: 'coins_1500',
+      coins: 1500,
+      price: 'Rp335.000',
+      label: '1,500 Coins + 4 Mythic Bonuses',
+      badge: 'BEST VALUE · +4 FREE',
+      bonusCostumeIds: ['col_starlight_pearl', 'hat_halo_crown', 'outfit_seraph_wings', 'eyes_nova_galaxy'],
+    },
   ];
 
   const WARDROBE_ITEMS = [
@@ -39,7 +46,9 @@
     { id: 'col_ny2027_midnight', slot: 'color', name: 'Midnight Spark', icon: '🎆', price: 0, tier: '2027', event: '2027', light: '#ffe89c', mid: '#4e58a8', dark: '#1e224f', blush: 'rgba(255, 198, 92, 0.55)' },
     { id: 'col_aurora', slot: 'color', name: 'Aurora Opal', icon: '🫧', price: 220, tier: 'Epic', light: '#e8fffb', mid: '#8ce3ff', dark: '#9e88ff', blush: 'rgba(255, 130, 195, 0.48)' },
     { id: 'col_sunset_sorbet', slot: 'color', name: 'Sunset Sorbet', icon: '🌅', price: 240, tier: 'Epic', light: '#fff6d8', mid: '#ff9eb0', dark: '#ff6e7f', blush: 'rgba(255, 224, 118, 0.52)' },
-    { id: 'col_starlight_pearl', slot: 'color', name: 'Starlight Pearl', icon: '💎', price: 420, tier: 'Mythic', light: '#ffffff', mid: '#d8e3ff', dark: '#f2b8e8', blush: 'rgba(255, 115, 175, 0.46)' },
+    { id: 'col_starlight_pearl', slot: 'color', name: 'Starlight Pearl', icon: '💎', price: 420, tier: 'Mythic', bonusBundle: 'coins_1500', light: '#ffffff', mid: '#d8e3ff', dark: '#f2b8e8', blush: 'rgba(255, 115, 175, 0.46)' },
+    { id: 'col_royal_velvet', slot: 'color', name: 'Royal Velvet', icon: '👑', price: 450, tier: 'Mythic', light: '#e8cfff', mid: '#8e5ce6', dark: '#3e1e80', blush: 'rgba(255, 130, 200, 0.52)' },
+    { id: 'col_nebula_nova', slot: 'color', name: 'Nebula Nova', icon: '🌠', price: 480, tier: 'Mythic', light: '#ffe2f2', mid: '#5eb8ff', dark: '#292266', blush: 'rgba(255, 210, 108, 0.55)' },
 
     // ---- HATS & ACCESSORIES ----
     { id: 'hat_none', slot: 'hat', name: 'Bare Orb', icon: '🫧', price: 0, tier: 'Free' },
@@ -55,6 +64,8 @@
     { id: 'hat_bunny_ears', slot: 'hat', name: 'Cloud Bunny', icon: '🐰', price: 160, tier: 'Rare' },
     { id: 'hat_cat_ears', slot: 'hat', name: 'Pastel Kitty', icon: '🐱', price: 180, tier: 'Rare' },
     { id: 'hat_moon_tiara', slot: 'hat', name: 'Celestial Tiara', icon: '🌙', price: 380, tier: 'Mythic' },
+    { id: 'hat_royal_scepter_crown', slot: 'hat', name: 'Imperial Rose', icon: '⚜️', price: 440, tier: 'Mythic' },
+    { id: 'hat_halo_crown', slot: 'hat', name: 'Halo Crown', icon: '👑', price: 460, tier: 'Mythic', bonusBundle: 'coins_1500' },
 
     // ---- CLOTHES & OUTFITS ----
     { id: 'outfit_none', slot: 'outfit', name: 'No Outfit', icon: '✨', price: 0, tier: 'Free' },
@@ -68,6 +79,8 @@
     { id: 'outfit_pearl_kimono', slot: 'outfit', name: 'Sakura Wrap', icon: '🌸', price: 240, tier: 'Epic' },
     { id: 'outfit_fairy_wings', slot: 'outfit', name: 'Fairy Wings', icon: '🧚', price: 260, tier: 'Epic' },
     { id: 'outfit_angel_wings', slot: 'outfit', name: 'Angel Wings', icon: '🕊️', price: 360, tier: 'Mythic' },
+    { id: 'outfit_starlight_cape', slot: 'outfit', name: 'Galaxy Cape', icon: '🌌', price: 460, tier: 'Mythic' },
+    { id: 'outfit_seraph_wings', slot: 'outfit', name: 'Seraph Wings', icon: '✨', price: 490, tier: 'Mythic', bonusBundle: 'coins_1500' },
 
     // ---- EYES & EXPRESSIONS ----
     { id: 'eyes_classic', slot: 'eyes', name: 'Classic Cute', icon: '😊', price: 0, tier: 'Free' },
@@ -79,6 +92,8 @@
     { id: 'eyes_gem_diamond', slot: 'eyes', name: 'Crystal Gems', icon: '💎', price: 200, tier: 'Rare' },
     { id: 'eyes_crescent_moon', slot: 'eyes', name: 'Dreamy Moons', icon: '🌙', price: 240, tier: 'Epic' },
     { id: 'eyes_rainbow_prism', slot: 'eyes', name: 'Prism Sparkle', icon: '🌈', price: 340, tier: 'Mythic' },
+    { id: 'eyes_royal_hearts', slot: 'eyes', name: 'Imperial Ruby', icon: '💎', price: 380, tier: 'Mythic' },
+    { id: 'eyes_nova_galaxy', slot: 'eyes', name: 'Nova Galaxy', icon: '🌠', price: 420, tier: 'Mythic', bonusBundle: 'coins_1500' },
   ];
 
   const DEFAULT_EQUIPPED = {

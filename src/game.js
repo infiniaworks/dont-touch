@@ -1774,14 +1774,27 @@
       if (!n) return;
       this.coins += n;
       this._saveCoins();
+      let bonusUnlocked = 0;
+      if (source === 'coins_1500' || (source === 'stripe' && n >= 1500)) {
+        const pack = getCoinPack('coins_1500');
+        if (pack && Array.isArray(pack.bonusCostumeIds)) {
+          pack.bonusCostumeIds.forEach((cid) => {
+            if (!this.ownedCostumes.has(cid)) bonusUnlocked += 1;
+            this.ownedCostumes.add(cid);
+          });
+          this._saveOwnedCostumes();
+        }
+      }
       this._syncCoinUI();
       if (source !== 'cp') {
         audio.playNewBest();
         triggerHaptic('bonus');
         if (this.coinShopDesc) {
-          this.coinShopDesc.innerHTML = `🎉 <strong>+${n} Coins added!</strong> Balance: <strong>${this.coins} coins</strong>`;
+          this.coinShopDesc.innerHTML = bonusUnlocked > 0
+            ? `🎉 <strong>+${n} Coins + ${bonusUnlocked} Mythic Bonus Costumes unlocked!</strong> Balance: <strong>${this.coins} coins</strong>`
+            : `🎉 <strong>+${n} Coins added!</strong> Balance: <strong>${this.coins} coins</strong>`;
         }
-        this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb47', '#fff099', '#ff8da6', '#ffffff'], 18, 60, 190, 'star');
+        this._spawnBurst(this.orb.x, this.orb.y, ['#ffcb47', '#fff099', '#ff8da6', '#a892ff', '#ffffff'], bonusUnlocked > 0 ? 32 : 18, 60, 220, 'star');
         if (this.wardrobeOverlay && !this.wardrobeOverlay.classList.contains('hidden')) {
           this._renderWardrobeGrid();
         }
@@ -1887,7 +1900,11 @@
               : owned
                 ? 'Wear'
                 : `<img src="assets/pip-coin.png" alt="" class="dt-coin-img dt-coin-img-xs" /> ${item.price}`;
-          const evBadge = item.event === '2027' ? '<span class="wardrobe-event-tag">🎆 2027</span>' : '';
+          const evBadge = item.event === '2027'
+            ? '<span class="wardrobe-event-tag">🎆 2027</span>'
+            : (item.bonusBundle === 'coins_1500' && !owned
+              ? '<span class="wardrobe-event-tag" style="background:linear-gradient(135deg,#7247d6,#ff6fa5);color:#fff;">👑 1500</span>'
+              : '');
           return `
             <button type="button" class="wardrobe-item${item.event === '2027' ? ' is-event' : ''}${owned ? ' is-owned' : ''}${equipped ? ' is-equipped' : ''}${isTrying ? ' is-trying' : ''}" data-item-id="${item.id}">
               ${evBadge}
@@ -2024,10 +2041,63 @@
 
     _renderPipBackCapeLayer(ctx, r) {
       const outfit = this.equippedCostume && this.equippedCostume.outfit;
-      if (outfit !== 'outfit_cape' && outfit !== 'outfit_royal' && outfit !== 'outfit_ny2027_cape' && outfit !== 'outfit_fairy_wings' && outfit !== 'outfit_angel_wings') return;
+      if (outfit !== 'outfit_cape' && outfit !== 'outfit_royal' && outfit !== 'outfit_ny2027_cape' && outfit !== 'outfit_fairy_wings' && outfit !== 'outfit_angel_wings' && outfit !== 'outfit_starlight_cape' && outfit !== 'outfit_seraph_wings') return;
 
       ctx.save();
-      if (outfit === 'outfit_fairy_wings') {
+      if (outfit === 'outfit_seraph_wings') {
+        // Grand double-tier gleaming gold & cream-rose Mythic Seraph Wings BEHIND Pip!
+        const flap = Math.sin(this.globalTime * 5.0) * 0.14;
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.scale(side, 1);
+          ctx.rotate(flap);
+          // Lower wing tier
+          const lg = ctx.createLinearGradient(r * 0.25, r * 0.1, r * 1.65, r * 1.05);
+          lg.addColorStop(0, '#fff7e0'); lg.addColorStop(0.6, '#ffe099'); lg.addColorStop(1, '#ff9ec2');
+          ctx.fillStyle = lg; ctx.strokeStyle = '#d98f1e'; ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(r * 0.36, r * 0.26);
+          ctx.quadraticCurveTo(r * 1.38, r * 0.22, r * 1.62, r * 0.72);
+          ctx.quadraticCurveTo(r * 1.32, r * 0.88, r * 1.08, r * 0.78);
+          ctx.quadraticCurveTo(r * 0.82, r * 1.04, r * 0.34, r * 0.68);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // Grand upper wing tier
+          const ug = ctx.createLinearGradient(r * 0.25, -r * 1.1, r * 2.2, r * 0.4);
+          ug.addColorStop(0, '#ffffff'); ug.addColorStop(0.45, '#fff3b8'); ug.addColorStop(0.85, '#ffcb47'); ug.addColorStop(1, '#ff98b8');
+          ctx.fillStyle = ug; ctx.strokeStyle = '#c97e12'; ctx.lineWidth = 1.35;
+          ctx.beginPath();
+          ctx.moveTo(r * 0.35, -r * 0.02);
+          ctx.quadraticCurveTo(r * 1.28, -r * 1.38, r * 2.22, -r * 0.78);
+          ctx.quadraticCurveTo(r * 2.08, -r * 0.34, r * 1.84, -r * 0.14);
+          ctx.quadraticCurveTo(r * 1.98, r * 0.12, r * 1.64, r * 0.30);
+          ctx.quadraticCurveTo(r * 1.24, r * 0.56, r * 0.38, r * 0.38);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // Shimmer feather lines
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(r * 0.72, -r * 0.24); ctx.quadraticCurveTo(r * 1.38, -r * 0.64, r * 1.84, -r * 0.38); ctx.stroke();
+          ctx.restore();
+        }
+      } else if (outfit === 'outfit_starlight_cape') {
+        // Swirling cosmic Starlight Galaxy Cape BEHIND Pip!
+        const flutter = Math.sin(this.globalTime * 4.0) * 2.8;
+        const cg = ctx.createLinearGradient(0, -r * 0.3, 0, r * 1.3);
+        cg.addColorStop(0, '#5a36b8'); cg.addColorStop(0.55, '#26246e'); cg.addColorStop(1, '#12123b');
+        ctx.fillStyle = cg; ctx.strokeStyle = '#99e9ff'; ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.78, -r * 0.18);
+        ctx.quadraticCurveTo(-r * 1.56 - flutter * 0.5, r * 0.52, -r * 1.46 - flutter, r * 1.28);
+        ctx.quadraticCurveTo(-r * 0.5, r * 1.12, 0, r * 1.32);
+        ctx.quadraticCurveTo(r * 0.5, r * 1.12, r * 1.46 + flutter, r * 1.28);
+        ctx.quadraticCurveTo(r * 1.56 + flutter * 0.5, r * 0.52, r * 0.78, -r * 0.18);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Constellation stars
+        ctx.fillStyle = '#fff9c4';
+        drawStar(ctx, -r * 1.08 - flutter * 0.4, r * 0.66, 4, 3.6, 1.4, 0.2); ctx.fill();
+        drawStar(ctx, r * 1.10 + flutter * 0.4, r * 0.58, 4, 3.8, 1.5, 0.4); ctx.fill();
+        ctx.fillStyle = '#99f0ff';
+        drawStar(ctx, -r * 0.90, r * 1.02, 4, 2.8, 1.1, 0); ctx.fill();
+        drawStar(ctx, r * 0.92, r * 1.00, 4, 2.8, 1.1, 0.5); ctx.fill();
+      } else if (outfit === 'outfit_fairy_wings') {
         // Iridescent fluttering pastel butterfly/fairy wings BEHIND Pip!
         const flap = Math.sin(this.globalTime * 8.2) * 0.16;
         for (const side of [-1, 1]) {
@@ -2278,6 +2348,44 @@
           ctx.beginPath();
           ctx.arc(ex + 1.0, ey + 0.9, 0.55, 0, Math.PI * 2);
           ctx.fill();
+        }
+      } else if (eyes === 'eyes_royal_hearts') {
+        // Faceted glowing ruby-rose Imperial Heart eyes with soft white halo & gold rim!
+        for (const hx of [-6.0, 6.0]) {
+          const cx = hx + fx;
+          const cy = -1.0;
+          const s = 4.9;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + s * 0.88);
+          ctx.bezierCurveTo(cx - s * 1.15, cy + s * 0.12, cx - s * 1.08, cy - s * 0.92, cx, cy - s * 0.28);
+          ctx.bezierCurveTo(cx + s * 1.08, cy - s * 0.92, cx + s * 1.15, cy + s * 0.12, cx, cy + s * 0.88);
+          ctx.closePath();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)'; ctx.lineWidth = 2.0; ctx.stroke();
+          const hg = ctx.createLinearGradient(cx - 4, cy - 4, cx + 4, cy + 4);
+          hg.addColorStop(0, '#ff85b3'); hg.addColorStop(0.5, '#ff1e56'); hg.addColorStop(1, '#c40f4a');
+          ctx.fillStyle = hg; ctx.fill();
+          ctx.strokeStyle = '#ffdf78'; ctx.lineWidth = 0.9; ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(cx - 1.5, cy - 1.2, 1.05, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(cx + 1.3, cy + 1.1, 0.55, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (eyes === 'eyes_nova_galaxy') {
+        // Deep cosmos Nova Galaxy eyes with swirling cyan-pink stardust & 4-point star gleams!
+        for (const sx of [-5.9, 5.9]) {
+          const ex = sx + fx;
+          const ey = -1.2;
+          const ng = ctx.createRadialGradient(ex - 0.8, ey - 0.8, 0.5, ex, ey, 3.8);
+          ng.addColorStop(0.0, '#7ff3ff');
+          ng.addColorStop(0.45, '#5942d6');
+          ng.addColorStop(1.0, '#1e164d');
+          ctx.beginPath(); ctx.arc(ex, ey, 3.7, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'; ctx.lineWidth = 1.9; ctx.stroke();
+          ctx.fillStyle = ng; ctx.fill();
+          ctx.strokeStyle = '#ff98d6'; ctx.lineWidth = 0.85; ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          drawStar(ctx, ex - 0.9, ey - 0.9, 4, 2.2, 0.75, 0.15); ctx.fill();
+          ctx.fillStyle = '#ffec85';
+          ctx.beginPath(); ctx.arc(ex + 1.25, ey + 1.15, 0.65, 0, Math.PI * 2); ctx.fill();
         }
       } else if (eyes === 'eyes_gem_diamond') {
         // Shimmering faceted sky-aqua Crystal Gem eyes!
@@ -2639,6 +2747,26 @@
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      } else if (outfit === 'outfit_seraph_wings') {
+        // Front radiant sunburst heart clasp matching golden seraph wings
+        ctx.save();
+        ctx.strokeStyle = '#ffd966'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-r * 0.66, r * 0.46); ctx.quadraticCurveTo(0, r * 0.72, r * 0.66, r * 0.46); ctx.stroke();
+        ctx.fillStyle = '#fff3b8'; ctx.strokeStyle = '#c97e12'; ctx.lineWidth = 1.0;
+        drawStar(ctx, 0, r * 0.59, 6, 4.9, 2.4, 0); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff5e96';
+        ctx.beginPath(); ctx.arc(0, r * 0.59, 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (outfit === 'outfit_starlight_cape') {
+        // Front glowing crescent cosmos clasp
+        ctx.save();
+        ctx.strokeStyle = '#99e9ff'; ctx.lineWidth = 2.3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-r * 0.68, r * 0.46); ctx.quadraticCurveTo(0, r * 0.72, r * 0.68, r * 0.46); ctx.stroke();
+        ctx.fillStyle = '#fff5b0'; ctx.strokeStyle = '#4a3299'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.arc(0, r * 0.59, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5ce6ff';
+        drawStar(ctx, 0, r * 0.59, 4, 2.5, 1.0, 0); ctx.fill();
+        ctx.restore();
       } else if (outfit === 'outfit_pearl_kimono') {
         // Curved pastel pink & cream silk Sakura Wrap with golden obi sash + blossom!
         const s = r / 20;
@@ -2833,6 +2961,42 @@
         ctx.beginPath(); ctx.arc(-6, -1.5, 1.5, 0, Math.PI * 2); ctx.arc(6, -1.5, 1.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fffdf0';
         drawStar(ctx, 0, -15.5, 4, 3.6, 1.3, 0); ctx.fill();
+      } else if (hat === 'hat_royal_scepter_crown') {
+        // Imperial rose-gold & ruby crystal crown with glowing pearl tips!
+        const rc = ctx.createLinearGradient(-12, -14, 12, 2);
+        rc.addColorStop(0, '#ffd4e4'); rc.addColorStop(0.5, '#ffcb47'); rc.addColorStop(1, '#e895c0');
+        ctx.fillStyle = rc; ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-11, 2); ctx.lineTo(-13, -10); ctx.lineTo(-5.5, -4);
+        ctx.lineTo(0, -14.5); ctx.lineTo(5.5, -4); ctx.lineTo(13, -10); ctx.lineTo(11, 2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ff245e'; ctx.beginPath(); ctx.arc(0, -3.5, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-13, -10.5, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -15, 2.1, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(13, -10.5, 1.8, 0, Math.PI * 2); ctx.fill();
+      } else if (hat === 'hat_halo_crown') {
+        // Signature Mythic Starlight Halo Crown: floating golden halo ring framing a jeweled mini crown!
+        ctx.strokeStyle = '#ffe570';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, -14.5, 14.5, 4.2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.ellipse(0, -15.0, 14.5, 4.2, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        // Jeweled star crown sitting gracefully inside the halo
+        const cg = ctx.createLinearGradient(-9, -11, 9, 2);
+        cg.addColorStop(0, '#fff7bd'); cg.addColorStop(0.5, '#ffd047'); cg.addColorStop(1, '#ff98be');
+        ctx.fillStyle = cg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(-9, 2); ctx.lineTo(-10, -7); ctx.lineTo(-4.2, -3);
+        ctx.lineTo(0, -11.5); ctx.lineTo(4.2, -3); ctx.lineTo(10, -7); ctx.lineTo(9, 2);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#7de8ff'; ctx.beginPath(); ctx.arc(0, -2.5, 2.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fffdf0'; drawStar(ctx, 0, -12.6, 4, 3.0, 1.1, 0); ctx.fill();
       } else if (hat === 'hat_bunny_ears') {
         // Tall plush Cloud Bunny Ears with blush pink inner ears!
         for (const side of [-1, 1]) {
